@@ -1,0 +1,130 @@
+// Report types, severity rules, the route slug and the report writer.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Viewport, ViewportSet } from "./viewports.ts";
+
+export type Severity = "Blocker" | "Major" | "Minor";
+
+/** What a check function returns. */
+export interface CheckResult {
+  id: number;
+  name: string;
+  pass: boolean;
+  details: string;
+  /** Informational findings that never fail the run (axe moderate/minor). */
+  minor?: boolean;
+}
+
+/** A check as written to report.json. */
+export interface RecordedCheck {
+  id: number;
+  name: string;
+  pass: boolean;
+  severity: Severity | null;
+  details: string;
+}
+
+export interface ResultEntry {
+  route: string;
+  viewport: Viewport;
+  documentStatus: number | null;
+  /** File name inside the output folder; null when the screenshot failed. */
+  screenshot: string | null;
+  screenshotError?: string;
+  checks: RecordedCheck[];
+}
+
+export interface Summary {
+  routes: number;
+  viewports: number;
+  blockers: number;
+  majors: number;
+  minors: number;
+}
+
+export interface Report {
+  baseUrl: string;
+  set: ViewportSet;
+  startedAt: string;
+  finishedAt: string;
+  summary: Summary;
+  results: ResultEntry[];
+}
+
+export const REPORT_FILE = "report.json";
+
+/** `/` → `index`; `/a/b` → `a-b`; anything outside `[a-z0-9-]` → `-`. */
+export function routeSlug(route: string): string {
+  if (route === "/") return "index";
+  return route
+    .replace(/^\//, "")
+    .replace(/\//g, "-")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "-");
+}
+
+export function screenshotName(route: string, viewport: Viewport): string {
+  return `${routeSlug(route)}@${viewport.width}x${viewport.height}.png`;
+}
+
+/**
+ * Failure on a core viewport → Blocker, on a full-only viewport → Major.
+ * A passing check with informational findings → Minor. Otherwise null.
+ */
+export function severityFor(
+  result: CheckResult,
+  viewport: Viewport,
+): Severity | null {
+  if (!result.pass) return viewport.core ? "Blocker" : "Major";
+  return result.minor ? "Minor" : null;
+}
+
+export function recordCheck(
+  result: CheckResult,
+  viewport: Viewport,
+): RecordedCheck {
+  return {
+    id: result.id,
+    name: result.name,
+    pass: result.pass,
+    severity: severityFor(result, viewport),
+    details: result.details,
+  };
+}
+
+export function summarize(
+  results: ResultEntry[],
+  routes: number,
+  viewports: number,
+): Summary {
+  const summary: Summary = {
+    routes,
+    viewports,
+    blockers: 0,
+    majors: 0,
+    minors: 0,
+  };
+  for (const entry of results) {
+    for (const check of entry.checks) {
+      if (check.severity === "Blocker") summary.blockers += 1;
+      else if (check.severity === "Major") summary.majors += 1;
+      else if (check.severity === "Minor") summary.minors += 1;
+    }
+  }
+  return summary;
+}
+
+/** 0 when there is no Blocker and no Major, 1 otherwise. */
+export function exitCodeFor(summary: Summary): 0 | 1 {
+  return summary.blockers + summary.majors > 0 ? 1 : 0;
+}
+
+export async function writeReport(
+  dir: string,
+  report: Report,
+): Promise<string> {
+  await mkdir(dir, { recursive: true });
+  const path = join(dir, REPORT_FILE);
+  await writeFile(path, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+  return path;
+}

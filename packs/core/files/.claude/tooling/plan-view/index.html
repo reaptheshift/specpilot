@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>plan-view</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="layout">
+      <section id="stage" class="stage" aria-label="3D dependency graph of the selected milestone">
+        <div id="scene" class="scene"></div>
+        <div class="stage-top">
+          <p id="demo-badge" class="demo-badge" hidden>DEMO: simulated run</p>
+          <p id="view-hint" class="view-hint" hidden></p>
+          <button id="follow-button" type="button" class="button stage-button follow-button" aria-pressed="false">Follow</button>
+          <button id="fit-button" type="button" class="button stage-button">Fit</button>
+        </div>
+        <div id="tooltip" class="tooltip" hidden></div>
+        <p id="scene-message" class="scene-message">Loading the plan…</p>
+      </section>
+
+      <aside class="panel" aria-label="Plan details">
+        <header class="panel-header">
+          <div>
+            <h1>plan-view</h1>
+            <p id="plan-title" class="muted"></p>
+          </div>
+          <p id="connection" class="connection" role="status"></p>
+        </header>
+
+        <section class="panel-section">
+          <label for="milestone-select" class="field-label">Milestone</label>
+          <select id="milestone-select" class="select"></select>
+          <p id="milestone-meta" class="muted small"></p>
+        </section>
+
+        <section class="panel-section">
+          <div class="mode-switch" role="group" aria-label="What the graph shows">
+            <button type="button" id="mode-live" class="mode-button" aria-pressed="true">Live</button>
+            <button type="button" id="mode-demo" class="mode-button" aria-pressed="false">Demo</button>
+          </div>
+          <div id="demo-controls" class="demo-controls" hidden>
+            <p class="demo-note">A simulated run over the real graph. Statuses, workers and branches shown now are not read from the repo.</p>
+            <label for="agents-range" class="field-label">Agents at once: <output id="agents-output" for="agents-range">8</output></label>
+            <input type="range" id="agents-range" class="range" min="1" max="10" step="1" value="8" />
+            <div class="demo-row">
+              <label for="speed-select" class="field-label inline">Speed</label>
+              <select id="speed-select" class="select compact">
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+              <button type="button" id="demo-restart" class="button">Restart</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="shape-heading">
+          <h2 id="shape-heading">Status and shape</h2>
+          <ul id="status-counts" class="status-counts"></ul>
+          <dl id="graph-facts" class="facts"></dl>
+        </section>
+
+        <section class="panel-section" aria-labelledby="flight-heading">
+          <h2 id="flight-heading">In flight</h2>
+          <ul id="in-flight" class="row-list"></ul>
+        </section>
+
+        <section class="panel-section" aria-labelledby="task-heading">
+          <h2 id="task-heading">Task</h2>
+          <label for="task-select" class="field-label">Jump to a task</label>
+          <select id="task-select" class="select"></select>
+          <div id="task-details" class="task-details"></div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="commits-heading">
+          <h2 id="commits-heading">Last commits <span id="branch-name" class="muted mono"></span></h2>
+          <ol id="commits" class="commit-list"></ol>
+        </section>
+
+        <details id="warnings" class="panel-section disclosure">
+          <summary id="warnings-summary">Parser warnings</summary>
+          <ul id="warnings-list" class="warning-list"></ul>
+        </details>
+
+        <details class="panel-section disclosure">
+          <summary>Legend</summary>
+          <ul id="legend" class="legend"></ul>
+          <p class="muted small">Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom. Esc clears the selection, F fits the view.</p>
+        </details>
+      </aside>
+    </main>
+  </body>
+</html>

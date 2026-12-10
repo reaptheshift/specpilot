@@ -1,0 +1,52 @@
+// Serves scripts/ui-check/fixtures over HTTP on an ephemeral port, for the tests.
+// Unknown paths answer 404, so the bad fixture's missing files really fail.
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const FIXTURES_DIR = fileURLToPath(
+  new URL("./fixtures/", import.meta.url),
+);
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
+};
+
+export interface FixtureServer {
+  baseUrl: string;
+  close(): Promise<void>;
+}
+
+export async function startFixtureServer(): Promise<FixtureServer> {
+  const server = createServer(async (request, response) => {
+    const path = normalize(
+      decodeURIComponent(
+        new URL(request.url ?? "/", "http://fixture").pathname,
+      ),
+    );
+    try {
+      if (path.includes("..")) throw new Error("outside the fixtures");
+      const body = await readFile(join(FIXTURES_DIR, path));
+      response.writeHead(200, {
+        "content-type": TYPES[extname(path)] ?? "application/octet-stream",
+      });
+      response.end(request.method === "HEAD" ? undefined : body);
+    } catch {
+      response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      response.end(request.method === "HEAD" ? undefined : "not found");
+    }
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    close: () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      ),
+  };
+}

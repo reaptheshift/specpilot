@@ -1,0 +1,297 @@
+// The CLI end to end: exit codes, report.json shape and severity by viewport.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { startFixtureServer, type FixtureServer } from "./fixture-server.ts";
+import {
+  exitCodeFor,
+  recordCheck,
+  routeSlug,
+  summarize,
+  type Report,
+} from "./report.ts";
+import {
+  CORE_VIEWPORTS,
+  FULL_ONLY_VIEWPORTS,
+  viewportsFor,
+} from "./viewports.ts";
+
+const ENTRY = fileURLToPath(new URL("../ui-check.ts", import.meta.url));
+
+interface Run {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function runCli(args: string[]): Promise<Run> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [ENTRY, ...args], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+/** A local port with nothing listening on it. */
+async function closedPort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const address = probe.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  return port;
+}
+
+let out: string;
+let server: FixtureServer;
+
+beforeAll(async () => {
+  out = await mkdtemp(join(tmpdir(), "ui-check-test-"));
+  server = await startFixtureServer();
+});
+
+afterAll(async () => {
+  await server?.close();
+  if (out) await rm(out, { recursive: true, force: true });
+});
+
+describe("viewport sets", () => {
+  it("core has the six core sizes", () => {
+    expect(viewportsFor("core").map((v) => `${v.width}x${v.height}`)).toEqual([
+      "360x800",
+      "414x896",
+      "768x1024",
+      "1280x720",
+      "1536x864",
+      "1920x1080",
+    ]);
+  });
+
+  it("full has 21 sizes: core plus the full-only ones", () => {
+    const full = viewportsFor("full");
+    expect(full).toHaveLength(21);
+    expect(
+      full.filter((v) => !v.core).map((v) => `${v.width}x${v.height}`),
+    ).toEqual([
+      "320x568",
+      "375x812",
+      "384x832",
+      "393x852",
+      "820x1180",
+      "1024x768",
+      "1024x1366",
+      "1366x768",
+      "1440x900",
+      "2560x1440",
+      "639x900",
+      "767x900",
+      "1023x900",
+      "1279x900",
+      "1535x900",
+    ]);
+  });
+});
+
+describe("route slug", () => {
+  it.each([
+    ["/", "index"],
+    ["/404", "404"],
+    ["/e-commerce-vodic/hvala", "e-commerce-vodic-hvala"],
+    ["/Dev/Komponente?x=1", "dev-komponente-x-1"],
+  ])("%s → %s", (route, slug) => {
+    expect(routeSlug(route)).toBe(slug);
+  });
+});
+
+describe("severity (AC5)", () => {
+  const failing = {
+    id: 1,
+    name: "no-horizontal-scroll",
+    pass: false,
+    details: "x",
+  };
+
+  it("a failure on a core viewport is a Blocker", () => {
+    expect(recordCheck(failing, CORE_VIEWPORTS[0]).severity).toBe("Blocker");
+  });
+
+  it("the same failure on a full-only viewport is a Major", () => {
+    expect(recordCheck(failing, FULL_ONLY_VIEWPORTS[0]).severity).toBe("Major");
+  });
+
+  it("a Major alone makes the exit code 1", () => {
+    const entry = {
+      route: "/",
+      viewport: FULL_ONLY_VIEWPORTS[0],
+      documentStatus: 200,
+      screenshot: "index@320x568.png",
+      checks: [recordCheck(failing, FULL_ONLY_VIEWPORTS[0])],
+    };
+    expect(exitCodeFor(summarize([entry], 1, 1))).toBe(1);
+  });
+
+  it("a pass is null and an informational finding is Minor", () => {
+    const pass = { id: 9, name: "accessibility", pass: true, details: "" };
+    expect(recordCheck(pass, CORE_VIEWPORTS[0]).severity).toBeNull();
+    expect(
+      recordCheck({ ...pass, minor: true }, CORE_VIEWPORTS[0]).severity,
+    ).toBe("Minor");
+  });
+});
+
+describe("usage errors exit 2 with the usage text (AC6)", () => {
+  it.each([
+    ["no arguments", []],
+    ["missing --routes", ["--base-url", "http://127.0.0.1:1", "--out", "x"]],
+    [
+      "relative base URL",
+      ["--base-url", "localhost:4321", "--routes", "/", "--out", "x"],
+    ],
+    [
+      "route without a slash",
+      ["--base-url", "http://127.0.0.1:1", "--routes", "about", "--out", "x"],
+    ],
+    [
+      "unknown set",
+      [
+        "--base-url",
+        "http://127.0.0.1:1",
+        "--routes",
+        "/",
+        "--set",
+        "huge",
+        "--out",
+        "x",
+      ],
+    ],
+    ["missing --out", ["--base-url", "http://127.0.0.1:1", "--routes", "/"]],
+    [
+      "unknown option",
+      [
+        "--base-url",
+        "http://127.0.0.1:1",
+        "--routes",
+        "/",
+        "--out",
+        "x",
+        "--foo",
+      ],
+    ],
+  ])("%s", async (_name, args) => {
+    const run = await runCli(args as string[]);
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("Usage: pnpm ui-check");
+  });
+});
+
+describe("unreachable base URL (AC6)", () => {
+  it("prints one error line, exits 2 and writes no report", async () => {
+    const dir = join(out, "refused");
+    const port = await closedPort();
+    const run = await runCli([
+      "--base-url",
+      `http://127.0.0.1:${port}`,
+      "--routes",
+      "/",
+      "--out",
+      dir,
+    ]);
+    expect(run.code).toBe(2);
+    expect(run.stderr.trim().split("\n")).toHaveLength(1);
+    expect(run.stderr).toContain("cannot reach");
+    expect(existsSync(join(dir, "report.json"))).toBe(false);
+  }, 60_000);
+});
+
+describe("a run on the bad fixture at the core set", () => {
+  let run: Run;
+  let report: Report;
+  const dir = () => join(out, "bad");
+
+  beforeAll(async () => {
+    run = await runCli([
+      "--base-url",
+      server.baseUrl,
+      "--routes",
+      "/bad.html",
+      "--set",
+      "core",
+      "--out",
+      dir(),
+    ]);
+    report = JSON.parse(
+      await readFile(join(dir(), "report.json"), "utf8"),
+    ) as Report;
+  }, 120_000);
+
+  it("exits 1 and still writes report.json (AC5)", () => {
+    expect(run.code, run.stderr).toBe(1);
+    expect(report.summary.blockers).toBeGreaterThan(0);
+  });
+
+  it("writes one full-page screenshot per core viewport", async () => {
+    const files = (await readdir(dir()))
+      .filter((f) => f.endsWith(".png"))
+      .sort();
+    expect(files).toEqual(
+      CORE_VIEWPORTS.map((v) => `bad-html@${v.width}x${v.height}.png`).sort(),
+    );
+  });
+
+  it("has the report shape (AC7)", () => {
+    expect(report).toMatchObject({
+      baseUrl: server.baseUrl,
+      set: "core",
+      summary: { routes: 1, viewports: 6 },
+    });
+    expect(Number.isNaN(Date.parse(report.startedAt))).toBe(false);
+    expect(Number.isNaN(Date.parse(report.finishedAt))).toBe(false);
+    expect(report.summary).toEqual({
+      routes: 1,
+      viewports: 6,
+      blockers: expect.any(Number),
+      majors: 0,
+      minors: expect.any(Number),
+    });
+    expect(report.results).toHaveLength(6);
+    for (const entry of report.results) {
+      expect(entry).toMatchObject({
+        route: "/bad.html",
+        documentStatus: 200,
+        screenshot: `bad-html@${entry.viewport.width}x${entry.viewport.height}.png`,
+        viewport: { label: expect.any(String), core: true },
+      });
+      expect(entry.checks.map((c) => c.id)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9,
+      ]);
+      for (const c of entry.checks) {
+        expect(Object.keys(c).sort()).toEqual([
+          "details",
+          "id",
+          "name",
+          "pass",
+          "severity",
+        ]);
+        expect(c.severity).toBe(c.pass ? null : "Blocker");
+      }
+    }
+  });
+
+  it("counts every Blocker in the summary", () => {
+    const blockers = report.results
+      .flatMap((entry) => entry.checks)
+      .filter((c) => c.severity === "Blocker").length;
+    expect(report.summary.blockers).toBe(blockers);
+  });
+});

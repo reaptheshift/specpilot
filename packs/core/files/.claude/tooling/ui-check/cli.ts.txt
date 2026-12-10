@@ -1,0 +1,305 @@
+// `pnpm ui-check`: argument parsing, the route × viewport loop, exit codes.
+// Exit 0: no Blocker and no Major. 1: at least one Blocker or Major.
+// 2: usage error, or the first navigation can't reach the base URL.
+import { mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { chromium, type Browser } from "@playwright/test";
+import {
+  collectNetwork,
+  openPage,
+  runChecks,
+  type LinkStatus,
+  CHECKS,
+} from "./checks.ts";
+import {
+  exitCodeFor,
+  recordCheck,
+  screenshotName,
+  summarize,
+  writeReport,
+  type Report,
+  type ResultEntry,
+} from "./report.ts";
+import {
+  isTouch,
+  VIEWPORT_SETS,
+  viewportsFor,
+  type Viewport,
+  type ViewportSet,
+} from "./viewports.ts";
+
+export const USAGE = `Usage: pnpm ui-check --base-url <url> --routes </a,/b> [--set core|full] --out <dir>
+
+  --base-url <url>   Absolute http(s) URL of the running site, e.g. http://localhost:4321
+  --routes <list>    Comma-separated routes, each starting with "/", e.g. /,/404
+  --set core|full    Viewport set (default: core; 6 or 21 viewports)
+  --out <dir>        Output folder for screenshots and report.json (created if missing)
+
+Exit codes: 0 no Blocker or Major, 1 at least one Blocker or Major, 2 usage or connection error.`;
+
+export interface Options {
+  baseUrl: string;
+  routes: string[];
+  set: ViewportSet;
+  out: string;
+}
+
+export class UsageError extends Error {}
+
+export function parseOptions(argv: string[]): Options | "help" {
+  let values: Record<string, string | boolean | undefined>;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      strict: true,
+      allowPositionals: false,
+      options: {
+        "base-url": { type: "string" },
+        routes: { type: "string" },
+        set: { type: "string", default: "core" },
+        out: { type: "string" },
+        help: { type: "boolean", short: "h" },
+      },
+    }));
+  } catch (error) {
+    throw new UsageError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+  if (values.help) return "help";
+
+  const baseUrl = values["base-url"];
+  if (typeof baseUrl !== "string" || baseUrl.trim() === "") {
+    throw new UsageError("--base-url is required");
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new UsageError(`--base-url is not an absolute URL: ${baseUrl}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new UsageError(`--base-url must be http or https: ${baseUrl}`);
+  }
+
+  const routesArg = values.routes;
+  if (typeof routesArg !== "string" || routesArg.trim() === "") {
+    throw new UsageError("--routes is required");
+  }
+  const routes = routesArg.split(",").map((route) => route.trim());
+  for (const route of routes) {
+    if (!route.startsWith("/")) {
+      throw new UsageError(
+        `every route must start with "/": ${route === "" ? "(empty)" : route}`,
+      );
+    }
+  }
+
+  const set = values.set;
+  if (!VIEWPORT_SETS.includes(set as ViewportSet)) {
+    throw new UsageError(`--set must be core or full: ${String(set)}`);
+  }
+
+  const out = values.out;
+  if (typeof out !== "string" || out.trim() === "") {
+    throw new UsageError("--out is required");
+  }
+
+  return {
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    routes: [...new Set(routes)],
+    set: set as ViewportSet,
+    out: resolve(out),
+  };
+}
+
+function firstLine(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.split("\n")[0].trim();
+}
+
+function failedEntry(
+  route: string,
+  viewport: Viewport,
+  reason: string,
+): ResultEntry {
+  return {
+    route,
+    viewport,
+    documentStatus: null,
+    screenshot: null,
+    screenshotError: "not taken: navigation failed",
+    checks: CHECKS.map((check) =>
+      recordCheck(
+        {
+          id: check.id,
+          name: check.name,
+          pass: false,
+          details: `navigation failed: ${reason}`,
+        },
+        viewport,
+      ),
+    ),
+  };
+}
+
+class ConnectionError extends Error {}
+
+async function runAll(
+  browser: Browser,
+  options: Options,
+): Promise<ResultEntry[]> {
+  const viewports = viewportsFor(options.set);
+  const linkCache = new Map<string, Promise<LinkStatus>>();
+  const results: ResultEntry[] = [];
+  let first = true;
+
+  for (const viewport of viewports) {
+    const touch = isTouch(viewport);
+    const context = await browser.newContext({
+      viewport: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: 1,
+      hasTouch: touch,
+      isMobile: touch,
+    });
+    try {
+      for (const route of options.routes) {
+        const url = `${options.baseUrl}${route}`;
+        const page = await context.newPage();
+        try {
+          const network = collectNetwork(page);
+          let status: number | null;
+          try {
+            ({ status } = await openPage(page, url));
+          } catch (error) {
+            if (first) {
+              throw new ConnectionError(
+                `cannot reach ${url}: ${firstLine(error)}`,
+              );
+            }
+            results.push(failedEntry(route, viewport, firstLine(error)));
+            continue;
+          }
+          if (first) {
+            await mkdir(options.out, { recursive: true });
+            first = false;
+          }
+
+          const file = screenshotName(route, viewport);
+          let screenshot: string | null = file;
+          let screenshotError: string | undefined;
+          try {
+            await page.screenshot({
+              path: join(options.out, file),
+              fullPage: true,
+            });
+          } catch (error) {
+            screenshot = null;
+            screenshotError = firstLine(error);
+          }
+
+          const checks = await runChecks(page, {
+            route,
+            viewport,
+            documentUrl: url,
+            documentStatus: status,
+            network,
+            linkCache,
+          });
+          const entry: ResultEntry = {
+            route,
+            viewport,
+            documentStatus: status,
+            screenshot,
+            checks: checks.map((check) => recordCheck(check, viewport)),
+          };
+          if (screenshotError) entry.screenshotError = screenshotError;
+          results.push(entry);
+
+          const failing = entry.checks.filter((check) => !check.pass);
+          console.log(
+            `${route} @ ${viewport.width}x${viewport.height}: ${
+              failing.length === 0
+                ? "ok"
+                : `${failing.length} failing (${failing
+                    .map((check) => `${check.id} ${check.name}`)
+                    .join(", ")})`
+            }`,
+          );
+        } finally {
+          await page.close();
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Report order: route by route, each in viewport order.
+  const order = (entry: ResultEntry) =>
+    options.routes.indexOf(entry.route) * viewports.length +
+    viewports.indexOf(entry.viewport);
+  return results.sort((a, b) => order(a) - order(b));
+}
+
+export async function main(argv: string[]): Promise<number> {
+  let options: Options;
+  try {
+    const parsed = parseOptions(argv);
+    if (parsed === "help") {
+      console.log(USAGE);
+      return 0;
+    }
+    options = parsed;
+  } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(`ui-check: ${error.message}\n\n${USAGE}`);
+      return 2;
+    }
+    throw error;
+  }
+
+  const startedAt = new Date().toISOString();
+  let browser: Browser;
+  try {
+    browser = await chromium.launch();
+  } catch (error) {
+    console.error(
+      `ui-check: cannot start Chromium (run \`pnpm exec playwright install chromium\` once): ${firstLine(error)}`,
+    );
+    return 2;
+  }
+
+  let results: ResultEntry[];
+  try {
+    results = await runAll(browser, options);
+  } catch (error) {
+    if (error instanceof ConnectionError) {
+      console.error(`ui-check: ${error.message}`);
+      return 2;
+    }
+    throw error;
+  } finally {
+    await browser.close();
+  }
+
+  const summary = summarize(
+    results,
+    options.routes.length,
+    viewportsFor(options.set).length,
+  );
+  const report: Report = {
+    baseUrl: options.baseUrl,
+    set: options.set,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    summary,
+    results,
+  };
+  const path = await writeReport(options.out, report);
+  console.log(
+    `report: ${path} (blockers ${summary.blockers}, majors ${summary.majors}, minors ${summary.minors})`,
+  );
+  return exitCodeFor(summary);
+}

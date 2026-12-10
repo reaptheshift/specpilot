@@ -1,0 +1,646 @@
+// The nine automated checks from .claude/skills/ui-verification/SKILL.md.
+// Each check is `(page, ctx) => Promise<CheckResult>` and never throws:
+// runChecks() turns an exception into a failed result with the message.
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import type { CheckResult } from "./report.ts";
+import { isTouch, type Viewport } from "./viewports.ts";
+
+/** Everything the page did while it loaded, collected from page events. */
+export interface NetworkLog {
+  consoleErrors: { text: string; url: string }[];
+  pageErrors: string[];
+  failedRequests: { url: string; error: string }[];
+  responses: { url: string; status: number }[];
+  /** Every URL the browser requested, in order. */
+  requests: string[];
+}
+
+export interface LinkStatus {
+  status: number | null;
+  error?: string;
+}
+
+export interface CheckContext {
+  route: string;
+  viewport: Viewport;
+  /** The URL that was navigated to (`<base-url><route>`). */
+  documentUrl: string;
+  documentStatus: number | null;
+  network: NetworkLog;
+  /** Shared across viewports so each link is requested once per run. */
+  linkCache?: Map<string, Promise<LinkStatus>>;
+}
+
+export type CheckFn = (page: Page, ctx: CheckContext) => Promise<CheckResult>;
+
+export const NAVIGATION_TIMEOUT_MS = 15_000;
+const NETWORK_IDLE_TIMEOUT_MS = 10_000;
+const SETTLE_DELAY_MS = 300;
+const LINK_TIMEOUT_MS = 10_000;
+const MAX_LISTED = 10;
+/** The route that is allowed to answer 404 (it is the 404 page). */
+export const NOT_FOUND_ROUTE = "/404";
+export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+
+/** Start collecting console, page errors and network events. Call before navigating. */
+export function collectNetwork(page: Page): NetworkLog {
+  const log: NetworkLog = {
+    consoleErrors: [],
+    pageErrors: [],
+    failedRequests: [],
+    responses: [],
+    requests: [],
+  };
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      log.consoleErrors.push({
+        text: message.text(),
+        url: message.location().url,
+      });
+    }
+  });
+  page.on("pageerror", (error) => log.pageErrors.push(error.message));
+  page.on("request", (request) => log.requests.push(request.url()));
+  page.on("requestfailed", (request) =>
+    log.failedRequests.push({
+      url: request.url(),
+      error: request.failure()?.errorText ?? "failed",
+    }),
+  );
+  page.on("response", (response) =>
+    log.responses.push({ url: response.url(), status: response.status() }),
+  );
+  return log;
+}
+
+/**
+ * Navigate and wait until the page is settled: `load`, a scroll through the
+ * page (so lazy images load), `networkidle` (max 10 s, then continue),
+ * `document.fonts.ready`, then 300 ms. Throws when the navigation fails.
+ */
+export async function openPage(
+  page: Page,
+  url: string,
+): Promise<{ status: number | null }> {
+  const response = await page.goto(url, {
+    waitUntil: "load",
+    timeout: NAVIGATION_TIMEOUT_MS,
+  });
+  await page.evaluate(async () => {
+    const step = Math.max(window.innerHeight, 1);
+    for (let y = step, i = 0; i < 60; i += 1, y += step) {
+      if (y >= document.documentElement.scrollHeight) break;
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    window.scrollTo(0, 0);
+  });
+  await page
+    .waitForLoadState("networkidle", { timeout: NETWORK_IDLE_TIMEOUT_MS })
+    .catch(() => undefined);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.waitForTimeout(SETTLE_DELAY_MS);
+  return { status: response?.status() ?? null };
+}
+
+// Browser-side helpers. Installed into the page as `globalThis.__uiCheck`
+// so every check's page.evaluate() can use them without re-declaring them.
+interface BrowserHelpers {
+  describe(el: Element): string;
+  box(el: Element): string;
+  /** Rendered, not `display: none` / `visibility: hidden`, larger than the 1×1 sr-only pattern. */
+  isVisible(el: Element): boolean;
+  hasDirectText(el: Element): boolean;
+  interactive(): Element[];
+  flag(el: Element, value: string): boolean;
+}
+
+function installHelpers(): void {
+  const describe = (el: Element): string => {
+    const id = el.id ? `#${el.id}` : "";
+    const cls =
+      typeof el.className === "string" && el.className.trim()
+        ? `.${el.className.trim().split(/\s+/)[0]}`
+        : "";
+    const raw = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    const text = raw
+      ? ` "${raw.length > 40 ? `${raw.slice(0, 40)}…` : raw}"`
+      : "";
+    return `${el.tagName.toLowerCase()}${id}${cls}${text}`;
+  };
+  const box = (el: Element): string => {
+    const r = el.getBoundingClientRect();
+    const n = (v: number) => Math.round(v * 10) / 10;
+    return `[x ${n(r.left)}, y ${n(r.top)}, ${n(r.width)}×${n(r.height)}]`;
+  };
+  const isVisible = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    if (r.width <= 1 && r.height <= 1) return false;
+    const style = getComputedStyle(el);
+    return style.visibility !== "hidden" && style.display !== "none";
+  };
+  const hasDirectText = (el: Element): boolean =>
+    Array.from(el.childNodes).some(
+      (node) =>
+        node.nodeType === Node.TEXT_NODE &&
+        (node.textContent ?? "").trim() !== "",
+    );
+  const interactive = (): Element[] =>
+    Array.from(
+      document.querySelectorAll(
+        'a[href], button, input, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter(isVisible);
+  const flag = (el: Element, value: string): boolean =>
+    el.closest(`[data-ui-check~="${value}"]`) !== null;
+  (globalThis as unknown as { __uiCheck: BrowserHelpers }).__uiCheck = {
+    describe,
+    box,
+    isVisible,
+    hasDirectText,
+    interactive,
+    flag,
+  };
+}
+
+async function ensureHelpers(page: Page): Promise<void> {
+  await page.evaluate(installHelpers);
+}
+
+function listed(lines: string[]): string {
+  if (lines.length <= MAX_LISTED) return lines.join("\n");
+  return [
+    ...lines.slice(0, MAX_LISTED),
+    `… and ${lines.length - MAX_LISTED} more`,
+  ].join("\n");
+}
+
+function result(
+  id: number,
+  name: string,
+  failures: string[],
+  extra: { details?: string; minor?: boolean } = {},
+): CheckResult {
+  const pass = failures.length === 0;
+  const details = pass ? (extra.details ?? "") : listed(failures);
+  return extra.minor
+    ? { id, name, pass, details, minor: true }
+    : { id, name, pass, details };
+}
+
+/**
+ * The width the checks compare against: `window.innerWidth`, capped at the
+ * emulated viewport width. Chromium's mobile emulation (`isMobile`) zooms out
+ * a page that is wider than the screen and grows `innerWidth` to the content
+ * width, which would hide exactly the overflow checks 1 and 2 look for.
+ */
+async function viewportWidth(page: Page, ctx: CheckContext): Promise<number> {
+  const inner = await page.evaluate(() => window.innerWidth);
+  return Math.min(inner, ctx.viewport.width);
+}
+
+/** 1. The page is never wider than the viewport. */
+export const noHorizontalScroll: CheckFn = async (page, ctx) => {
+  await ensureHelpers(page);
+  const width = await viewportWidth(page, ctx);
+  const data = await page.evaluate((innerWidth) => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const docWidth = document.documentElement.scrollWidth;
+    const bodyWidth = document.body.scrollWidth;
+    const wide = Array.from(document.body.querySelectorAll("*")).filter(
+      (el) => el.getBoundingClientRect().right > innerWidth + 1,
+    );
+    // Name the outermost offenders, the ones that cause the overflow.
+    const roots = wide.filter(
+      (el) => !wide.some((other) => other !== el && other.contains(el)),
+    );
+    return {
+      innerWidth,
+      docWidth,
+      bodyWidth,
+      offenders: roots.map((el) => `${h.describe(el)} ${h.box(el)}`),
+    };
+  }, width);
+  const failures: string[] = [];
+  if (data.docWidth > data.innerWidth || data.bodyWidth > data.innerWidth) {
+    failures.push(
+      `page is wider than the viewport: documentElement.scrollWidth ${data.docWidth}, body.scrollWidth ${data.bodyWidth}, innerWidth ${data.innerWidth}`,
+      ...data.offenders.map((o) => `wider element: ${o}`),
+    );
+  }
+  return result(1, "no-horizontal-scroll", failures);
+};
+
+/** 2. No visible element extends past the left or right edge. */
+export const nothingEscapesViewport: CheckFn = async (page, ctx) => {
+  await ensureHelpers(page);
+  const width = await viewportWidth(page, ctx);
+  const failures = await page.evaluate((innerWidth) => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const out: string[] = [];
+    for (const el of Array.from(document.body.querySelectorAll("*"))) {
+      if (!h.isVisible(el)) continue;
+      if (el.closest('[aria-hidden="true"]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.left < -1 || r.right > innerWidth + 1) {
+        out.push(
+          `${h.describe(el)} ${h.box(el)} escapes the viewport (0–${innerWidth})`,
+        );
+      }
+    }
+    return out;
+  }, width);
+  return result(2, "nothing-escapes-viewport", failures);
+};
+
+/** 3. No text is cut off by an `overflow: hidden | clip` container. */
+export const noClippedText: CheckFn = async (page) => {
+  await ensureHelpers(page);
+  const failures = await page.evaluate(() => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const clips = (value: string) => value === "hidden" || value === "clip";
+    const out: string[] = [];
+    for (const el of Array.from(document.querySelectorAll("*"))) {
+      if (!h.hasDirectText(el) || !h.isVisible(el)) continue;
+      if (h.flag(el, "allow-clip")) continue;
+      const style = getComputedStyle(el);
+      if (!clips(style.overflowX) && !clips(style.overflowY)) continue;
+      if (
+        el.scrollWidth > el.clientWidth + 1 ||
+        el.scrollHeight > el.clientHeight + 1
+      ) {
+        out.push(
+          `${h.describe(el)} clips its text: content ${el.scrollWidth}×${el.scrollHeight} > box ${el.clientWidth}×${el.clientHeight}`,
+        );
+      }
+    }
+    return out;
+  });
+  return result(3, "no-clipped-text", failures);
+};
+
+/** 4. Interactive elements don't overlap each other. */
+export const noOverlap: CheckFn = async (page) => {
+  await ensureHelpers(page);
+  const data = await page.evaluate(() => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const els = h.interactive();
+    const out: string[] = [];
+    for (let i = 0; i < els.length; i += 1) {
+      for (let j = i + 1; j < els.length; j += 1) {
+        const a = els[i];
+        const b = els[j];
+        if (a.contains(b) || b.contains(a)) continue;
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        const x = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+        const y = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+        if (x > 2 && y > 2) {
+          out.push(
+            `${h.describe(a)} ${h.box(a)} overlaps ${h.describe(b)} ${h.box(b)} by ${Math.round(x)}×${Math.round(y)} px`,
+          );
+        }
+      }
+    }
+    return { count: els.length, out };
+  });
+  if (data.count === 0) {
+    return result(4, "no-overlap", [], { details: "nothing to check" });
+  }
+  return result(4, "no-overlap", data.out);
+};
+
+/** 5. On touch viewports (< 1024 wide) interactive elements are at least 44×44 px. */
+export const tapTargets: CheckFn = async (page, ctx) => {
+  if (!isTouch(ctx.viewport)) {
+    return result(5, "tap-targets", [], {
+      details: "not a touch viewport (≥ 1024 px wide)",
+    });
+  }
+  await ensureHelpers(page);
+  const data = await page.evaluate(() => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const MIN = 44 - 0.01;
+    const els = h.interactive();
+    const out: string[] = [];
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      const inlineLink = el.tagName === "A" && el.closest("p, li, td") !== null;
+      if (inlineLink) {
+        if (h.flag(el, "inline-link")) continue;
+        const style = getComputedStyle(el);
+        const lineHeight =
+          style.lineHeight === "normal"
+            ? parseFloat(style.fontSize) * 1.2
+            : parseFloat(style.lineHeight);
+        const lineBox = Math.max(
+          lineHeight,
+          ...Array.from(el.getClientRects()).map((rect) => rect.height),
+        );
+        if (lineBox < MIN) {
+          out.push(
+            `${h.describe(el)} ${h.box(el)} is an inline link with a ${Math.round(lineBox * 10) / 10} px line box (needs 44 px or data-ui-check="inline-link")`,
+          );
+        }
+        continue;
+      }
+      if (r.width < MIN || r.height < MIN) {
+        out.push(`${h.describe(el)} ${h.box(el)} is smaller than 44×44 px`);
+      }
+    }
+    return { count: els.length, out };
+  });
+  if (data.count === 0) {
+    return result(5, "tap-targets", [], { details: "nothing to check" });
+  }
+  return result(5, "tap-targets", data.out);
+};
+
+/** 6. Body text ≥ 16 px below 768 px; form inputs ≥ 16 px everywhere. */
+export const readableText: CheckFn = async (page, ctx) => {
+  await ensureHelpers(page);
+  const narrow = ctx.viewport.width < 768;
+  const failures = await page.evaluate((checkText) => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const MIN = 16 - 0.01;
+    const out: string[] = [];
+    if (checkText) {
+      const textSelector =
+        "p, li, a, button, label, td, th, dt, dd, figcaption, blockquote, summary, h1, h2, h3, h4, h5, h6";
+      for (const el of Array.from(document.querySelectorAll(textSelector))) {
+        if (!h.hasDirectText(el) || !h.isVisible(el)) continue;
+        if (el.closest("small") || h.flag(el, "allow-small")) continue;
+        const size = parseFloat(getComputedStyle(el).fontSize);
+        if (size < MIN) {
+          out.push(`${h.describe(el)} text is ${size} px (needs ≥ 16 px)`);
+        }
+      }
+    }
+    for (const el of Array.from(
+      document.querySelectorAll("input, textarea, select"),
+    )) {
+      if (!h.isVisible(el)) continue;
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      if (size < MIN) {
+        out.push(`${h.describe(el)} form field is ${size} px (needs ≥ 16 px)`);
+      }
+    }
+    return out;
+  }, narrow);
+  return result(6, "readable-text", failures);
+};
+
+/** 7. Every image loads, keeps its aspect ratio and has an `alt` attribute. */
+export const images: CheckFn = async (page) => {
+  await ensureHelpers(page);
+  const data = await page.evaluate(() => {
+    const h = (globalThis as unknown as { __uiCheck: BrowserHelpers })
+      .__uiCheck;
+    const imgs = Array.from(document.images);
+    const out: string[] = [];
+    for (const img of imgs) {
+      const rawSrc = img.currentSrc || img.src || "(no src)";
+      const src = rawSrc.length > 80 ? `${rawSrc.slice(0, 80)}…` : rawSrc;
+      const name = `${h.describe(img)} (${src})`;
+      if (!img.hasAttribute("alt")) out.push(`${name} has no alt attribute`);
+      const r = img.getBoundingClientRect();
+      // Not rendered (display: none, e.g. an art-directed variant): a lazy
+      // image never loads there, so only alt is checked.
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (!img.complete || img.naturalWidth === 0) {
+        out.push(`${name} did not load`);
+        continue;
+      }
+      const style = getComputedStyle(img);
+      if (
+        ["cover", "contain", "scale-down", "none"].includes(style.objectFit)
+      ) {
+        continue;
+      }
+      const px = (v: string) => parseFloat(v) || 0;
+      const width =
+        r.width -
+        px(style.paddingLeft) -
+        px(style.paddingRight) -
+        px(style.borderLeftWidth) -
+        px(style.borderRightWidth);
+      const height =
+        r.height -
+        px(style.paddingTop) -
+        px(style.paddingBottom) -
+        px(style.borderTopWidth) -
+        px(style.borderBottomWidth);
+      if (width <= 0 || height <= 0) continue;
+      const rendered = width / height;
+      const natural = img.naturalWidth / img.naturalHeight;
+      const deviation = Math.abs(rendered / natural - 1);
+      if (deviation > 0.02) {
+        out.push(
+          `${name} is distorted: rendered ${Math.round(width)}×${Math.round(height)}, natural ${img.naturalWidth}×${img.naturalHeight} (${Math.round(deviation * 100)} % off)`,
+        );
+      }
+    }
+    return { count: imgs.length, out };
+  });
+  if (data.count === 0) {
+    return result(7, "images", [], { details: "nothing to check" });
+  }
+  return result(7, "images", data.out);
+};
+
+async function requestLink(page: Page, url: string): Promise<LinkStatus> {
+  try {
+    const options = {
+      timeout: LINK_TIMEOUT_MS,
+      failOnStatusCode: false,
+      maxRedirects: 10,
+    };
+    let response = await page.request.fetch(url, {
+      ...options,
+      method: "HEAD",
+    });
+    if (response.status() === 405) {
+      response = await page.request.fetch(url, { ...options, method: "GET" });
+    }
+    return { status: response.status() };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { status: null, error: message.split("\n")[0] };
+  }
+}
+
+/** 8. No console errors, no failed requests, no responses ≥ 400, no broken same-origin links. */
+export const consoleAndNetwork: CheckFn = async (page, ctx) => {
+  const { network } = ctx;
+  const documentExempt =
+    ctx.route === NOT_FOUND_ROUTE && ctx.documentStatus === 404;
+  const sameDocument = (url: string) =>
+    url.split("#")[0] === ctx.documentUrl.split("#")[0];
+  const failures: string[] = [];
+
+  if (
+    ctx.documentStatus !== null &&
+    ctx.documentStatus >= 400 &&
+    !documentExempt
+  ) {
+    failures.push(
+      `document ${ctx.documentUrl} answered HTTP ${ctx.documentStatus}`,
+    );
+  }
+  for (const entry of network.consoleErrors) {
+    // Chromium logs the 404 page's own status as a console error.
+    if (
+      documentExempt &&
+      sameDocument(entry.url) &&
+      entry.text.startsWith("Failed to load resource")
+    ) {
+      continue;
+    }
+    failures.push(
+      `console.error: ${entry.text}${entry.url ? ` (${entry.url})` : ""}`,
+    );
+  }
+  for (const message of network.pageErrors) {
+    failures.push(`pageerror: ${message}`);
+  }
+  for (const entry of network.failedRequests) {
+    failures.push(`requestfailed: ${entry.url} (${entry.error})`);
+  }
+  for (const entry of network.responses) {
+    if (entry.status < 400 || sameDocument(entry.url)) continue;
+    failures.push(`HTTP ${entry.status}: ${entry.url}`);
+  }
+
+  const hrefs = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("a[href]")).map((a) => ({
+      raw: a.getAttribute("href") ?? "",
+      resolved: (a as HTMLAnchorElement).href,
+    })),
+  );
+  const origin = new URL(page.url()).origin;
+  const sameOrigin = new Set<string>();
+  const skipped = new Set<string>();
+  for (const { raw, resolved } of hrefs) {
+    const value = raw.trim().toLowerCase();
+    if (
+      value === "" ||
+      value.startsWith("#") ||
+      value.startsWith("mailto:") ||
+      value.startsWith("tel:") ||
+      value.startsWith("javascript:")
+    ) {
+      continue;
+    }
+    let url: URL;
+    try {
+      url = new URL(resolved);
+    } catch {
+      failures.push(`link with an invalid href: ${raw}`);
+      continue;
+    }
+    url.hash = "";
+    if (url.origin === origin && /^https?:$/.test(url.protocol)) {
+      sameOrigin.add(url.href);
+    } else {
+      skipped.add(url.href);
+    }
+  }
+  const cache = ctx.linkCache ?? new Map<string, Promise<LinkStatus>>();
+  for (const url of sameOrigin) {
+    let pending = cache.get(url);
+    if (!pending) {
+      pending = requestLink(page, url);
+      cache.set(url, pending);
+    }
+    const status = await pending;
+    if (status.status === null) {
+      failures.push(`broken link: ${url} (${status.error ?? "no response"})`);
+    } else if (status.status >= 400) {
+      failures.push(`broken link: ${url} answered HTTP ${status.status}`);
+    }
+  }
+  const skippedLines = [...skipped].map((url) => `skipped: ${url}`);
+  if (failures.length > 0) {
+    return {
+      id: 8,
+      name: "console-and-network",
+      pass: false,
+      details: [listed(failures), ...skippedLines].join("\n"),
+    };
+  }
+  return result(8, "console-and-network", [], {
+    details: skippedLines.join("\n"),
+  });
+};
+
+/** 9. axe (WCAG 2.0/2.1 A and AA): no critical or serious violations. */
+export const accessibility: CheckFn = async (page) => {
+  const analysis = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  const failing: string[] = [];
+  const minor: string[] = [];
+  for (const violation of analysis.violations) {
+    const targets = violation.nodes
+      .slice(0, 5)
+      .map((node) => node.target.join(" "))
+      .join(", ");
+    const more =
+      violation.nodes.length > 5 ? ` (+${violation.nodes.length - 5})` : "";
+    const line = `${violation.id} (${violation.impact ?? "unknown"}): ${violation.help}: ${targets}${more}`;
+    if (violation.impact === "critical" || violation.impact === "serious") {
+      failing.push(line);
+    } else {
+      minor.push(`minor: ${line}`);
+    }
+  }
+  return {
+    id: 9,
+    name: "accessibility",
+    pass: failing.length === 0,
+    details: [...failing, ...minor].join("\n"),
+    ...(minor.length > 0 ? { minor: true } : {}),
+  };
+};
+
+export const CHECKS: readonly { id: number; name: string; run: CheckFn }[] = [
+  { id: 1, name: "no-horizontal-scroll", run: noHorizontalScroll },
+  { id: 2, name: "nothing-escapes-viewport", run: nothingEscapesViewport },
+  { id: 3, name: "no-clipped-text", run: noClippedText },
+  { id: 4, name: "no-overlap", run: noOverlap },
+  { id: 5, name: "tap-targets", run: tapTargets },
+  { id: 6, name: "readable-text", run: readableText },
+  { id: 7, name: "images", run: images },
+  { id: 8, name: "console-and-network", run: consoleAndNetwork },
+  { id: 9, name: "accessibility", run: accessibility },
+];
+
+/** Run all nine checks in order. A check that throws is recorded as failed. */
+export async function runChecks(
+  page: Page,
+  ctx: CheckContext,
+): Promise<CheckResult[]> {
+  const results: CheckResult[] = [];
+  for (const check of CHECKS) {
+    try {
+      results.push(await check.run(page, ctx));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      results.push({
+        id: check.id,
+        name: check.name,
+        pass: false,
+        details: `check threw: ${message.split("\n")[0]}`,
+      });
+    }
+  }
+  return results;
+}

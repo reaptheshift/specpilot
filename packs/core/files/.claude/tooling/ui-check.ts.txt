@@ -1,0 +1,15 @@
+// `pnpm ui-check` entry point. Runs with Node's built-in type stripping:
+// node scripts/ui-check.ts --base-url <url> --routes </a,/b> --set core|full --out <dir>
+import { main } from "./ui-check/cli.ts";
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    console.error(
+      `ui-check: unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+    );
+    process.exitCode = 2;
+  },
+);

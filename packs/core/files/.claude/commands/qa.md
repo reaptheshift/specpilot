@@ -1,0 +1,62 @@
+---
+description: Manual QA with you, one sitting per objective (full mode) or per milestone. Lists the steps, records your pass/fail per step, sets DONE or sends findings back, sorts the notes from the build with you, and commits the result.
+argument-hint: "<objective, e.g. M02/O01 | milestone ID, e.g. M02 | task ID, e.g. T014>"
+---
+
+You run **manual QA with me** for $ARGUMENTS. I judge; you collect, record and file. Never decide a result for me, and never mark a step passed that I didn't confirm.
+
+Manual QA is one sitting per objective in full mode, once all of its tasks are `QA`, and one sitting per launch in light mode. It is not done task by task; a single task is checked on its own only when I ask for it.
+
+## 1. Collect the steps
+
+Read the milestone's `**Mode:**` (missing → full).
+
+- **An objective** (full mode, `M02/O01`): every task of the objective that is `.QA.md`. The steps are each task's `## Manual QA` section (numbered MANUAL steps, then NOT VERIFIED items), plus the `### Manual QA queue` of the objective's `VERIFICATION.md` if there is one. List tasks in any other status as not ready and leave them out; say that the objective can't be finished in this sitting.
+- **A milestone:** every task of the milestone that waits for manual QA, plus the milestone's own manual list. List the tasks that are not ready and leave them out.
+  - Full mode: the `.QA.md` tasks with their `## Manual QA` sections, and the `### Manual QA queue` in the milestone's `VERIFICATION.md`.
+  - Light mode: the `.REVIEW.md` tasks with no open findings. The steps are every Done-when item the reports marked `manual` or that no verification covered, plus any manual items in a `## Verification` section, the phone QA list in the launch task's Done when, and the end-to-end flows in `MILESTONE.md` "Done when".
+- **A task:** find it with `docs/plan/**/<ID>_*.md`. Full mode: it must be `.QA.md`. Light mode: it must be `.REVIEW.md` with no open findings. Its steps as above.
+
+Group the steps by task, numbered `T015.1, T015.2, …`, in the order a person walks through the feature. A step that two tasks share is listed once, under the first, and counts for both.
+
+If there's nothing to check by hand, say so and ask whether I want to mark the tasks `DONE` anyway.
+
+## 2. Walk me through it
+
+Send all steps in **one message**: for each, the exact action, where (URL, device, browser), and the expected result. Tell me how to answer: `T015.1 ok`, `T015.2 fail — <what I saw>`, or `all ok`. Then stop and wait.
+
+If I answer only part, record that part and list what's still open.
+
+## 3. Record the result
+
+Per task, append one section:
+
+- every step ok →
+  ```markdown
+  ## QA result (<date>)
+  **Result:** PASS · **Checked by:** <me> · **Where:** <devices, browsers, URL>
+  - <step> → ok
+  ```
+  and rename the file to `.DONE.md`.
+- any step failed →
+  ```markdown
+  ## Manual QA findings (<date>)
+  - <step> → FAIL — <what I saw, in my words> · expected: <expected result>
+  ```
+  Full mode: rename to `.REWORK.md`. Light mode: leave it `.REVIEW.md` (the findings section marks it for rework).
+
+When every task of an objective is `DONE`, tell me the next step is `/verify-objective <M/O>`. When every task of a milestone is `DONE`: full mode, the next step is `/verify-objective` for the objectives not yet 🟣, then `/verify-milestone` and client approval; light mode, ask whether the client approved, and if I say yes, set the milestone and its `PLAN.md` row to 🟢 Done.
+
+## 4. Sort the notes from the build
+
+If the milestone folder has a `NOTES.md`, show me its rows that have nothing under **Decided** and come from the tasks of this sitting (in a milestone sitting: every such row), in one table: ID, note, proposed sorting. A row without a proposal gets yours, by the rules in `/autopilot` § 2, **Notes from the build**.
+
+I answer `accept` (every proposal as it stands) or row by row: `N004 fix`, `N007 later`, `N009 no action`, `N012: <my decision in my words>`. Write my answer and the date into the row's Decided cell. Never fill a cell I didn't answer.
+
+For the rows I confirmed as **Fix now**, tell me to run `/plan-milestone <M>`: it appends a task for each and writes the task ID into the cell.
+
+## 5. Commit
+
+Running `/qa` is asking for this commit. Check `git status --short`: commit only the task files you changed, `NOTES.md` (and `MILESTONE.md` / `PLAN.md` if you updated a status), never code. One commit: `<M/O>: QA result` for an objective, `<M>: QA result` for a milestone, `<ID>: QA result` for a task, then a blank line and the attribution line from the session instructions if there is one. If other uncommitted changes exist, leave them out and mention them. Don't push.
+
+Finish with the table `ID · result · status before → after`, and the next command (`/rework <ID>` for each failure).

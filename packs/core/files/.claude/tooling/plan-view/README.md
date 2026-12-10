@@ -1,0 +1,108 @@
+# plan-view
+
+A local, read-only 3D view of a milestone's task graph, drawn the way `/autopilot` builds it: which tasks can run together (waves), what waits for what, and which agent is working on which task right now. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Specpilot pack.
+
+## Start
+
+```sh
+node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root> | --example]
+```
+
+- Node 20 or later. No packages, no build step. The page loads three.js 0.160.0 from jsDelivr through an import map, so the browser needs internet access.
+- Binds to `127.0.0.1` only. If the port is busy it takes the next free one and prints the URL.
+- `--root` defaults to the git top level of the current directory.
+- `--example` shows the small example plan in `example/` (14 tasks in 5 waves, up to 4 at once) and opens straight into the simulated run. Use it to see how a parallel run looks without a project of your own. It reads nothing from git.
+- It never writes to the repo. Stop it with Ctrl+C, or `kill <pid>` (it prints its PID).
+
+## What it reads
+
+`GET /state.json` is rebuilt on every request from:
+
+| Source | Used for |
+| --- | --- |
+| `docs/plan/PLAN.md` | plan title and status |
+| `docs/plan/M*/MILESTONE.md` | milestone title (`# ` line), status and mode (`**Status:** … · **Mode:** …`) |
+| `docs/plan/Mxx_*/Oyy_*/OBJECTIVE.md` | objectives (full mode); light mode keeps tasks in the milestone folder |
+| `T<3 digits>_<slug>.<STATUS>.md` | tasks: title (first `# ` line), status (file suffix), `**Depends on:**`, whether item 10 `Touches` mentions a migration (`schemaChange`), and the task's `kind` (below) |
+| `git worktree list --porcelain` | tasks in flight: a worktree on `task/<ID>` is that task's copy; its status is the suffix of its task file inside the copy |
+| `git rev-parse`, `git log -15` | current branch and last commits |
+| `assets/*.glb` | figure models (see below) |
+
+`Depends on` entries are separated by commas or ` | ` and can be a task (`T023`), an objective (`M01/O05`: every task in it), a milestone (`M01`), or `—`. Text in brackets after an entry (`T021 (the order's closed state)`) becomes the edge label. Objective and milestone references resolve to their tasks. References to other milestones are listed in the task details but not drawn. Anything it can't read is skipped and reported in `warnings` (shown under "Parser warnings" in the panel); it does not stop the server.
+
+Each task also gets a `kind`, which picks the family of its shape: `schema` when it changes the schema, `ui` when its header says `**UI task:** yes`, `research` when its title starts with "Research", otherwise `piece`.
+
+Per milestone it computes the edges, the **waves** (longest-path layering: wave 1 has no dependency inside the milestone), the widest wave, and the longest chain. An edge that is implied by a longer path (for example `T022 → T023` when T023 depends on all of `M01/O05`) is marked `redundant`: it is hidden until one of its ends is selected, so the graph shows the build order without clutter.
+
+## What the page shows
+
+- Waves run left to right, one lane per objective. Each task is a shape (below); a node's colour is its status.
+- Status colours: to do slate, being built amber, in review teal, rework coral, QA violet, done green, blocked red.
+- Figures: the orchestrator on its platform; an **implementer** at a task in a copy with status `TODO`, a **verifier** at `REVIEW`, a **reworker** at `REWORK`; a small marker beside a task that is `QA` or `DONE` in its copy (verified, waiting to land). A dashed beam runs from the orchestrator to each worker. A worker stands in the corridor to the left of its task, facing it, below the task's label.
+- Panel: milestone picker, counts per status, widest wave, longest chain, what is in flight (task, role, branch), task details (shape, depends on with what is used, used by), last commits, parser warnings, legend.
+- Labels change with zoom: titles when there is room, IDs when zoomed out, tiny IDs for the whole milestone. The first view frames the work: a window of waves from the work in flight (or the first wave to do) and, when the lanes are deep, only the lanes down to that work; **Fit** (or `F`) shows the whole milestone. `Esc` clears the selection. Clicking a node selects it and highlights what it depends on (light) and what uses it (blue).
+
+**Follow.** A camera that follows the work, on by default in Demo (and so in `--example`), off in Live. The **Follow** button next to Fit turns it on and off; any orbit, pan or zoom by hand, **Fit**, `F`, or picking a task turns it off. In Demo a move by hand only interrupts it: following comes back 8 seconds after the last drag or zoom (`FOLLOW.resumeAfter`), while **Fit**, `F`, picking a task and the button itself keep it off. The rule: it stays with one worker while that worker's moment lasts (its summon, jump and run; a builder's first blows; a verifier's whole scan and verdict; a reworker's repair), then picks the worker with the newest event (a summon, an arrival at a task, a verdict), passing over workers it showed in the last few seconds. A run opens on the platform at once, with no glide in from the overview. It frames workers close (a worker is about 110 px or more tall at 1440×900), from the front right and lower than the overview: workers face their task from its left, so this shows their front, and workers stacked in one lane stand apart on screen instead of one behind the other. It glides between shots on a damped spring with a speed cap, looks ahead of a leap towards the landing spot so the fall stays in frame, and holds still during work. With nothing to follow it shows the whole milestone, from the overview's angle. With `prefers-reduced-motion` it does not glide: the camera is placed on each new shot. The constants are `FOLLOW` in `app.js`: `direction` (the angle of followed shots), `smoothTime` (0.9 s), `maxSpeed` (11 units/s), `platformDistance` (13), `travelDistance` (14), `workDistance` (12.5), `workHold` (6.5 s on a builder), `reworkHold` (5.5 s), `scanMax` (12 s), `revisitAfter` (18 s); and the scores `STATE_WEIGHT` and `WORK_WEIGHT` that rank candidates.
+
+**Labels yield.** A task's label never covers the piece or the worker of another task that is being worked on: in a lane that stacks tasks, such a label drops its title and keeps its ID, and fades if the ID would still cover them. The selected task's label always stays.
+
+**Live** polls `/state.json` every 3 seconds. A node that changes status pulses. Workers for tasks already in flight when the page opens stand at their tasks; a worker for a task that goes in flight later goes through the whole life cycle.
+
+**Demo** plays a simulated run over the real graph, with a "DEMO: simulated run" badge and a dashed frame around the view. It is never mixed with repo state; switching back to Live shows the real state at once. The simulation follows the pack's rules: a task starts when its dependencies are done, up to the "Agents at once" limit (1 to 10); only one schema-changing task runs at a time; about one task in five fails its first check and goes through one rework round; a verified task lands and ends at `QA` in full mode (autopilot treats a QA dependency as met) or `DONE` in light mode. A step's clock starts when its worker reaches the task: building takes 6 to 9 seconds, a check about 4, a rework about 4 (at 1×; the speed control scales the whole film). It restarts when every task has finished.
+
+### Worker life cycle
+
+`summoned` → `stepping out` → `crouching` → `jumping` → `landing` → `running` → `working` → (`verdict`) → `leaving` → `dissolving`.
+
+- **summoned**: the orchestrator casts; a column of light with motes rises at a spot beside it on the platform and the worker fades and scales in inside it, lit from within. The platform's rim, glow and light pulse. One worker appears at a time (the next starts 0.75 s later).
+- **stepping out**, **crouching**, **jumping**, **landing**: a few steps to the platform's edge, a short wind-up, then a leap: it rises above the platform and falls to the ground well clear of it, on the path of a thrown body, with a squash on landing. While it gets up it takes its tools. The constants are in `LIFE` in `app.js` (`crouch`, `jump`, `jumpRise`, `land`) and `PLATFORM.landingReach`.
+- **running**: along the corridor between waves to its spot beside the task, in a lane that passes behind the workers already standing at their tasks.
+- **working**: the implementer hammers (every blow throws sparks and knocks one or more fragments of rock off the task as chips); the verifier holds up its light, a plane sweeps over the task with a ruler whose ticks light as it passes, and a band glows where the plane cuts the piece; the reworker (smaller) kneels at the flaw and works on it with its hands, with coral sparks.
+- **verdict** (verifier only): when its task passes it nods and a check mark drops onto the task; when it fails it shakes its head, a cross shows for a moment, the flaw appears, and the verifier waits beside the task while a reworker is summoned. When the task is back in review the waiting verifier walks back and checks again.
+- **leaving**, **dissolving**: a few steps away, then it dissolves upward in a thin column of its role's light.
+
+A status change swaps the role: the builder leaves and a verifier is summoned, and so on. `prefers-reduced-motion` turns off summoning, running, jumping, particles, chips, sweeps, pulses, the moving beam dashes and camera glides: workers stand at their tasks, states switch, and the shapes show their status directly.
+
+### Task shapes
+
+Every task is a finished piece hidden in rough rock. The same task ID always gives the same shape (a small PRNG seeded with the ID picks the piece and its proportions).
+
+| Kind | Pieces |
+| --- | --- |
+| `schema` | stacked discs on a core (a database) |
+| `ui` | a framed screen on a stand, or a propped tablet, with content blocks on the glass |
+| `research` | a lens in a ring on a stem, or a prism |
+| `piece` | gem, gear (sometimes with a second gear), arch, stepped or plain pyramid, knot, crystal cluster, twisted tower |
+
+The rock is 16 seeded faceted fragments around the piece. By status: **to do** is rough rock in slate; **being built** is amber and loses its rock as it is built (Demo: from the simulation's progress; Live: it approaches about 90% while a builder works and the rest comes off when the status moves on); **in review** is the bare piece, matte, teal; **rework** shows a glowing seam in coral that fades as the reworker repairs it; **QA** and **done** are the polished piece (a restrained reflection) in violet and green with the check mark above it; **blocked** stays red with a brace across it. A ring on the floor shows how far the current step is.
+
+## Figure models
+
+`assets/` holds one model per role: `orchestrator.glb`, `implementer.glb`, `verifier.glb` and `reworker.glb`. The server lists them in `state.assets`; the page loads them with `GLTFLoader` and scales each to its role's height, measured from the posed (idle) vertices, because a skinned model's plain bounding box can be far off. A role without a file falls back to the built-in primitive robot, so the page also works with an empty `assets/`.
+
+**Animation clips.** When a model has a skeleton, the page plays its clips with an `AnimationMixer` and short crossfades (each figure is cloned with `SkeletonUtils.clone`). Clip names are matched without regard to case or separators (`Armature|Run` reads as `run`), with a few aliases:
+
+| Action | Clip names |
+| --- | --- |
+| idle | `idle` |
+| run | `run`, `running` (walking uses `walk` or, without it, `run` slowed down) |
+| jump | `jump` (a jump on the spot or a "jump down" clip: the page plays its lead-in as the crouch, takeoff to landing over its own arc, then the recovery while landing) |
+| work | `work`, `hammer`, `punch`, `attack`, `scan`, `fix` |
+| summon (orchestrator) | `summon`, `cast` |
+| approve (verifier) | `approve`, `thumbsup`, `yes`, `nod` |
+
+The page drives the figures' positions itself, so the horizontal part of each clip's `Hips` track is pinned to the rest pose, and the jump clip's own height is taken out: the rise of a jump on the spot, or the drop of a "jump down" clip from its ledge. The crouch, takeoff and landing times are read from that track. A squash and stretch on the whole body (crouch, push-off, landing) is added on top of the clip. The verifier's `work` clip looks around; its average gaze (measured from the head bones) is turned back onto the task.
+
+**Procedural stand-ins** play for any action a model has no clip for, for static models and for the primitive robot: a hopping run with lean and squash, a wind-up with the arms swung back, a jump with raised arms, a rhythmic forward strike (builder), quick crouched taps with a twist (reworker), the scanner held up with a sway (verifier), raised arms (summon), a nod or a head shake, and a slow bob for idle.
+
+**Hit timing.** Sparks, chips and the shake fire when the work cycle passes a fixed fraction, so effects stay in step with the motion. The constants are `HIT_TIMING` in `figures.js`: `clipHitAt` while the model's own `work` clip plays (0.86: the hammer of the 1.87 s swing lands at 1.60 s), `hitAt` and `cycleSeconds` for the procedural strike, `clipSpeed` to play a work clip faster or slower, and `clipBeats` for a clip that holds several cycles (the reworker's 6.9 s of kneeling work counts as eight taps). Retune `clipHitAt` and `clipBeats` after replacing a model.
+
+The models are made separately: a character image, turned into a textured mesh, rigged on a humanoid skeleton with these clips, about 12,000 triangles and one 1024 px texture each. Keep the file names; reload the page after changing one.
+
+## Limits
+
+- Workers are shown only for tasks with their own copy (worktree mode). In the shared-checkout fallback there is no reliable signal of who is working, so tasks only get their status colour.
+- Plans are expected to be small (tens of tasks per milestone). The rock fragments are instanced per task, chips share one instanced mesh and all sparks and motes one capped point cloud (900); removed figures, rigs and their skeletons are disposed.
+- The first view in Live frames the work but can still be wide when a lane stacks tasks; Follow or zoom in to watch a worker.
+- The follow camera switches to a newly summoned worker only when the current worker's moment ends, so a summon far from the current shot can be reached late.
+- A long chain makes a wide graph. That is the real shape of the plan, not a layout bug.

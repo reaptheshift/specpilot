@@ -1,0 +1,17 @@
+{
+  "id": "core",
+  "label": "Specpilot workflow",
+  "description": "The spec-driven workflow every pack builds on: planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.",
+  "projectOwned": [
+    ".claude/settings.json",
+    "docs/constitution/PRD.md",
+    "docs/constitution/Tech.md",
+    "docs/constitution/DB.md"
+  ],
+  "gitignore": [
+    ".evidence/",
+    ".claude/worktrees/",
+    ".claude/settings.local.json",
+    "pipeline-reports/screenshots/"
+  ]
+}

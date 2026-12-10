@@ -1,0 +1,28 @@
+# dependencies & build
+node_modules
+.next
+out
+build
+dist
+coverage
+pipeline-reports
+
+# locks & generated
+pnpm-lock.yaml
+package-lock.json
+next-env.d.ts
+*.tsbuildinfo
+
+# env
+.env*
+
+# agent files: Specpilot's workflow, vendor skills and the skills CLI staging folder
+# (kept byte-for-byte so updates can tell your edits from ours)
+.agents
+.claude
+docs/agents/specpilot
+skills-lock.json
+
+AGENTS.md
+CLAUDE.md
+.specpilot

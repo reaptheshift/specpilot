@@ -1,0 +1,82 @@
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+
+const isWindows = process.platform === "win32";
+
+/** Everything the external tools printed, kept for the log file shown when a step fails. */
+const transcript: string[] = [];
+
+export class CommandError extends Error {
+  constructor(
+    message: string,
+    readonly output: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface RunOptions {
+  cwd: string;
+  env?: Record<string, string>;
+}
+
+/** Runs a command without a terminal, collects its output and rejects with that output if it fails. */
+export function run(cmd: string, args: string[], opts: RunOptions): Promise<string> {
+  const line = `$ ${cmd} ${args.join(" ")}   (in ${opts.cwd})`;
+  transcript.push(line);
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd: opts.cwd,
+      env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", ...opts.env },
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: isWindows,
+    });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("error", (err) => {
+      transcript.push(output, String(err));
+      reject(new CommandError(`Could not start ${cmd}: ${err.message}`, output));
+    });
+    child.on("close", (code) => {
+      transcript.push(output);
+      if (code === 0) resolve(output);
+      else reject(new CommandError(`${cmd} ${args.slice(0, 2).join(" ")} exited with code ${code}`, output));
+    });
+  });
+}
+
+/** Like run, but returns null instead of throwing. For probes such as `git rev-parse`. */
+export function tryRunSync(cmd: string, args: string[], cwd: string): string | null {
+  const res = spawnSync(cmd, args, { cwd, encoding: "utf8", shell: isWindows });
+  return res.status === 0 ? res.stdout.trim() : null;
+}
+
+/** Finds an executable on PATH (no shell involved). */
+export function which(cmd: string): string | null {
+  const exts = isWindows ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";") : [""];
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      const full = join(dir, cmd + ext.toLowerCase());
+      if (existsSync(full)) return full;
+      const upper = join(dir, cmd + ext);
+      if (existsSync(upper)) return upper;
+    }
+  }
+  return null;
+}
+
+/** The last lines of a command's output, for an error message. */
+export function tail(output: string, lines = 15): string {
+  return output.trim().split("\n").slice(-lines).join("\n");
+}
+
+/** Writes everything run so far to a temp file and returns its path. */
+export function saveTranscript(): string {
+  const file = join(tmpdir(), `create-specpilot-${Date.now()}.log`);
+  writeFileSync(file, transcript.join("\n"));
+  return file;
+}

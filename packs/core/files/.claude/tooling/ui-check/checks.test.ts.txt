@@ -1,0 +1,154 @@
+// The nine checks against a page that passes them all and one that fails each.
+import { chromium, type Browser } from "@playwright/test";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  collectNetwork,
+  openPage,
+  runChecks,
+  type NetworkLog,
+} from "./checks.ts";
+import { startFixtureServer, type FixtureServer } from "./fixture-server.ts";
+import type { CheckResult } from "./report.ts";
+import { CORE_VIEWPORTS } from "./viewports.ts";
+
+const PHONE = CORE_VIEWPORTS[0]; // 360×800, touch
+
+let browser: Browser;
+let server: FixtureServer;
+
+async function inspect(
+  file: string,
+): Promise<{ checks: CheckResult[]; network: NetworkLog }> {
+  const context = await browser.newContext({
+    viewport: { width: PHONE.width, height: PHONE.height },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await context.newPage();
+    const network = collectNetwork(page);
+    const route = `/${file}`;
+    const documentUrl = `${server.baseUrl}${route}`;
+    const { status } = await openPage(page, documentUrl);
+    const checks = await runChecks(page, {
+      route,
+      viewport: PHONE,
+      documentUrl,
+      documentStatus: status,
+      network,
+    });
+    return { checks, network };
+  } finally {
+    await context.close();
+  }
+}
+
+function check(checks: CheckResult[], id: number): CheckResult {
+  const found = checks.find((c) => c.id === id);
+  if (!found) throw new Error(`check ${id} missing`);
+  return found;
+}
+
+beforeAll(async () => {
+  server = await startFixtureServer();
+  browser = await chromium.launch();
+}, 60_000);
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+describe("good fixture at 360×800", () => {
+  let checks: CheckResult[];
+  let network: NetworkLog;
+
+  beforeAll(async () => {
+    ({ checks, network } = await inspect("good.html"));
+  }, 60_000);
+
+  it("returns the nine checks in order", () => {
+    expect(checks.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])("check %i passes", (id) => {
+    const result = check(checks, id);
+    expect(result.pass, result.details).toBe(true);
+  });
+
+  it("lists the external link as skipped in check 8 (AC9)", () => {
+    expect(check(checks, 8).details).toContain(
+      "skipped: https://external.example/page",
+    );
+  });
+
+  it("never requests the external link's host (AC9)", () => {
+    expect(network.requests.length).toBeGreaterThan(0);
+    expect(
+      network.requests.filter((url) => url.includes("external.example")),
+    ).toEqual([]);
+  });
+});
+
+describe("bad fixture at 360×800", () => {
+  let checks: CheckResult[];
+
+  beforeAll(async () => {
+    ({ checks } = await inspect("bad.html"));
+  }, 60_000);
+
+  it("check 1 fails and names the wide block", () => {
+    expect(check(checks, 1)).toMatchObject({ pass: false });
+    expect(check(checks, 1).details).toContain("div#wide-block");
+  });
+
+  it("check 2 fails and names the escaping element", () => {
+    expect(check(checks, 2)).toMatchObject({ pass: false });
+    expect(check(checks, 2).details).toContain("div#wide-block");
+  });
+
+  it("check 3 fails and names the clipping box", () => {
+    expect(check(checks, 3)).toMatchObject({ pass: false });
+    expect(check(checks, 3).details).toContain("div#clip-box");
+  });
+
+  it("check 4 fails and names both overlapping buttons", () => {
+    expect(check(checks, 4)).toMatchObject({ pass: false });
+    expect(check(checks, 4).details).toMatch(
+      /button#overlap-a.*overlaps button#overlap-b/,
+    );
+  });
+
+  it("check 5 fails and names the 20×20 link", () => {
+    expect(check(checks, 5)).toMatchObject({ pass: false });
+    expect(check(checks, 5).details).toContain("a#tiny-link");
+  });
+
+  it("check 6 fails and names the small paragraph and input", () => {
+    expect(check(checks, 6)).toMatchObject({ pass: false });
+    expect(check(checks, 6).details).toMatch(
+      /p#small-text[\s\S]*input#small-input/,
+    );
+  });
+
+  it("check 7 fails and names the missing, alt-less and stretched images", () => {
+    expect(check(checks, 7)).toMatchObject({ pass: false });
+    expect(check(checks, 7).details).toMatch(
+      /img#missing-img.*has no alt[\s\S]*img#missing-img.*did not load[\s\S]*img#stretched-img.*distorted/,
+    );
+  });
+
+  it("check 8 fails and names the console error, the missing script and the broken link (AC8)", () => {
+    expect(check(checks, 8)).toMatchObject({ pass: false });
+    expect(check(checks, 8).details).toMatch(
+      /console\.error: fixture[\s\S]*\/missing\.js[\s\S]*broken link: http:\/\/127\.0\.0\.1:\d+\/missing answered HTTP 404/,
+    );
+  });
+
+  it("check 9 fails and names the missing alt and the nameless button", () => {
+    expect(check(checks, 9)).toMatchObject({ pass: false });
+    expect(check(checks, 9).details).toMatch(
+      /button-name \(critical\)[\s\S]*image-alt \(critical\)/,
+    );
+  });
+});

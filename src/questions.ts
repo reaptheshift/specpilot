@@ -1,0 +1,105 @@
+import type { Pack } from "./packs.js";
+
+export interface QuestionOption {
+  value: string;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  recommended?: boolean;
+}
+
+export interface Question {
+  id: string;
+  flag: string;
+  message: string;
+  kind: "select" | "multiselect" | "text";
+  options?: QuestionOption[];
+  default: string;
+  note?: string;
+}
+
+export const DEFAULT_DIR = "my-app";
+
+export function typeOptions(types: Pack[]): QuestionOption[] {
+  return types.map((t) => ({
+    value: t.id,
+    label: t.label,
+    hint: t.status === "available" ? t.hint : "coming soon",
+    disabled: t.status !== "available",
+  }));
+}
+
+export function stackOptions(type: Pack): QuestionOption[] {
+  return (type.stacks ?? []).map((s) => ({
+    value: s.id,
+    label: s.label,
+    hint: [s.recommended ? "recommended" : "", s.status === "available" ? s.hint : "coming soon"]
+      .filter(Boolean)
+      .join(" · "),
+    disabled: s.status !== "available",
+    recommended: s.recommended,
+  }));
+}
+
+export function defaultStack(type: Pack): string | undefined {
+  const usable = (type.stacks ?? []).filter((s) => s.status === "available");
+  return (usable.find((s) => s.recommended) ?? usable[0])?.id;
+}
+
+/**
+ * The questions as data, for an agent that asks the user itself and then runs the CLI with flags
+ * (`create-specpilot --questions`). The interactive prompts ask the same things in the same order.
+ */
+export function questionsForAgents(types: Pack[], version: string) {
+  const available = types.filter((t) => t.status === "available");
+  const extensions = available.flatMap((t) => t.editorExtensions ?? []);
+  const questions: Question[] = [
+    {
+      id: "type",
+      flag: "--type",
+      message: "What are we building today?",
+      kind: "select",
+      options: typeOptions(types),
+      default: available[0]?.id ?? "",
+      note: "Options with disabled: true are coming soon: show them to the user, but they can't be picked.",
+    },
+    {
+      id: "stack",
+      flag: "--stack",
+      message: "Which stack?",
+      kind: "select",
+      options: available.flatMap(stackOptions),
+      default: available[0] ? (defaultStack(available[0]) ?? "") : "",
+      note: "Only one stack exists today; tell the user it's the recommended and only option rather than asking.",
+    },
+    {
+      id: "directory",
+      flag: "<directory> (first argument)",
+      message: "What should the project folder be called?",
+      kind: "text",
+      default: DEFAULT_DIR,
+      note: "A new or empty folder, created next to where the command runs. Lowercase letters, digits, '-', '_' or '.'. It becomes the package name and the user's own git repository.",
+    },
+    {
+      id: "extensions",
+      flag: "--extensions",
+      message: "Install the recommended VS Code extensions?",
+      kind: "multiselect",
+      options: extensions.map((e) => ({ value: e.id, label: e.label, hint: e.hint })),
+      default: "none",
+      note: "Answer 'all', 'none', or a comma-separated list of ids. They install into VS Code, Cursor or Windsurf if one is found (pick with --editor code|cursor|windsurf); the project always gets .vscode/extensions.json.",
+    },
+  ];
+  return {
+    tool: "create-specpilot",
+    version,
+    instructions: [
+      "Ask the user each question below in order, one at a time, showing the options with their hints.",
+      "Then run, from the folder where the project should be created:",
+      "  npx create-specpilot@latest <directory> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
+      "It runs without prompts, prints one line per step and takes about 1-3 minutes. It needs Node 20.12+, pnpm and git.",
+      "When it finishes, relay its warnings, then tell the user to open the project folder in Claude Code and run /plan-project followed by a description of their app.",
+    ],
+    questions,
+  };
+}

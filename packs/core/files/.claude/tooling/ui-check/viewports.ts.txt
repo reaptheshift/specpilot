@@ -1,0 +1,63 @@
+// Breakpoint sets from .claude/skills/ui-verification/SKILL.md.
+
+export interface Viewport {
+  label: string;
+  width: number;
+  height: number;
+  /** True for the core set; a failure here is a Blocker, elsewhere a Major. */
+  core: boolean;
+}
+
+export type ViewportSet = "core" | "full";
+
+export const VIEWPORT_SETS: readonly ViewportSet[] = ["core", "full"];
+
+/** Below this width the context emulates a touch phone or tablet. */
+export const TOUCH_BELOW = 1024;
+
+export const CORE_VIEWPORTS: readonly Viewport[] = [
+  { label: "Small phone (Android)", width: 360, height: 800, core: true },
+  {
+    label: "Large phone (iPhone Plus/Max class)",
+    width: 414,
+    height: 896,
+    core: true,
+  },
+  { label: "Tablet portrait (iPad)", width: 768, height: 1024, core: true },
+  { label: "Laptop", width: 1280, height: 720, core: true },
+  { label: "Laptop (scaled 1080p)", width: 1536, height: 864, core: true },
+  { label: "Desktop", width: 1920, height: 1080, core: true },
+];
+
+export const FULL_ONLY_VIEWPORTS: readonly Viewport[] = [
+  { label: "Smallest supported phone", width: 320, height: 568, core: false },
+  { label: "iPhone (notch class)", width: 375, height: 812, core: false },
+  { label: "Pixel / mid Android", width: 384, height: 832, core: false },
+  { label: "Modern iPhone", width: 393, height: 852, core: false },
+  {
+    label: "Tablet (iPad Air) portrait",
+    width: 820,
+    height: 1180,
+    core: false,
+  },
+  { label: "Tablet landscape", width: 1024, height: 768, core: false },
+  { label: "iPad Pro portrait", width: 1024, height: 1366, core: false },
+  { label: "Small laptop", width: 1366, height: 768, core: false },
+  { label: "Laptop", width: 1440, height: 900, core: false },
+  { label: "Large desktop", width: 2560, height: 1440, core: false },
+  { label: "Tailwind edge (below sm)", width: 639, height: 900, core: false },
+  { label: "Tailwind edge (below md)", width: 767, height: 900, core: false },
+  { label: "Tailwind edge (below lg)", width: 1023, height: 900, core: false },
+  { label: "Tailwind edge (below xl)", width: 1279, height: 900, core: false },
+  { label: "Tailwind edge (below 2xl)", width: 1535, height: 900, core: false },
+];
+
+export function viewportsFor(set: ViewportSet): Viewport[] {
+  return set === "core"
+    ? [...CORE_VIEWPORTS]
+    : [...CORE_VIEWPORTS, ...FULL_ONLY_VIEWPORTS];
+}
+
+export function isTouch(viewport: Viewport): boolean {
+  return viewport.width < TOUCH_BELOW;
+}

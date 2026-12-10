@@ -1,0 +1,100 @@
+# Specpilot
+
+An agentic, spec-driven development workflow for web apps, built on Claude Code. By Miksadev.
+
+Discovery → project docs → milestones → tasks → implement → verify → rework → manual QA, each step run by a separate agent with fresh context. Extracted from client projects and an app in production.
+
+This project was created with `npx create-specpilot`. It has two parts:
+
+- **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.
+- **The web app pack** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
+
+Start with **[BEST-SETUP.md](BEST-SETUP.md)**: which mode to use, and the recommended run.
+
+## Getting started
+
+Open the project in Claude Code and run `/plan-project <your description>`. The app, shadcn, Supabase, Prettier, ESLint boundaries and the vendor skills are already set up; M01 Foundation completes what's missing (services, UI check, deploy).
+
+`.specpilot/manifest.json` records which Specpilot version and pack created the project and a hash of every file it installed, so a later update can tell your edits from its own files. The files listed under `projectOwned` there are yours: an update never replaces them.
+
+## What's in the project
+
+| Path | Pack | What |
+|------|------|------|
+| `AGENTS.md` | core | The rulebook every agent reads: roles, modes, work order, naming, statuses, criteria rules, sizing, Definition of Done, what agents may and may not do, and a **Project-specific notes** template at the end |
+| `CLAUDE.md` | web app | The stack guidance and a pointer to `AGENTS.md` |
+| `.claude/commands/` | both | The slash commands below |
+| `.claude/agents/` | both | Core: `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`. Web app: `planner`, `reviewer`, `security-auditor`, `tests`, `ui-qa`, `git-agent`, `orchestrator` |
+| `.claude/skills/` | both | Core: `discovery-questions`, `ui-verification`, `verification-orchestration`, `design-quality`, `parallel-runs`. Web app: `components`, `feature-docs`, `folder-structure`, `logging`, `nextjs-docs`, `optimistic-ui`, `project-setup`, `skeleton-loading`, `testing`, `validation`. Vendor skills, installed fresh: `shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills` |
+| `.claude/rules/`, `conventions.md`, `validation-preferences.yaml` | web app | Always-on coding rules (code writing, simplicity, folder structure, backend placement, env vars, workflow), frontend/server/test rules, staged-agent conventions and validation preferences |
+| `.claude/settings.json` | core | Guard rails: force pushes and Supabase pushes/deploys refused, `git push` and PR merges always ask |
+| `.claude/tooling/` | core | A ready `ui-check` (Playwright + axe, screenshots at 6 or 21 viewports, JSON report); M01 copies it into `scripts/` |
+| `.claude/tooling/plan-view/` | core | A local 3D view of a milestone's build order and of the agents at work: `node .claude/tooling/plan-view/server.mjs`. Read-only; it has a demo mode that plays a simulated run over the real plan, and `--example` shows a sample plan |
+| `docs/constitution/PRD.md`, `Tech.md`, `DB.md` | core | Templates with the sections the commands rely on |
+| `docs/discovery/`, `docs/plan/` | core | Empty folders the planners fill |
+| `docs/agents/specpilot/` | core | This guide and BEST-SETUP.md |
+| `.vscode/` | web app | Recommended extensions and editor settings (Prettier on save) |
+
+## Commands
+
+| Command | Agent | What it does |
+|---------|-------|--------------|
+| `/plan-project <description>` | A1 Project Planner | Two discovery rounds (~30 + ~15 questions, 4 options each, one ★ recommendation, answer with `1: a` or `accept`), fills PRD/Tech/DB with web-verified versions, picks the mode, writes milestones and the prerequisites checklist. Resumable |
+| `/plan-milestone M02` | A2 Milestone Planner | Plans one milestone into tasks (and objectives in full mode), asks the open questions, collects the prerequisites, approves on `approved` |
+| `/implement T014` | B Implementer | Builds one task, self-checks, writes the report |
+| `/implement M02` | B, batch | Every task of the milestone in order, one fresh subagent each, no verification, no commits |
+| `/autopilot M02` | E Autopilot | Per task: implement → verify → rework (max 2 rounds) → commit, in fresh subagents, every ready task in parallel; stops only when you're needed |
+| `/verify-task T014` | C Verifier | One independent verification with evidence. Each task gets it once, when it is built |
+| `/verify-objective M02/O01` | C Verifier | Full mode: the objective as a whole, against its Done when. Tasks that already passed are not verified again |
+| `/verify-milestone M02` | C Verifier | The milestone as a whole: end-to-end flows, PRD coverage, a11y, performance, regressions. Tasks and objectives that already passed are not verified again |
+| `/rework T014` | D Rework | Fixes only the reported findings, with fresh context |
+| `/plan-status` | — | Read-only: where the plan stands, what waits for you, the next command |
+| `/qa M02/O01` · `/qa M02` | — | Walks you through manual QA in one sitting per objective or milestone, records your answers, sets `DONE` or files findings, commits the result |
+
+Stack layer (staged workflow, for one feature at a time): `/setup-project` · `/plan-feature` · `/review` · `/security-audit` · `/run-tests` · `/build-e2e-tests` · `/ui-qa` · `/validate` · `/commit` · `/push` · `/deploy-staging`.
+
+## Watch it work
+
+```sh
+node .claude/tooling/plan-view/server.mjs            # your plan, live: polls docs/plan/ and git worktrees every 3 s
+node .claude/tooling/plan-view/server.mjs --example  # a sample plan with a simulated parallel run
+```
+
+Node 20+, no install. Tasks are drawn in waves (what can run together), coloured by status; figures show which agent works on which task: implementers build, verifiers scan, reworkers repair, the orchestrator summons them. Details: `.claude/tooling/plan-view/README.md`.
+
+## The flow in one picture
+
+```
+you: description
+  └─ /plan-project ── discovery ×2 ── PRD · Tech · DB ── mode ── milestones ── "approved"
+       └─ /plan-milestone M01 ── tasks + prerequisites ── "approved"
+            └─ you provide prerequisites (keys, logins, content)
+                 └─ /autopilot M01 ── per task: implementer → verifier → reworker → commit (ready tasks in parallel)
+                      └─ /verify-milestone M01 ── /qa M01 ── client approval ── 🟢 Done
+                           └─ /plan-milestone M02 …
+```
+
+## The ideas it's built on
+
+- **Spec-driven.** `docs/constitution/PRD.md` (what), `docs/constitution/Tech.md` (how), `docs/constitution/DB.md` (data) and the task file are the spec. Agents don't change them silently; conflicts stop and ask.
+- **No agent judges its own work.** Implement, verify and rework are separate agents with fresh context. Verifiers need evidence; reading code is not evidence.
+- **Every level is verified once.** A task when it is built, an objective as a whole, a milestone as a whole. No level re-runs the one below, and manual QA is one sitting per objective, not one per task.
+- **Parallel where the plan allows.** Milestones, objectives and task numbers are for people; the build follows only what each task really uses from another. `/plan-milestone` draws that as a build order of waves, and `/autopilot` starts every task whose dependencies are done. Each task is built in its own copy of the project when the project is set up for it, verified the moment it is built, and landed on the milestone branch as one commit, so nothing is ever built on unverified code.
+- **Nothing noticed is lost.** What an agent sees outside its task goes into the milestone's `NOTES.md` and is sorted with you: fix now, your decision, later, or no action.
+- **Ask what must be true, not what to build.** Discovery and planning questions have four options and a recommended one, so a whole round answers in one line.
+- **Prerequisites up front.** Once the plan is drafted, `docs/plan/PREREQUISITES.md` lists every account, key, login, dashboard step and content input, with sign-up steps, who pays, and a check the agent can run. Long-lead items start first; each milestone's items are provided before its first task. Nothing blocks halfway.
+- **Plain task names.** "The form saves the lead in the mailing list", not "Form backend".
+- **Weight matches risk.** Light mode for websites, full mode for apps; independent verification where a silent failure costs money, leads or data.
+- **Status lives in the file name.** `T014_slug.TODO.md` → `.REVIEW.md` → `.DONE.md`; `/plan-status` reads it, git history shows it.
+
+## Customize per project
+
+- `AGENTS.md`: the project line at the top, and **Project-specific notes** at the bottom (dev server command, framework docs, machine quirks).
+- `docs/constitution/Tech.md` § 5 **Checks**: the real commands. Every agent runs what's listed there, so this is where the stack plugs in.
+- `.claude/skills/discovery-questions`: the question bank per project type.
+- `.claude/skills/design-quality`: your design rules.
+- Model choice per agent: the `model:` and `effort:` lines in `.claude/agents/*.md` (Opus at medium effort by default) and the table in `AGENTS.md` § 1.
+
+## Requirements
+
+Claude Code with subagents. The UI check needs Node 22.18+ and Playwright's Chromium. The commands assume pnpm in examples; any package manager works once `docs/constitution/Tech.md` § Checks lists the real commands.

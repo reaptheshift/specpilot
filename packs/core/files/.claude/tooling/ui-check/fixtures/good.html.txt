@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ui-check good fixture</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #111;
+        background: #fff;
+      }
+      header,
+      main,
+      footer {
+        padding: 16px;
+      }
+      button,
+      nav a {
+        display: inline-block;
+        min-width: 48px;
+        height: 48px;
+        font-size: 16px;
+        line-height: 48px;
+      }
+      button {
+        padding: 0 12px;
+      }
+      nav a {
+        margin-right: 16px;
+        color: #0645ad;
+      }
+      img {
+        display: block;
+        width: 40px;
+        height: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p>Good fixture header</p>
+    </header>
+    <main>
+      <h1>Every check passes here</h1>
+      <p>This paragraph is set at 16 pixels.</p>
+      <button type="button" id="good-button">Go</button>
+      <img
+        id="good-image"
+        alt="A red rectangle"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'%3E%3Crect width='40' height='20' fill='%23c00'/%3E%3C/svg%3E"
+      />
+      <nav aria-label="Fixture links">
+        <a id="self-link" href="/good.html">This page</a>
+        <a id="external-link" href="https://external.example/page">External</a>
+      </nav>
+    </main>
+    <footer>
+      <p>Good fixture footer</p>
+    </footer>
+  </body>
+</html>

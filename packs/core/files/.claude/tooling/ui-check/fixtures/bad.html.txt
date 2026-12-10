@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>ui-check bad fixture</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #111;
+        background: #fff;
+      }
+      main {
+        padding: 8px;
+      }
+      button {
+        font-size: 16px;
+      }
+    </style>
+    <script>
+      console.error("fixture");
+    </script>
+    <script src="/missing.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Every check fails here</h1>
+
+      <!-- 1, 2: a 500 px wide block on a 360 px viewport -->
+      <div
+        id="wide-block"
+        style="width: 500px; height: 20px; background: #ccc"
+      ></div>
+
+      <!-- 3: a one-line overflow:hidden box with long text -->
+      <div id="clip-box" style="width: 120px; height: 24px; overflow: hidden">
+        This text is far too long to fit on the single line this box allows.
+      </div>
+
+      <!-- 4: two overlapping buttons -->
+      <div style="position: relative; height: 56px">
+        <button
+          id="overlap-a"
+          type="button"
+          style="position: absolute; left: 0; top: 0; width: 60px; height: 48px"
+        >
+          A
+        </button>
+        <button
+          id="overlap-b"
+          type="button"
+          style="
+            position: absolute;
+            left: 20px;
+            top: 0;
+            width: 60px;
+            height: 48px;
+          "
+        >
+          B
+        </button>
+      </div>
+
+      <!-- 5: a 20×20 link -->
+      <a
+        id="tiny-link"
+        href="/bad.html"
+        style="display: block; width: 20px; height: 20px"
+        >x</a
+      >
+
+      <!-- 6: 13 px paragraph, 14 px input -->
+      <p id="small-text" style="font-size: 13px">
+        This paragraph is set at 13 pixels.
+      </p>
+      <input
+        id="small-input"
+        aria-label="Small input"
+        style="font-size: 14px; height: 48px"
+      />
+
+      <!-- 7: an image without alt pointing at a missing file, a stretched image -->
+      <img id="missing-img" src="/missing.png" width="40" height="20" />
+      <img
+        id="stretched-img"
+        alt="Stretched rectangle"
+        style="display: block; width: 100px; height: 100px"
+        src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20'%3E%3Crect width='40' height='20' fill='%23c00'/%3E%3C/svg%3E"
+      />
+
+      <!-- 8: console.error (head), missing script (head), a link to /missing -->
+      <p>
+        <a id="missing-link" href="/missing" data-ui-check="inline-link"
+          >Missing page</a
+        >
+      </p>
+
+      <!-- 9: the image without alt above, a button with no accessible name -->
+      <button
+        id="nameless-button"
+        type="button"
+        style="width: 48px; height: 48px"
+      ></button>
+    </main>
+  </body>
+</html>

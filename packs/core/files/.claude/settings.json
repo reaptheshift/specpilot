@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(supabase db push*)",
+      "Bash(supabase link*)",
+      "Bash(supabase functions deploy*)",
+      "Bash(pnpm dlx supabase db push*)",
+      "Bash(pnpm dlx supabase link*)",
+      "Bash(pnpm dlx supabase functions deploy*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(gh pr merge*)",
+      "Bash(vercel *)",
+      "Bash(pnpm dlx vercel*deploy*)"
+    ]
+  }
+}
