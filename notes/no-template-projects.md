@@ -187,3 +187,8 @@ Hash safety (`src/update.ts`): Specpilot's files are tracked by hash, so a proje
 ## Open questions
 
 - Which VS Code extensions does a no-template project get? Today: the general ones only (icons, git history, `.env`, CSV, indentation). Could planning recommend the language's extension (rust-analyzer, Python)?
+
+## Later (not planned yet)
+
+- **Autopilot for the whole project:** today `/autopilot` runs one milestone (or objective, or task). A run over every milestone in order would need the milestones planned and approved one after another, and a stop for prerequisites and manual QA between them. Owner: "for later" (2026-12-10).
+- **The CLI's own text in Serbian:** the agents already talk in Serbian (`lang-sr`); the CLI's ~150 messages are English only.

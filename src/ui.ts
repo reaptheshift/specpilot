@@ -79,7 +79,7 @@ export function printHandoff(h: Handoff): void {
   out.push("");
   out.push(pc.bold(violet(h.prompt)));
   out.push("");
-  if (h.copied) out.push(`  ${mint("✓")} ${pc.dim("Already copied to your clipboard: paste it with")} ${process.platform === "darwin" ? "⌘V" : "Ctrl+V"}${pc.dim(".")}`);
+  if (h.copied) out.push(`  ${mint("✓")} ${pc.dim("Already copied to your clipboard: paste it with")} ${pasteKeys()}${pc.dim(".")}`);
   out.push(`  ${pc.dim(h.promptHint)}`);
   out.push("");
   out.push(`  Or start Claude Code with it from this terminal:`);
@@ -105,6 +105,16 @@ export function printHandoff(h: Handoff): void {
   console.log(out.join("\n"));
 }
 
+/** Windows' Linux layer: Linux to Node, but a Windows terminal and clipboard. */
+const isWSL = process.platform === "linux" && Boolean(process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP);
+
+/** The paste shortcut on this system. Linux terminals paste with Ctrl+Shift+V; Ctrl+V works in VS Code's Claude Code panel. */
+export function pasteKeys(): string {
+  if (process.platform === "darwin") return "⌘V";
+  if (process.platform === "win32" || isWSL) return "Ctrl+V";
+  return "Ctrl+Shift+V in a terminal (Ctrl+V in VS Code's Claude Code panel)";
+}
+
 /** Puts text on the system clipboard. Returns false where no clipboard tool is available. */
 export function copyToClipboard(text: string): boolean {
   const tools: [string, string[]][] =
@@ -112,7 +122,7 @@ export function copyToClipboard(text: string): boolean {
       ? [["pbcopy", []]]
       : process.platform === "win32"
         ? [["clip", []]]
-        : [["wl-copy", []], ["xclip", ["-selection", "clipboard"]], ["xsel", ["--clipboard", "--input"]]];
+        : [...(isWSL ? ([["clip.exe", []]] as [string, string[]][]) : []), ["wl-copy", []], ["xclip", ["-selection", "clipboard"]], ["xsel", ["--clipboard", "--input"]]];
   for (const [cmd, args] of tools) {
     const res = spawnSync(cmd, args, { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: 2000 });
     if (res.status === 0) return true;
