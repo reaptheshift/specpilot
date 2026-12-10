@@ -45,10 +45,12 @@ pnpm create specpilot
 ```
 
 <p align="center">
-  <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and opens Claude Code" width="100%">
+  <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and shows the prompt to paste into Claude Code" width="100%">
 </p>
 
-The first question is whether to start from a template (see [below](#with-or-without-a-template)). With the Next.js + Supabase template it takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`. Discovery then covers what's still open: the product, the database, and outside services such as email, payments and webhooks.
+The first question is whether to start from a template (see [below](#with-or-without-a-template)). With the Next.js + Supabase template it takes about a minute.
+
+Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists the commands that come after (`/plan-status`, `/plan-milestone`, `/autopilot`, `/qa`).
 
 **You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 

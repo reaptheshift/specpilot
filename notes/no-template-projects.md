@@ -108,14 +108,82 @@ For each: the plan it writes, the Tech.md it fills, whether the checks are set u
 
 ## Build order
 
-1. CLI: template / no template; existing folder = "has files → add Specpilot?"; remove `detect` and the pre-filled Tech.md. ✓ done
-2. Layers: general rules in core (code-writing with the file-size rule, simplicity, folder-structure by feature); the web assumptions out of core's agents and commands; the `proof-ladder` skill and Tech.md § 5 How changes are proven in both. ✓ done. Left in the template on purpose: the staged single-feature workflow (planner, reviewer, security auditor, tests, ui-qa, git agent, orchestrator, `/commit`, `/push`): its parts are wired together and to `validation-preferences.yaml`; move it to core as one piece later if no-template projects need it.
-3. Planning: the foundation step for no-template projects (new and adopted); discovery asks about the technology only when there's no template.
-4. Tests, README, CHANGELOG, `CLAUDE.md` (the "web app only" decision changes).
-5. Stress tests on the reference projects.
+1. CLI: template / no template; existing folder = "has files → add Specpilot?"; remove `detect` and the pre-filled Tech.md. ✓ done (commit 6ef2616)
+2. Layers: general rules in core (`code-writing` with the file-size rule, `simplicity`, `folder-structure` by feature); the web assumptions out of core's agents and commands; the `proof-ladder` skill and Tech.md § 5 **How changes are proven** in both. ✓ done (commit 31cb285). Left in the template on purpose: the staged single-feature workflow (planner, reviewer, security auditor, tests, ui-qa, git agent, orchestrator, `/commit`, `/push`): its parts are wired together and to `validation-preferences.yaml`; move it to core as one piece later if no-template projects need it.
+3. Planning: the foundation step and technology discovery for projects without a template (new and adopted). **Not started. Brief below.**
+4. Stress tests on the reference projects, then release 0.3.0 (CHANGELOG "Unreleased" already describes 1 and 2).
+
+## Step 3 brief (for a fresh session)
+
+Read this section, `CLAUDE.md` (factory) and the files it names. Everything under **Today** was checked in the files on 2026-12-10; everything under **Proposal** is a design to confirm with the owner, not a decision.
+
+### Goal
+
+A project without a template gets, during planning, what a template would have given it: the technology chosen with the owner, the checks, the folder structure by feature, its own stack rules and its proof tools, all written down and set up in M01 before the first feature task. Projects from the template must plan exactly as before.
+
+### How to tell the two apart
+
+- `.specpilot/manifest.json` → `type` is `null` for no template, `"web-app"` for the template.
+- `docs/constitution/Tech.md` § 1: the template's rows are **Decided** at setup; without a template they're `TBD` (core template).
+- Use Tech.md, not the manifest, as the signal in the commands ("the technology is open while Tech.md § 1 has no Decided rows"): it also covers a template project whose owner changed course, and it's the file agents already read first.
+
+### Today (what the files say)
+
+`packs/core/files/.claude/commands/plan-project.md` (196 lines):
+- Step 0.1 reads Tech.md first ("everything already decided there is not asked again") and says "Look at the repo (`package.json`, config files)": JavaScript wording.
+- Step 2 "Detect the project type from the description and adapt the question bank." There's no step that decides the technology, and no foundation step.
+- Step 4.4 (changed in step 2 of this work) fills § 5 Checks and **How changes are proven**.
+- Step 5 **Process mode**: light for websites, landing pages, funnels; full for web apps, SaaS, stores. Nothing for a CLI, library, script, mobile or desktop app. The same table is in `AGENTS.md` § 2.
+- Step 5 **M01 is always Foundation**: scaffold, dependencies, checks ("the formatter ignores `.claude/`, `docs/` and `AGENTS.md`"), proof tools, env example, prerequisites, "for a project with a UI: base layout…", "deploy pipeline to a preview/staging environment", the Checks table. Launch milestones end in a **Go live** task (deploy, domain, redirects, phone QA): web-shaped. A CLI or library has a release instead.
+- Nothing writes project-specific rules into `.claude/rules/`, though the no-template `CLAUDE.md` (core) already says "Rules planning adds for this project's technology live in `.claude/rules/` too". That promise is unfulfilled.
+
+`packs/core/files/.claude/skills/discovery-questions/SKILL.md` (166 lines):
+- "Round 1: the default question bank (**web projects**)": 33 questions in categories A–F. Q1 project type offers only web types. Q10 content, Q11 data store, Q16 rendering, Q25 hosting, Q28 Lighthouse are web-shaped. "Adapting per project type" has one line for "API or mobile".
+- ★ rule 4: "The usual Miksadev choice for this project type". There is no usual choice for a Rust CLI or a camera app.
+- The format example says "Already decided, not asked: Next.js 16, Supabase, shadcn/ui, Tailwind 4, pnpm". Fine for the template; misleading as the only example.
+- "What not to ask: … libraries within an agreed stack". Correct, keep.
+
+`packs/core/files/.claude/commands/adopt-project.md` (96 lines):
+- Learns the stack from the code (changed in step 1). The gap report compares with `.claude/rules/`: without a template that's only the three general rules, so gaps in checks, tests and structure show up, but no stack rules are proposed.
+- Step 4 options mention "ESLint boundaries … start as warnings" (template-specific) and the package-manager question is now limited to the template.
+
+`packs/core/files/.claude/skills/verification-orchestration/SKILL.md` step 4 "Running app" starts the app and gives verifiers a base URL. For a project with no running app (a CLI) tasks shouldn't "need the app", so it should be skipped. **Unverified**: confirm in the Rust stress test that a CLI task can reach PASS.
+
+Hash safety (`src/update.ts`): Specpilot's files are tracked by hash, so a project formatter must not rewrite them. `plan-project.md` M01 says the formatter ignores `.claude/`, `docs/` and `AGENTS.md`; it should also name `CLAUDE.md` (the template's `.prettierignore` does: `packs/web-app/files/.claude/skills/project-setup/references/prettierignore`).
+
+### Proposal
+
+1. **Technology discovery, only while the technology is open.** In `discovery-questions`, a category **G. Technology**, asked in round 1 only when Tech.md § 1 has no Decided rows:
+   - what it is: web app · website · mobile app · desktop app · command-line tool · library · API or service · script or automation · runs on hardware (Q1 widened to these);
+   - language and framework; where data lives; how it reaches users (hosting, app stores, package registry, binary releases); test depth.
+   - Don't ask what follows from the language (package manager, formatter): the planner decides and lists it under "Already decided" so the owner can object.
+   - ★ rule 4 for this category: "the most widely used, actively maintained option for this kind of project, checked on the web today", not "the usual Miksadev choice".
+   - Categories A–F: skip or swap the web-only questions for non-web types, as "Adapting per project type" already does for e-commerce.
+2. **Foundation proposal**, a new step in `/plan-project` between filling the docs (4) and the milestones (5), only when the technology was open. One message, `discovery-questions` format, ★ on each:
+   - **Checks:** linter, formatter, type checker, test runner, build, and the one command that runs them all, as exact commands. The formatter ignores `.claude/`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/specpilot/`.
+   - **Folder structure by feature**, as a concrete tree in the technology's terms (core `folder-structure` rule).
+   - **Stack rules:** what goes into `.claude/rules/<stack>.md` (≤ 50 lines, the authoring limits in `packs/web-app/files/.claude/rules/meta/authoring.md`): error handling, config and secrets, module boundaries, naming, the framework's traps.
+   - **Proof ladder:** one row per interface with its rung-2 tool (`proof-ladder` skill).
+   - **Docs to trust:** where agents read version-matched docs for the chosen libraries.
+   After approval: write Tech.md § 2 (folder structure), § 3 (conventions), § 5 (checks, How changes are proven) and the rule file; M01 tasks install and configure. The planner writes docs and rules, never application code.
+   Rule files written by planning are the project's own: `planUpdate` in `src/update.ts` only looks at files the packs ship or the manifest lists, so `update` never touches them (checked 2026-12-10). Name them so no pack ships the same path: `.claude/rules/project/<stack>.md`.
+3. **Process mode** for non-web types (`plan-project.md` step 5 and `AGENTS.md` § 2): light ★ for a CLI, library, script or small tool; full ★ when there's a real data model, accounts, money or several people's data.
+4. **M01 and launch, generalized:** "deploy pipeline" → "the way a change reaches users (deploy, release build, package publish)"; "Go live" → "Release" with the type's own final checks and owner's check list.
+5. **`/adopt-project` without a template:** the same foundation proposal, starting from what the code already has (keep working tools, propose only what's missing); step 4's options without ESLint-specific wording.
+6. **Leave alone:** the template's flow, the CLI (it detects nothing about technology, by decision), the staged single-feature workflow.
+
+### Open decisions for the owner
+
+- Foundation proposal inside `/plan-project` and `/adopt-project` (recommended: no new command to learn), or a separate command both call?
+- Can the foundation step install vendor skills for the chosen technology (with `npx skills`, as the template does for its own), or is that left to the owner?
+- File size: 300 lines as the soft limit (now in core `code-writing`). Confirm after the stress tests.
+
+### How to test step 3
+
+- Fast tests (`pnpm test`) don't cover workflow text. Per `CLAUDE.md`: run it on a reference idea in a scratch project and compare the output before and after.
+- Scratch project: `node dist/index.js <scratchpad>/tidy --no-template --extensions none --yes`, then `/plan-project` in Claude Code with the Rust `tidy` idea above. Headless works up to the first stop: `claude -p "/plan-project <idea>" --allowedTools "Read,Write,Edit,Glob,Grep,Bash"` (the prompt goes right after `-p`). Check that round 1 asks the technology questions, the foundation proposal comes before the milestones, and M01 sets up the checks before any feature.
+- Regression: the same in a template project (`--type web-app`): round 1 must not ask about technology, and the plan must look like before.
 
 ## Open questions
 
-- Is the foundation step part of `/plan-project` and `/adopt-project`, or its own command (`/setup-foundation`) they both call?
-- File size limit: 300 lines as the soft default?
-- Which VS Code extensions does a no-template project get (only general ones: icons, git history, .env)?
+- Which VS Code extensions does a no-template project get? Today: the general ones only (icons, git history, `.env`, CSV, indentation). Could planning recommend the language's extension (rust-analyzer, Python)?

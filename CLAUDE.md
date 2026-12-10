@@ -37,6 +37,8 @@ packs/
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
   index.ts                  argument parsing; the flows: create (template or none), add to an existing
                             project, update
+  ui.ts                     the look: brand colors, the welcome box, the closing handoff (the prompt to
+                            paste into Claude Code). The CLI never starts Claude Code itself
   stacks/nextjs-supabase.ts the setup steps for this stack, Tech.md filling, vendor skills
   steps.ts                  shared steps: workflow copy, checks, manifest, commit, extensions
   packs.ts                  pack loading, file maps, hashing, manifest
@@ -44,7 +46,8 @@ src/                        the CLI (TypeScript → dist/, which is generated an
   questions.ts              the questions, also as JSON for agents (--questions)
 test/                       cli and update tests (fast, incl. no-template and existing projects); e2e: a
                             template project and an existing Next.js app (SPECPILOT_E2E=1)
-assets/                     README images (banner.svg, demo.svg, animated SVG)
+assets/                     README images (banner.svg, demo.svg, animated SVG), built by make-assets.py:
+                            change the demo there when the CLI's output changes
 ```
 
 ## Where a change goes

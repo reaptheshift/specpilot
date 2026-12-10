@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import * as p from "@clack/prompts";
-import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -10,6 +9,7 @@ import { findVSCode } from "./editors.js";
 import { loadPack, loadProjectTypes, MANIFEST_PATH, PACKAGE_ROOT, readManifest, recommendedExtensions, type Pack, type Stack } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOptions, typeOptions } from "./questions.js";
 import { saveTranscript, tail, tryRunSync, which } from "./run.js";
+import { banner, mint, printHandoff, sky, violet } from "./ui.js";
 import {
   checksStep,
   commitStep,
@@ -25,38 +25,38 @@ import { applyUpdate, hasChanges, INCOMING_DIR, planUpdate } from "./update.js";
 const VERSION: string = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")).version;
 
 const HELP = `
-${pc.bold("create-specpilot")} ${pc.dim(`v${VERSION}`)}: start a project set up for spec-driven, agentic development in Claude Code.
+${violet("✦")} ${pc.bold("Specpilot")} ${pc.dim(`v${VERSION}`)}: set up a project for spec-driven agentic development in Claude Code.
 
-${pc.bold("Usage")}
-  npx create-specpilot@latest                    asks you everything
-  npx create-specpilot@latest <directory> [options]
-  npx create-specpilot@latest .                  add Specpilot to the existing project you're in
-  npx create-specpilot@latest update [directory] take this version's workflow into a project
+${violet("Usage")}
+  ${sky("npx create-specpilot@latest")}                    asks you everything
+  ${sky("npx create-specpilot@latest <directory>")} [options]
+  ${sky("npx create-specpilot@latest .")}                  add Specpilot to the existing project you're in
+  ${sky("npx create-specpilot@latest update")} [directory] take this version's workflow into a project
 
-${pc.bold("Options")}
+${violet("Options")}
   --no-template          start without a template: any language or framework, chosen while planning
                          (the default when adding Specpilot to an existing project)
   --type <id>            a template: web-app (mobile-app and website are coming soon)
   --stack <id>           the template's stack: nextjs-supabase (the only one for web-app today)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
-  --start <how>          after setup: claude (open Claude Code: /plan-project, or /adopt-project
-                         for an existing project) | later
-  --idea <text>          a sentence about your app, passed to /plan-project with --start claude
+  --idea <text>          a sentence about your project, put into the /plan-project prompt it prints
   --no-git               don't create a git repository or the first commit
   -y, --yes              don't ask: use the flags and the defaults (for agents and scripts)
   --questions            print the questions as JSON, for an agent that asks them itself
   -v, --version          print the version
   -h, --help             print this help
 
-${pc.bold("Update options")}
+${violet("Update options")}
   --dry-run              show what would change, change nothing
   --force                go ahead with uncommitted changes or without git (update, or adding to
                          an existing project)
 
-${pc.bold("Examples, without prompts")}
-  npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --yes
-  npx create-specpilot@latest my-tool --no-template --yes
-  npx create-specpilot@latest . --extensions none --yes        (in an existing project)
+${violet("Examples, without prompts")}
+  ${sky("npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --yes")}
+  ${sky("npx create-specpilot@latest my-tool --no-template --yes")}
+  ${sky("npx create-specpilot@latest . --extensions none --yes")}        (in an existing project)
+
+Specpilot sets the project up and stops. It then shows the prompt to paste into Claude Code.
 `;
 
 const IGNORABLE = new Set([".DS_Store", "Thumbs.db", ".git"]);
@@ -126,14 +126,6 @@ async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean): Promise<
       ctx.warnings.push(`${step.title} failed: ${e?.message ?? e}${output}`);
     }
   }
-}
-
-function launchClaude(target: string, prompt: string): Promise<number> {
-  return new Promise((done) => {
-    const child = spawn("claude", [prompt], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
-    child.on("close", (code) => done(code ?? 0));
-    child.on("error", () => done(1));
-  });
 }
 
 /** Node always; pnpm only for a template, which installs packages with it. */
@@ -214,7 +206,6 @@ type Args = {
   type?: string;
   stack?: string;
   extensions?: string;
-  start?: string;
   idea?: string;
   "no-git"?: boolean;
   yes?: boolean;
@@ -329,64 +320,35 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
 
   for (const w of ctx.warnings) p.log.warn(w);
 
-  const cd = shown === "." ? [] : [`cd ${shown.includes(" ") ? `"${shown}"` : shown}`];
-  p.note(
-    [
-      ...cd,
-      `code .                   ${pc.dim("open it in VS Code, then Claude Code")}`,
-      template
-        ? `/plan-project <idea>     ${pc.dim("in Claude Code: plan the app with you")}`
-        : `/plan-project <idea>     ${pc.dim("in Claude Code: plan it with you, the technology included")}`,
-      ...(template ? [`pnpm dev                 ${pc.dim("after .env.local is filled in")}`] : []),
-      "",
-      pc.dim("How the workflow runs: docs/agents/specpilot/README.md"),
-    ].join("\n"),
-    "Next steps",
-  );
-
-  // 5. Start planning.
-  const hasClaude = Boolean(which("claude"));
-  const keepNote = "Your project is ready. Open it in Claude Code whenever you like.";
-  const start: string =
-    args.start ??
-    (interactive
-      ? await ask(
-          p.select({
-            message: "How do you want to start?",
-            options: [
-              {
-                value: "claude",
-                label: "Start planning in Claude Code",
-                hint: hasClaude ? "opens Claude Code here and runs /plan-project" : "Claude Code isn't installed: claude.com/claude-code",
-                disabled: !hasClaude,
-              },
-              { value: "visual", label: "Plan visually", hint: "coming soon", disabled: true },
-              { value: "later", label: "I'll start later" },
-            ],
-            initialValue: hasClaude ? "claude" : "later",
-          }),
-          keepNote,
-        )
-      : "later");
-
-  if (start === "claude") {
-    if (!hasClaude) fail("Claude Code isn't installed. Get it at https://claude.com/claude-code, then run `claude` in your project.");
-    const idea: string =
-      args.idea ??
-      (interactive
-        ? await ask(
-            p.text({
-              message: `Describe your ${template ? "app" : "project"} in a sentence or two (or leave empty and tell Claude there)`,
-              placeholder: "A booking app for hair salons: clients book online, owners manage the calendar",
-              defaultValue: "",
-            }),
-            keepNote,
-          )
-        : "");
-    p.outro(`Opening Claude Code in ${shown}…`);
-    process.exit(await launchClaude(target, idea.trim() ? `/plan-project ${idea.trim()}` : "/plan-project"));
-  }
-  p.outro(`${pc.green("Done.")} Happy building.`);
+  p.outro(`${mint("Done.")} ${pc.bold(shown === "." ? "Your project" : shown)} is ready.`);
+  const idea = args.idea?.trim();
+  printHandoff({
+    prompt: idea ? `/plan-project ${idea}` : "/plan-project",
+    promptHint: idea
+      ? "Claude starts discovery from your idea: it asks you about it, then writes the plan."
+      : "Claude asks you to describe the project, then runs discovery with you and writes the plan.",
+    folder: shown === "." ? null : shown,
+    commands: [
+      {
+        title: "Then, in Claude Code",
+        items: [
+          ["/plan-status", "where the plan stands and what's next"],
+          ["/plan-milestone M01", "plan a milestone into tasks, once the plan is approved"],
+          ["/autopilot M01", "build it: implement, verify, rework, tasks in parallel"],
+          ["/qa M01", "walk through your own check of what was built"],
+        ],
+      },
+      {
+        title: "In the terminal",
+        items: [
+          ...(template ? ([["pnpm dev", "run the app (fill in .env.local first)"]] as [string, string][]) : []),
+          ["node .claude/tooling/plan-view/server.mjs", "watch the agents build a milestone, live"],
+          ["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"],
+        ],
+      },
+    ],
+    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
+  });
 }
 
 /** Adds Specpilot to a project that already exists, whatever it's built with, and hands over to /adopt-project. */
@@ -469,47 +431,27 @@ async function addToExisting(args: Args, target: string, interactive: boolean, c
   );
   for (const w of ctx.warnings) p.log.warn(w);
 
-  const cd = shown === "." ? [] : [`cd ${shown.includes(" ") ? `"${shown}"` : shown}`];
-  p.note(
-    [
-      ...cd,
-      `git status               ${pc.dim("review what Specpilot added, then commit it")}`,
-      `/adopt-project           ${pc.dim("in Claude Code: learns the project, writes PRD, Tech and DB as it is,")}`,
-      `                         ${pc.dim("lists the gaps and lets you choose how far to align")}`,
-      "",
-      pc.dim("Then /plan-project <what you want to build next>. Guide: docs/agents/specpilot/README.md"),
-    ].join("\n"),
-    "Next steps",
-  );
-
-  const hasClaude = Boolean(which("claude"));
-  const keepNote = "Specpilot is added. Run /adopt-project in Claude Code whenever you like.";
-  const start: string =
-    args.start ??
-    (interactive
-      ? await ask(
-          p.select({
-            message: "How do you want to start?",
-            options: [
-              {
-                value: "claude",
-                label: "Adopt the project in Claude Code",
-                hint: hasClaude ? "opens Claude Code here and runs /adopt-project" : "Claude Code isn't installed: claude.com/claude-code",
-                disabled: !hasClaude,
-              },
-              { value: "later", label: "I'll start later" },
-            ],
-            initialValue: hasClaude ? "claude" : "later",
-          }),
-          keepNote,
-        )
-      : "later");
-  if (start === "claude") {
-    if (!hasClaude) fail("Claude Code isn't installed. Get it at https://claude.com/claude-code, then run /adopt-project in your project.");
-    p.outro(`Opening Claude Code in ${shown}…`);
-    process.exit(await launchClaude(target, "/adopt-project"));
-  }
-  p.outro(`${pc.green("Done.")} Next: review the changes, then /adopt-project.`);
+  p.outro(`${mint("Done.")} Specpilot is added to ${pc.bold(shown === "." ? "this project" : shown)}.`);
+  printHandoff({
+    first: [["Review what Specpilot added, then commit it", shown === "." ? "git status" : `git -C ${shown} status`]],
+    prompt: "/adopt-project",
+    promptHint: "Claude reads the code, writes the docs as the project is today, lists the gaps and asks how far to align.",
+    folder: shown === "." ? null : shown,
+    commands: [
+      {
+        title: "Then, in Claude Code",
+        items: [
+          ["/plan-project <what's next>", "plan what you want to build next"],
+          ["/plan-status", "where the plan stands and what's next"],
+        ],
+      },
+      {
+        title: "In the terminal",
+        items: [["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"]],
+      },
+    ],
+    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
+  });
 }
 
 /** The folder is the top of a git repository. */
@@ -623,7 +565,6 @@ async function main(): Promise<void> {
         type: { type: "string" },
         stack: { type: "string" },
         extensions: { type: "string" },
-        start: { type: "string" },
         idea: { type: "string" },
         "no-git": { type: "boolean" },
         yes: { type: "boolean", short: "y" },
@@ -644,9 +585,11 @@ async function main(): Promise<void> {
   if (args.questions) return void console.log(JSON.stringify(questionsForAgents(loadProjectTypes(), VERSION), null, 2));
 
   const interactive = !args.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  p.intro(`${pc.bgCyan(pc.black(" Specpilot "))} ${pc.dim(`v${VERSION} · spec-driven, agentic development`)}`);
+  const updating = positionals[0] === "update";
+  console.log(banner(VERSION, updating ? "Update the Specpilot workflow in a project" : "Spec-driven agentic development, set up in a minute"));
+  p.intro(violet(updating ? "Update" : "Set up a project"));
 
-  if (positionals[0] === "update") return update(args, positionals[1], interactive);
+  if (updating) return update(args, positionals[1], interactive);
   return create(args, positionals[0], interactive);
 }
 
