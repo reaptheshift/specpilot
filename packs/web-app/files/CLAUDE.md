@@ -21,7 +21,7 @@ Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-struct
 
 The spec-driven workflow's rulebook is `AGENTS.md` § **Spec-driven workflow** (roles, modes, work order, statuses, Definition of Done, and **Project-specific notes** for this repo). Before running any of its commands, acting as one of its agents or answering questions about it, read that section. Not every command reads it by itself, and its **Project-specific notes** win over the command and agent files.
 
-Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. The constitution states what is true and decided and rarely changes. Guides: `docs/agents/specpilot/` (start with `BEST-SETUP.md`).
+Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. The constitution states what is true and decided and rarely changes. Guide: `docs/agents/specpilot/README.md`.
 
 To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs` (a local 3D view of the task graph and the agents at work; `--example` plays a simulated run).
 
@@ -60,7 +60,7 @@ Spec-driven workflow skills:
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |
 | `parallel-runs`              | More than one agent in the same checkout                             |
 
-Vendor skills (`shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills`) are **not** in the template—installed fresh by `/setup-project` and referenced **by name only**.
+Vendor skills (`shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills`) are **not** in the template—`create-specpilot` installs them at pinned versions (`/setup-project skills` refreshes them); reference them **by name only**.
 
 ## Agents
 

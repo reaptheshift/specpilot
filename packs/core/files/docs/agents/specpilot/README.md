@@ -9,13 +9,15 @@ This project was created with `npx create-specpilot`. It has two parts:
 - **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.
 - **The web app pack** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
 
-Start with **[BEST-SETUP.md](BEST-SETUP.md)**: which mode to use, and the recommended run.
-
 ## Getting started
 
-Open the project in Claude Code and run `/plan-project <your description>`. The app, shadcn, Supabase, Prettier, ESLint boundaries and the vendor skills are already set up; M01 Foundation completes what's missing (services, UI check, deploy).
+Open the project in VS Code with Claude Code and run `/plan-project <your description>`. The stack is already set up and recorded as **Decided** in `docs/constitution/Tech.md`: Next.js, Supabase (clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`), shadcn/ui, Zod-checked env, the logger, Prettier, ESLint boundaries and the vendor skills, at pinned versions. Discovery covers the product, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
 
-`.specpilot/manifest.json` records which Specpilot version and pack created the project and a hash of every file it installed, so a later update can tell your edits from its own files. The files listed under `projectOwned` there are yours: an update never replaces them.
+## Updating Specpilot
+
+`npx create-specpilot@latest update` takes a newer workflow into this project (`--dry-run` shows what would change). It replaces workflow files you haven't changed, puts the new version of a file you edited into `.specpilot/incoming/` for you to merge, and never touches your app code, your docs or your settings. Commit first, then review with `git diff`.
+
+`.specpilot/manifest.json` records which Specpilot version and pack set up the project and a hash of every workflow file, which is how the update tells your edits from its own files. The files listed under `projectOwned` there are yours: an update never replaces them.
 
 ## What's in the project
 
@@ -32,7 +34,7 @@ Open the project in Claude Code and run `/plan-project <your description>`. The 
 | `.claude/tooling/plan-view/` | core | A local 3D view of a milestone's build order and of the agents at work: `node .claude/tooling/plan-view/server.mjs`. Read-only; it has a demo mode that plays a simulated run over the real plan, and `--example` shows a sample plan |
 | `docs/constitution/PRD.md`, `Tech.md`, `DB.md` | core | Templates with the sections the commands rely on |
 | `docs/discovery/`, `docs/plan/` | core | Empty folders the planners fill |
-| `docs/agents/specpilot/` | core | This guide and BEST-SETUP.md |
+| `docs/agents/specpilot/` | core | This guide |
 | `.vscode/` | web app | Recommended extensions and editor settings (Prettier on save) |
 
 ## Commands

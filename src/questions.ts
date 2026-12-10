@@ -86,8 +86,8 @@ export function questionsForAgents(types: Pack[], version: string) {
       message: "Install the recommended VS Code extensions?",
       kind: "multiselect",
       options: extensions.map((e) => ({ value: e.id, label: e.label, hint: e.hint })),
-      default: "none",
-      note: "Answer 'all', 'none', or a comma-separated list of ids. They install into VS Code, Cursor or Windsurf if one is found (pick with --editor code|cursor|windsurf); the project always gets .vscode/extensions.json.",
+      default: "all",
+      note: "Recommend all of them. Answer 'all', 'none', or a comma-separated list of ids. They install into VS Code when it's found; the project always gets .vscode/extensions.json, so VS Code suggests them anyway.",
     },
   ];
   return {
@@ -98,7 +98,8 @@ export function questionsForAgents(types: Pack[], version: string) {
       "Then run, from the folder where the project should be created:",
       "  npx create-specpilot@latest <directory> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
       "It runs without prompts, prints one line per step and takes about 1-3 minutes. It needs Node 20.12+, pnpm and git.",
-      "When it finishes, relay its warnings, then tell the user to open the project folder in Claude Code and run /plan-project followed by a description of their app.",
+      "The stack is fully set up and recorded as decided (Next.js, Supabase, shadcn/ui, the folder structure, rules and skills), so don't ask the user about technologies here: /plan-project covers the product, the data and any outside services.",
+      "When it finishes, relay its warnings, then tell the user to open the project folder in VS Code with Claude Code and run /plan-project followed by a description of their app.",
     ],
     questions,
   };

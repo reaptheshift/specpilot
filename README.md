@@ -17,7 +17,7 @@
 
 ---
 
-One command creates a **Next.js + Supabase** app with everything already set up and checked: shadcn/ui, Prettier, ESLint boundaries and agent skills. It also adds the **Specpilot workflow**: a team of Claude Code agents that plans your app with you, then builds, verifies and fixes it task by task.
+One command creates a **Next.js + Supabase** app with the whole stack already set up, decided and checked: shadcn/ui, the Supabase clients, the folder structure, the coding rules and the agent skills, at pinned versions. Planning starts from your product, not from picking technologies. It also adds the **Specpilot workflow**: a team of Claude Code agents that plans your app with you, then builds, verifies and fixes it task by task.
 
 ```
 discovery → project docs → milestones → tasks → implement → verify → rework → manual QA
@@ -37,9 +37,9 @@ pnpm create specpilot
   <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and opens Claude Code" width="100%">
 </p>
 
-It takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`.
+It takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`. Discovery then covers what's still open: the product, the database, and outside services such as email, payments and webhooks.
 
-**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`), git, and [Claude Code](https://claude.com/claude-code).
+**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
 ### Where your project goes
 
@@ -62,23 +62,35 @@ npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --exte
 
 All options: `npx create-specpilot@latest --help`.
 
+### Update a project to a newer Specpilot
+
+```sh
+npx create-specpilot@latest update            # from inside the project
+npx create-specpilot@latest update --dry-run  # only show what would change
+```
+
+It updates the workflow files (agents, commands, skills, rules, `AGENTS.md`, `CLAUDE.md`) that you haven't changed. A file you edited that the new version also changes is never overwritten: the new version goes to `.specpilot/incoming/` for you to merge. Your app code, your docs and your settings are never touched. Commit first, then review the result with `git diff`.
+
 ### Already have a Next.js app?
 
 Run the command with your app's folder (`npx create-specpilot@latest .` from inside it). Specpilot adds its workflow and keeps every file you already have. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge. Then run `/setup-project` in Claude Code to add what the app is missing.
 
 ## What you get
 
-A Next.js app that builds, passes lint, typecheck and format checks, and has its first commit. Claude Code loads all of this as soon as you open the project:
+A Next.js app that passes lint, typecheck, format and a production build, and has its first commit. Claude Code loads all of this as soon as you open the project:
 
 | | |
 |---|---|
+| **The stack, decided** | Next.js 16, React 19, TypeScript, Tailwind 4, shadcn/ui, Supabase, Zod, at exact versions, and recorded as **Decided** in `docs/constitution/Tech.md` |
+| **Starter code** | Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, `.env.example` |
 | **21 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
 | **12 agents** | planners, implementer, reworker, task / objective / milestone verifiers, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
-| **21 skills** | 15 Specpilot skills (discovery questions, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills installed fresh: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
+| **21 skills** | 15 Specpilot skills (discovery questions, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
 | **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view, a live 3D view of the agents building your milestone |
+| **VS Code** | Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
 ## What happens next
 
@@ -101,7 +113,7 @@ A Next.js app that builds, passes lint, typecheck and format checks, and has its
 
 To watch the agents build: `node .claude/tooling/plan-view/server.mjs`. It's a local 3D view of the build order and the agents at work.
 
-Each project also includes the full guide in `docs/agents/specpilot/` (start with `BEST-SETUP.md`).
+Each project also includes the full guide in `docs/agents/specpilot/README.md`.
 
 ## The ideas it's built on
 
@@ -114,10 +126,10 @@ Each project also includes the full guide in `docs/agents/specpilot/` (start wit
 ## Roadmap
 
 - [x] Web app: Next.js + Supabase
+- [x] `create-specpilot update`: take a newer workflow into a project, keeping your edits
 - [ ] Mobile app
 - [ ] Website
 - [ ] Visual planner: plan milestones and tasks in a local web page instead of the terminal
-- [ ] `create-specpilot update`: take a newer workflow into an existing project, using the manifest to keep your edits
 
 ## Developing Specpilot
 

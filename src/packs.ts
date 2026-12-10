@@ -24,10 +24,12 @@ export interface Pack {
   description?: string;
   status?: Status;
   stacks?: Stack[];
+  /** Exact versions of the tools and packages the stack installs. */
+  versions?: Record<string, string>;
   /** Files that belong to the project once installed: an update never replaces them. */
   projectOwned?: string[];
   gitignore?: string[];
-  vendorSkills?: { source: string; skills: string[] }[];
+  vendorSkills?: { source: string; ref?: string; skills: string[] }[];
   editorExtensions?: { id: string; label: string; hint?: string }[];
 }
 
@@ -47,13 +49,8 @@ export function loadProjectTypes(): Pack[] {
   return ids.sort((a, b) => rank(a) - rank(b)).map(loadPack);
 }
 
-export function packFilesDir(packId: string): string {
-  return join(PACKS_DIR, packId, "files");
-}
-
-/** Lists a pack's files as project-relative paths with forward slashes. */
-export function listPackFiles(packId: string): string[] {
-  const root = packFilesDir(packId);
+/** Lists the files under a folder as relative paths with forward slashes. */
+export function listTree(root: string): string[] {
   if (!existsSync(root)) return [];
   const out: string[] = [];
   const walk = (dir: string) => {
@@ -68,6 +65,19 @@ export function listPackFiles(packId: string): string[] {
   return out.sort();
 }
 
+/**
+ * The workflow files a project gets from these packs: project path → source file.
+ * A later pack overrides an earlier one, so a stack pack can replace a core template.
+ */
+export function workflowFiles(packIds: string[]): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const id of packIds) {
+    const root = join(PACKS_DIR, id, "files");
+    for (const rel of listTree(root)) files.set(rel, join(root, rel));
+  }
+  return new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
+}
+
 export interface CopyResult {
   written: string[];
   /** Files that already existed in the project and were left alone. */
@@ -75,28 +85,25 @@ export interface CopyResult {
 }
 
 /**
- * Copies a pack's files into the project. With overwrite false, an existing file is kept,
- * except the files named in `sidecar`: those get the new version next to them as <name>.specpilot.md.
+ * Copies files into the project. With overwrite false, an existing file is kept, except the
+ * files named in `sidecar`: those get the new version next to them as <name>.specpilot.md.
  */
-export function copyPack(
-  packId: string,
+export function copyFiles(
+  files: Map<string, string>,
   target: string,
-  opts: { overwrite: boolean; skip?: string[]; sidecar?: string[] },
+  opts: { overwrite: boolean; sidecar?: string[] },
 ): CopyResult {
   const result: CopyResult = { written: [], kept: [] };
-  for (const rel of listPackFiles(packId)) {
-    if (opts.skip?.includes(rel)) continue;
-    const from = join(packFilesDir(packId), rel);
-    let to = join(target, rel);
+  for (const [rel, from] of files) {
     let out = rel;
-    if (existsSync(to) && !opts.overwrite) {
+    if (existsSync(join(target, rel)) && !opts.overwrite) {
       if (!opts.sidecar?.includes(rel)) {
         result.kept.push(rel);
         continue;
       }
       out = rel.replace(/\.md$/, ".specpilot.md");
-      to = join(target, out);
     }
+    const to = join(target, out);
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
     result.written.push(out);
@@ -104,8 +111,38 @@ export function copyPack(
   return result;
 }
 
-export function sha256(file: string): string {
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
+/** Blocks Next.js writes into AGENTS.md (and `next dev` re-adds): <!-- BEGIN:nextjs-… --> … <!-- END:nextjs-… -->. */
+const FRAMEWORK_BLOCK = /<!-- BEGIN:nextjs-[\w-]+ -->[\s\S]*?<!-- END:nextjs-[\w-]+ -->/g;
+
+export function frameworkBlocks(text: string): string {
+  return (text.match(FRAMEWORK_BLOCK) ?? []).join("\n\n");
+}
+
+export function withoutFrameworkBlocks(text: string): string {
+  return text.replace(FRAMEWORK_BLOCK, "").trim();
+}
+
+/** Specpilot's AGENTS.md followed by the framework's blocks, as a project holds it. */
+export function composeAgentsMd(ours: string, framework: string): string {
+  return framework.trim() ? ours.trimEnd() + "\n\n" + framework.trim() + "\n" : ours;
+}
+
+export function sha256(content: string | Buffer): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+/**
+ * The hash a file is tracked by. AGENTS.md is hashed without the framework's blocks, so
+ * `next dev` rewriting them doesn't count as an edit.
+ */
+export function trackedHash(rel: string, content: Buffer): string {
+  if (rel === "AGENTS.md") return sha256(withoutFrameworkBlocks(content.toString("utf8")) + "\n");
+  return sha256(content);
+}
+
+export function hashFile(target: string, rel: string): string | null {
+  const full = join(target, rel);
+  return existsSync(full) ? trackedHash(rel, readFileSync(full)) : null;
 }
 
 export interface Manifest {
@@ -113,20 +150,32 @@ export interface Manifest {
   type: string;
   stack: string | null;
   createdAt: string;
+  updatedAt?: string;
   projectOwned: string[];
   files: Record<string, string>;
+}
+
+export const MANIFEST_PATH = ".specpilot/manifest.json";
+
+export function readManifest(target: string): Manifest | null {
+  const file = join(target, MANIFEST_PATH);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Manifest) : null;
+}
+
+export function saveManifest(target: string, m: Manifest): void {
+  const files = Object.fromEntries(Object.entries(m.files).sort(([a], [b]) => a.localeCompare(b)));
+  mkdirSync(join(target, ".specpilot"), { recursive: true });
+  writeFileSync(join(target, MANIFEST_PATH), JSON.stringify({ ...m, files }, null, 2) + "\n");
 }
 
 /** Records what Specpilot installed, so a later update can tell untouched files from edited ones. */
 export function writeManifest(target: string, m: Omit<Manifest, "files">, files: string[]): void {
   const hashes: Record<string, string> = {};
-  for (const rel of [...new Set(files)].sort()) {
-    const full = join(target, rel);
-    if (existsSync(full)) hashes[rel] = sha256(full);
+  for (const rel of new Set(files)) {
+    const h = hashFile(target, rel);
+    if (h) hashes[rel] = h;
   }
-  const dir = join(target, ".specpilot");
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...m, files: hashes }, null, 2) + "\n");
+  saveManifest(target, { ...m, files: hashes });
 }
 
 /** Appends lines to .gitignore that aren't there yet. */
@@ -138,4 +187,11 @@ export function ensureGitignore(target: string, lines: string[]): void {
   if (missing.length === 0) return;
   const sep = current === "" || current.endsWith("\n") ? "" : "\n";
   writeFileSync(file, current + sep + "\n# Specpilot\n" + missing.join("\n") + "\n");
+}
+
+/** Replaces {{key}} in a project file; unknown keys become "—". */
+export function fillTemplate(file: string, values: Record<string, string>): void {
+  if (!existsSync(file)) return;
+  const text = readFileSync(file, "utf8").replace(/\{\{([^}]+)\}\}/g, (_, key: string) => values[key.trim()] ?? "—");
+  writeFileSync(file, text);
 }

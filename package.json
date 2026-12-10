@@ -1,6 +1,6 @@
 {
   "name": "create-specpilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Start a web app with Specpilot: a Next.js + Supabase project set up for spec-driven, agentic development in Claude Code.",
   "keywords": [
     "specpilot",

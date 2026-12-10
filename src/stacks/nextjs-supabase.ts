@@ -1,19 +1,31 @@
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Ctx, Step } from "../context.js";
-import { packFilesDir } from "../packs.js";
+import { fillTemplate, listTree, PACKS_DIR } from "../packs.js";
 import { run } from "../run.js";
 
 /** Config files the /setup-project skill also uses, so both stay in step. */
-const refs = (ctx: Ctx) => join(packFilesDir(ctx.pack.id), ".claude/skills/project-setup/references");
+const refs = (ctx: Ctx) => join(PACKS_DIR, ctx.pack.id, "files/.claude/skills/project-setup/references");
+/** Starter code a new project gets once; it's the project's own code from then on. */
+const scaffoldDir = (ctx: Ctx) => join(PACKS_DIR, ctx.pack.id, "scaffold");
+
+/** `name@version` with the version pinned in pack.json. */
+function pinned(ctx: Ctx, name: string): string {
+  const version = ctx.pack.versions?.[name];
+  if (!version) throw new Error(`No pinned version for ${name} in packs/${ctx.pack.id}/pack.json.`);
+  return `${name}@${version}`;
+}
 
 const pnpm = (ctx: Ctx, ...args: string[]) => run("pnpm", args, { cwd: ctx.target });
 
-function editPackageJson(ctx: Ctx, edit: (pkg: Record<string, any>) => void): void {
-  const file = join(ctx.target, "package.json");
-  const pkg = JSON.parse(readFileSync(file, "utf8"));
-  edit(pkg);
-  writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
+function readJson(file: string): any {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+function editJson(file: string, edit: (json: any) => void): void {
+  const json = readJson(file);
+  edit(json);
+  writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
 }
 
 export const scaffold: Step[] = [
@@ -24,8 +36,8 @@ export const scaffold: Step[] = [
       await run(
         "pnpm",
         [
-          "create",
-          "next-app@latest",
+          "dlx",
+          pinned(ctx, "create-next-app"),
           ctx.target,
           "--typescript",
           "--tailwind",
@@ -43,23 +55,23 @@ export const scaffold: Step[] = [
       );
       const agents = join(ctx.target, "AGENTS.md");
       if (existsSync(agents)) ctx.frameworkAgentsMd = readFileSync(agents, "utf8");
-      const pkg = JSON.parse(readFileSync(join(ctx.target, "package.json"), "utf8"));
-      return `Next.js ${pkg.dependencies?.next ?? ""}`.trim();
+      return `Next.js ${readJson(join(ctx.target, "package.json")).dependencies?.next ?? ""}`.trim();
     },
   },
   {
     title: "Add shadcn/ui",
+    required: true,
     async run(ctx) {
-      await run("pnpm", ["dlx", "shadcn@latest", "init", "--defaults", "--yes"], { cwd: ctx.target });
+      await run("pnpm", ["dlx", pinned(ctx, "shadcn"), "init", "--defaults", "--yes"], { cwd: ctx.target });
     },
   },
   {
     title: "Add Supabase",
     required: true,
     async run(ctx) {
-      await pnpm(ctx, "add", "@supabase/supabase-js", "@supabase/ssr");
+      await pnpm(ctx, "add", "--save-exact", pinned(ctx, "@supabase/supabase-js"), pinned(ctx, "@supabase/ssr"));
       try {
-        await run("pnpm", ["dlx", "supabase", "init"], { cwd: ctx.target });
+        await run("pnpm", ["dlx", pinned(ctx, "supabase"), "init"], { cwd: ctx.target });
         return "client libraries + local supabase/ folder";
       } catch {
         ctx.warnings.push("Supabase local setup (supabase/ folder) was skipped: run `pnpm dlx supabase init` later.");
@@ -68,15 +80,24 @@ export const scaffold: Step[] = [
     },
   },
   {
-    title: "Add Prettier and ESLint boundaries",
+    title: "Add Prettier, ESLint boundaries and Zod",
     required: true,
     async run(ctx) {
-      await pnpm(ctx, "add", "-D", "prettier", "prettier-plugin-tailwindcss", "eslint-plugin-boundaries");
+      await pnpm(ctx, "add", "--save-exact", pinned(ctx, "zod"), pinned(ctx, "server-only"));
+      await pnpm(
+        ctx,
+        "add",
+        "-D",
+        "--save-exact",
+        pinned(ctx, "prettier"),
+        pinned(ctx, "prettier-plugin-tailwindcss"),
+        pinned(ctx, "eslint-plugin-boundaries"),
+      );
       copyFileSync(join(refs(ctx), "prettier.config.mjs"), join(ctx.target, "prettier.config.mjs"));
       copyFileSync(join(refs(ctx), "prettierignore"), join(ctx.target, ".prettierignore"));
       copyFileSync(join(refs(ctx), "eslint-boundaries.mjs"), join(ctx.target, "eslint.config.mjs"));
       copyFileSync(join(refs(ctx), "env.example"), join(ctx.target, ".env.example"));
-      editPackageJson(ctx, (pkg) => {
+      editJson(join(ctx.target, "package.json"), (pkg) => {
         pkg.scripts = {
           ...pkg.scripts,
           lint: "eslint",
@@ -87,21 +108,84 @@ export const scaffold: Step[] = [
       });
     },
   },
+  {
+    title: "Set up the app structure (Supabase clients, env, logger, styles)",
+    required: true,
+    async run(ctx) {
+      // Starter code: Supabase clients and session proxy, Zod-checked env, the logger, the README.
+      const root = scaffoldDir(ctx);
+      for (const rel of listTree(root)) {
+        const to = join(ctx.target, rel);
+        mkdirSync(dirname(to), { recursive: true });
+        copyFileSync(join(root, rel), to);
+      }
+      fillTemplate(join(ctx.target, "README.md"), { name: ctx.name });
+
+      // Global styles live in src/styles/ (folder-structure rule), not in src/app/.
+      const from = join(ctx.target, "src/app/globals.css");
+      if (existsSync(from)) {
+        mkdirSync(join(ctx.target, "src/styles"), { recursive: true });
+        renameSync(from, join(ctx.target, "src/styles/globals.css"));
+        const layout = join(ctx.target, "src/app/layout.tsx");
+        writeFileSync(layout, readFileSync(layout, "utf8").replace(/["']\.\/globals\.css["']/, '"@/styles/globals.css"'));
+        const components = join(ctx.target, "components.json");
+        if (existsSync(components)) editJson(components, (c) => (c.tailwind = { ...c.tailwind, css: "src/styles/globals.css" }));
+      }
+      return "src/lib, src/proxy.ts, src/styles";
+    },
+  },
 ];
 
-export async function installVendorSkills(ctx: Ctx): Promise<string> {
-  const groups = ctx.pack.vendorSkills ?? [];
+/** Fills docs/constitution/Tech.md with the versions this project actually has. */
+export const decideStack: Step = {
+  title: "Record the stack in Tech.md",
+  async run(ctx) {
+    const versionOf = (pkg: string): string | undefined => {
+      const file = join(ctx.target, "node_modules", pkg, "package.json");
+      return existsSync(file) ? readJson(file).version : undefined;
+    };
+    const pm = existsSync(join(ctx.target, "package.json"))
+      ? String(readJson(join(ctx.target, "package.json")).packageManager ?? "").replace(/^pnpm@/, "").split("+")[0]
+      : "";
+    const values: Record<string, string> = { date: new Date().toISOString().slice(0, 10), pnpm: pm || "—" };
+    for (const pkg of [
+      "next",
+      "react",
+      "typescript",
+      "tailwindcss",
+      "@supabase/supabase-js",
+      "@supabase/ssr",
+      "zod",
+      "eslint",
+      "eslint-plugin-boundaries",
+      "prettier",
+    ]) {
+      values[pkg] = versionOf(pkg) ?? "—";
+    }
+    values.shadcn = ctx.pack.versions?.shadcn ?? "—";
+    values.supabase = ctx.pack.versions?.supabase ?? "—";
+    fillTemplate(join(ctx.target, "docs/constitution/Tech.md"), values);
+    return `Next.js ${values.next} · Supabase · shadcn/ui`;
+  },
+};
+
+/** Installs the vendor skills at the commits pinned in pack.json. `only` limits it to some skills. */
+export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<string> {
   const failed: string[] = [];
   let count = 0;
-  for (const g of groups) {
-    const skillArgs = g.skills.flatMap((s) => ["--skill", s]);
+  for (const g of ctx.pack.vendorSkills ?? []) {
+    const skills = only ? g.skills.filter((s) => only.includes(s)) : g.skills;
+    if (skills.length === 0) continue;
+    const source = g.ref ? `${g.source}#${g.ref}` : g.source;
     try {
-      await run("pnpm", ["dlx", "skills", "add", g.source, ...skillArgs, "--agent", "claude-code", "--yes"], {
-        cwd: ctx.target,
-      });
-      count += g.skills.length;
+      await run(
+        "pnpm",
+        ["dlx", pinned(ctx, "skills"), "add", source, ...skills.flatMap((s) => ["--skill", s]), "--agent", "claude-code", "--yes"],
+        { cwd: ctx.target },
+      );
+      count += skills.length;
     } catch {
-      failed.push(...g.skills);
+      failed.push(...skills);
     }
   }
   // Some versions of the skills CLI stage files in .agents/ before copying them into .claude/.
@@ -112,11 +196,26 @@ export async function installVendorSkills(ctx: Ctx): Promise<string> {
   return `${count} skills`;
 }
 
+/** Vendor skills whose pinned commit differs from the one in the project's skills-lock.json. */
+export function outdatedVendorSkills(ctx: Ctx): string[] {
+  const lockFile = join(ctx.target, "skills-lock.json");
+  const lock = existsSync(lockFile) ? readJson(lockFile).skills ?? {} : {};
+  const outdated: string[] = [];
+  for (const g of ctx.pack.vendorSkills ?? []) {
+    for (const s of g.skills) {
+      const entry = lock[s];
+      if (!entry || (g.ref && entry.ref !== g.ref && entry.commit !== g.ref)) outdated.push(s);
+    }
+  }
+  return outdated;
+}
+
 /** The package scripts run as the project's checks once it is set up (Tech.md § Checks lists the same). */
 export const checks: { name: string; args: string[] }[] = [
   { name: "lint", args: ["lint"] },
   { name: "typecheck", args: ["typecheck"] },
   { name: "format", args: ["format:check"] },
+  { name: "build", args: ["build"] },
 ];
 
 export async function formatProject(ctx: Ctx): Promise<void> {

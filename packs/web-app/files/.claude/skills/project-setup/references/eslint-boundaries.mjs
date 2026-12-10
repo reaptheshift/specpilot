@@ -46,6 +46,7 @@ const eslintConfig = defineConfig([
             "/*",
             "supabase/**/*",
             "proxy.ts",
+            "src/proxy.ts",
             "*.config.mjs",
             "*.config.ts",
             "tsconfig.json",

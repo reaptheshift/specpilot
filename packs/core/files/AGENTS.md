@@ -12,7 +12,7 @@ Pick the process by the size and risk of the work:
 
 The spec-driven workflow runs in Claude Code: its commands, agents and skills live in `.claude/`.
 
-How to choose a mode and run it: [docs/agents/specpilot/BEST-SETUP.md](docs/agents/specpilot/BEST-SETUP.md). What the pack contains: [docs/agents/specpilot/README.md](docs/agents/specpilot/README.md). Project adaptations are in **Project-specific notes** at the end of this file; they win where they differ from the general rules.
+How to choose a mode: § 2. What the pack contains and the commands: [docs/agents/specpilot/README.md](docs/agents/specpilot/README.md). Project adaptations are in **Project-specific notes** at the end of this file; they win where they differ from the general rules.
 
 ## Project docs (the "constitution")
 

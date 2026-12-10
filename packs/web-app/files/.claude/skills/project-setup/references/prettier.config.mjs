@@ -6,7 +6,7 @@ const config = {
   printWidth: 80,
   tabWidth: 2,
   plugins: ["prettier-plugin-tailwindcss"],
-  tailwindStylesheet: "./src/app/globals.css",
+  tailwindStylesheet: "./src/styles/globals.css",
   tailwindFunctions: ["cn", "cva"],
 };
 

@@ -40,7 +40,7 @@ New file needed?
 
 | Location                | Scope          | Belongs here                                     | Examples                                                             |
 | ----------------------- | -------------- | ------------------------------------------------ | -------------------------------------------------------------------- |
-| `src/lib/`              | Cross-feature  | Shared clients, env, formatting used everywhere  | `cn.ts`, `env.ts`, `logger.ts`, `db.ts`, shared `api-client.ts`      |
+| `src/lib/`              | Cross-feature  | Shared clients, env, formatting used everywhere  | `utils.ts` (`cn`), `env.ts`, `logger.ts`, `supabase/{client,server,proxy}.ts` |
 | `src/features/<f>/lib/` | Single feature | Feature domain rules, parsers, feature constants | `user-permissions.ts`, `parse-user-payload.ts`, `users-constants.ts` |
 
 **`lib` vs `utils`:** use **`lib`** when the file imports other packages, reads env, or encodes domain rules; use **`utils`** only for small **pure** helpers (see below). When unsure for feature code, prefer `lib/`.
@@ -53,7 +53,7 @@ New file needed?
 
 | Location                   | Scope          | Belongs here                                       | Examples                                           |
 | -------------------------- | -------------- | -------------------------------------------------- | -------------------------------------------------- |
-| `src/server/`              | Cross-feature  | DB singleton, Supabase server client, session/auth | `db.ts`, `supabase/server.ts`, `get-session.ts`    |
+| `src/server/`              | Cross-feature  | Shared server-only data access, session/auth       | `get-session.ts`, `require-user.ts`                |
 | `src/features/<f>/server/` | Single feature | Queries, mutations, feature Server Actions         | `get-users.ts`, `create-user.ts`, `delete-user.ts` |
 
 **Conventions:**

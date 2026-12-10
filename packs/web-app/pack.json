@@ -12,23 +12,106 @@
       "status": "available"
     }
   ],
-  "projectOwned": [".claude/validation-preferences.yaml", ".vscode/settings.json"],
+  "versions": {
+    "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
+    "create-next-app": "16.5.1",
+    "shadcn": "4.24.1",
+    "supabase": "3.6.0",
+    "skills": "1.10.1",
+    "@supabase/supabase-js": "2.120.0",
+    "@supabase/ssr": "0.12.7",
+    "zod": "4.6.7",
+    "server-only": "0.0.1",
+    "prettier": "3.10.2",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "eslint-plugin-boundaries": "7.4.5"
+  },
+  "projectOwned": [
+    ".claude/validation-preferences.yaml",
+    ".vscode/settings.json"
+  ],
   "vendorSkills": [
-    { "source": "vercel-labs/agent-skills", "skills": ["vercel-react-best-practices", "web-design-guidelines"] },
-    { "source": "vercel-labs/skills", "skills": ["find-skills"] },
-    { "source": "shadcn/ui", "skills": ["shadcn"] },
-    { "source": "supabase/agent-skills", "skills": ["supabase", "supabase-postgres-best-practices"] }
+    {
+      "source": "vercel-labs/agent-skills",
+      "skills": [
+        "vercel-react-best-practices",
+        "web-design-guidelines"
+      ],
+      "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+    },
+    {
+      "source": "vercel-labs/skills",
+      "skills": [
+        "find-skills"
+      ],
+      "ref": "2e23a462e251c5a93cb136196e6b01be07e3e748"
+    },
+    {
+      "source": "shadcn/ui",
+      "skills": [
+        "shadcn"
+      ],
+      "ref": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5"
+    },
+    {
+      "source": "supabase/agent-skills",
+      "skills": [
+        "supabase",
+        "supabase-postgres-best-practices"
+      ],
+      "ref": "c9be0e931b7930f7d02126d04774d904c381e7d7"
+    }
   ],
   "editorExtensions": [
-    { "id": "esbenp.prettier-vscode", "label": "Prettier", "hint": "format on save" },
-    { "id": "bradlc.vscode-tailwindcss", "label": "Tailwind CSS IntelliSense", "hint": "class autocomplete" },
-    { "id": "stivo.tailwind-fold", "label": "Tailwind Fold", "hint": "fold long className strings" },
-    { "id": "PKief.material-icon-theme", "label": "Material Icon Theme", "hint": "file icons" },
-    { "id": "formulahendry.auto-rename-tag", "label": "Auto Rename Tag", "hint": "rename matching JSX tags" },
-    { "id": "pranaygp.vscode-css-peek", "label": "CSS Peek", "hint": "peek CSS definitions" },
-    { "id": "mikestead.dotenv", "label": "DotENV", "hint": ".env syntax" },
-    { "id": "oderwat.indent-rainbow", "label": "Indent Rainbow", "hint": "coloured indent guides" },
-    { "id": "donjayamanne.githistory", "label": "Git History", "hint": "file and line history" },
-    { "id": "mechatroner.rainbow-csv", "label": "Rainbow CSV", "hint": "CSV column colours" }
+    {
+      "id": "esbenp.prettier-vscode",
+      "label": "Prettier",
+      "hint": "format on save"
+    },
+    {
+      "id": "bradlc.vscode-tailwindcss",
+      "label": "Tailwind CSS IntelliSense",
+      "hint": "class autocomplete"
+    },
+    {
+      "id": "stivo.tailwind-fold",
+      "label": "Tailwind Fold",
+      "hint": "fold long className strings"
+    },
+    {
+      "id": "PKief.material-icon-theme",
+      "label": "Material Icon Theme",
+      "hint": "file icons"
+    },
+    {
+      "id": "formulahendry.auto-rename-tag",
+      "label": "Auto Rename Tag",
+      "hint": "rename matching JSX tags"
+    },
+    {
+      "id": "pranaygp.vscode-css-peek",
+      "label": "CSS Peek",
+      "hint": "peek CSS definitions"
+    },
+    {
+      "id": "mikestead.dotenv",
+      "label": "DotENV",
+      "hint": ".env syntax"
+    },
+    {
+      "id": "oderwat.indent-rainbow",
+      "label": "Indent Rainbow",
+      "hint": "coloured indent guides"
+    },
+    {
+      "id": "donjayamanne.githistory",
+      "label": "Git History",
+      "hint": "file and line history"
+    },
+    {
+      "id": "mechatroner.rainbow-csv",
+      "label": "Rainbow CSV",
+      "hint": "CSV column colours"
+    }
   ]
 }

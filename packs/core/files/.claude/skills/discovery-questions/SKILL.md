@@ -31,8 +31,8 @@ Present all questions of a round in **one message**, as text (not AskUserQuestio
 ```markdown
 # Discovery — Round 1 of 2 (30 questions)
 
-**Project type:** E-commerce store (from your description). If that's wrong, say so first.
-**Already decided, not asked:** Astro 7, Tailwind 4, pnpm (from docs/constitution/Tech.md).
+**Project type:** Booking app for hair salons (from your description). If that's wrong, say so first.
+**Already decided, not asked:** Next.js 16, Supabase, shadcn/ui, Tailwind 4, pnpm (from docs/constitution/Tech.md).
 
 Reply with one line per question: `1: a`, `2: c`. Custom answer: `7: custom — <your words>`.
 `accept` takes ★ for every question you don't answer. `accept` alone takes ★ for all.
