@@ -202,3 +202,11 @@ test("update refuses to go back to an older version, and a half-finished setup i
   assert.equal(again.status, 1);
   assert.match(out(again), /setup didn't finish here/);
 });
+
+test("Windows: arguments for cmd.exe are quoted, so messages and paths with spaces stay whole", async () => {
+  const { quoteForCmd } = await import("../dist/run.js");
+  assert.equal(quoteForCmd("create-next-app@16.5.1"), "create-next-app@16.5.1");
+  assert.equal(quoteForCmd("Initial commit from Specpilot"), '"Initial commit from Specpilot"');
+  assert.equal(quoteForCmd("C:\\Users\\Ana Petrović\\my-app"), '"C:\\Users\\Ana Petrović\\my-app"');
+  assert.equal(quoteForCmd('say "hi"'), '"say ""hi"""');
+});

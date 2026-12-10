@@ -5,6 +5,23 @@ import { delimiter, join } from "node:path";
 
 const isWindows = process.platform === "win32";
 
+/**
+ * How to start a command. On Windows, a real .exe (git) starts directly. A .cmd or .bat shim (pnpm, npx,
+ * code) can only start through cmd.exe, and Node joins the arguments for it with plain spaces: so each
+ * argument is quoted here, or "Initial commit from Specpilot" and paths with spaces fall apart.
+ */
+export function commandLine(cmd: string, args: string[]): { file: string; args: string[]; shell: boolean } {
+  if (!isWindows) return { file: cmd, args, shell: false };
+  const full = which(cmd);
+  if (full && /\.exe$/i.test(full)) return { file: full, args, shell: false };
+  return { file: quoteForCmd(full ?? cmd), args: args.map(quoteForCmd), shell: true };
+}
+
+/** One argument for cmd.exe: plain words stay as they are, anything else goes in double quotes. */
+export function quoteForCmd(arg: string): string {
+  return /^[\w@+=:,./\\#*-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
+}
+
 /** Everything the external tools printed, kept for the log file shown when a step fails. */
 const transcript: string[] = [];
 
@@ -27,11 +44,12 @@ export function run(cmd: string, args: string[], opts: RunOptions): Promise<stri
   const line = `$ ${cmd} ${args.join(" ")}   (in ${opts.cwd})`;
   transcript.push(line);
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, {
+    const started = commandLine(cmd, args);
+    const child = spawn(started.file, started.args, {
       cwd: opts.cwd,
       env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", ...opts.env },
       stdio: ["ignore", "pipe", "pipe"],
-      shell: isWindows,
+      shell: started.shell,
     });
     let output = "";
     child.stdout.on("data", (d) => (output += d));
@@ -50,7 +68,8 @@ export function run(cmd: string, args: string[], opts: RunOptions): Promise<stri
 
 /** Like run, but returns null instead of throwing. For probes such as `git rev-parse`. */
 export function tryRunSync(cmd: string, args: string[], cwd: string): string | null {
-  const res = spawnSync(cmd, args, { cwd, encoding: "utf8", shell: isWindows });
+  const line = commandLine(cmd, args);
+  const res = spawnSync(line.file, line.args, { cwd, encoding: "utf8", shell: line.shell });
   return res.status === 0 ? res.stdout.trim() : null;
 }
 
