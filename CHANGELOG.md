@@ -2,6 +2,11 @@
 
 What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
 
+## Unreleased
+
+- **Tagline:** Specpilot is *spec-driven agentic development*; the README explains what that means.
+- **Automatic tests on GitHub:** the quick tests on Linux, macOS and Windows for every push, and a full end-to-end run (a real project, its checks, its dev server, `update`) on every push to `main` and every Monday.
+
 ## 0.2.0 · 2026-12-10
 
 **The web app stack comes fully set up and decided.**

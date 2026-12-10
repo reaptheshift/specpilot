@@ -1,17 +1,18 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Specpilot: agentic, spec-driven development for Next.js + Supabase apps, in Claude Code" width="100%">
+<img src="assets/banner.svg" alt="Specpilot: spec-driven agentic development for Next.js + Supabase apps, in Claude Code" width="100%">
 
 <br>
 
 [![npm](https://img.shields.io/npm/v/create-specpilot?style=flat-square&color=a78bfa&label=create-specpilot)](https://www.npmjs.com/package/create-specpilot)
+[![Tests](https://img.shields.io/github/actions/workflow/status/reaptheshift/specpilot/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/reaptheshift/specpilot/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520.12-7dd3fc?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757?style=flat-square)](https://claude.com/claude-code)
 
-**Start a web app that's ready for agentic, spec-driven development in Claude Code.**
+**Spec-driven agentic development.** Start a Next.js + Supabase app that a team of Claude Code agents plans, builds and verifies with you.
 
-[Quick start](#quick-start) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [Roadmap](#roadmap) · [Creator](#created-by)
+[Quick start](#quick-start) · [Spec-driven agentic development](#spec-driven-agentic-development) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [Roadmap](#roadmap) · [Creator](#created-by)
 
 </div>
 
@@ -24,6 +25,16 @@ discovery → project docs → milestones → tasks → implement → verify →
 ```
 
 Each step runs as a separate agent with fresh context, so no agent judges its own work.
+
+## Spec-driven agentic development
+
+Most AI coding starts with a prompt and ends with code nobody fully planned. Specpilot turns that around.
+
+**Spec-driven:** before any code, you and the agents write down what's true about the app: what it does (`PRD.md`), how it's built (`Tech.md`), what data it keeps (`DB.md`), and then milestones and tasks, each with clear "done when" criteria. That written spec is the source of truth. Code follows it, and a change starts in the spec.
+
+**Agentic:** a team of Claude Code agents does the work, each with one job and a fresh context: a planner asks you the questions, an implementer builds one task, an independent verifier checks it with evidence, a reworker fixes only what was found. They run in parallel where the plan allows and stop when they need you: for a decision, a key or a login.
+
+Together: you decide *what* gets built and approve each step; the agents do the building and prove it works. The result is an app you can explain, because every part of it traces back to something you agreed on.
 
 ## Quick start
 
@@ -149,6 +160,8 @@ A pack is a folder with a `pack.json` (label, status, stacks, vendor skills, edi
 pnpm install
 pnpm build
 node dist/index.js ../some-test-app        # run the CLI from source
+pnpm test                                  # quick tests (also run on GitHub for every push)
+pnpm test:e2e                              # creates a real project, runs it and updates it (about a minute)
 pnpm pack                                  # the tarball npm would publish
 ```
 

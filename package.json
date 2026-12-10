@@ -1,8 +1,9 @@
 {
   "name": "create-specpilot",
   "version": "0.2.0",
-  "description": "Start a web app with Specpilot: a Next.js + Supabase project set up for spec-driven, agentic development in Claude Code.",
+  "description": "Spec-driven agentic development: start a Next.js + Supabase app, fully set up, with a team of Claude Code agents that plans, builds and verifies it with you.",
   "keywords": [
+    "spec-driven-agentic-development",
     "specpilot",
     "claude-code",
     "agents",
@@ -39,6 +40,7 @@
     "dev": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm build && node --test test/",
+    "test:e2e": "pnpm build && SPECPILOT_E2E=1 node --test --test-timeout=900000 test/e2e.test.mjs",
     "prepublishOnly": "pnpm test"
   },
   "dependencies": {
@@ -48,5 +50,6 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
-  }
+  },
+  "packageManager": "pnpm@12.15.0"
 }
