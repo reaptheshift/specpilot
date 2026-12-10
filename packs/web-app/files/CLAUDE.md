@@ -9,7 +9,7 @@
 
 ## Always-on principles
 
-Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-structure`, `workflow`, `backend-placement`, `env-vars` — and the `nextjs-docs` rule.
+Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-structure`, `typescript-react`, `workflow`, `backend-placement`, `env-vars` — and the `nextjs-docs` rule.
 
 ## Two processes
 
@@ -55,6 +55,7 @@ Spec-driven workflow skills:
 | Skill                        | Use when                                                             |
 | ---------------------------- | -------------------------------------------------------------------- |
 | `discovery-questions`        | `/plan-project` and `/plan-milestone` question rounds                |
+| `proof-ladder`               | How a change is proven: tests, automated proof, your check           |
 | `ui-verification`            | Verifying UI: breakpoint sets, checks, evidence, the `ui-check` tool |
 | `verification-orchestration` | Running `/verify-*` and `/autopilot` as the orchestrator             |
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |
@@ -94,4 +95,4 @@ Staged workflow: `/setup-project` · `/plan-feature` · `/review` · `/security-
 
 Spec-driven workflow: `/plan-project` · `/plan-milestone` · `/implement` · `/autopilot` · `/verify-task` · `/verify-objective` · `/verify-milestone` · `/rework` · `/qa` · `/plan-status`
 
-Checks: the Checks table in `docs/constitution/Tech.md` § 5 (M01 Foundation fills it; typically `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build` · `pnpm ui-check`, with `pnpm checks` running the first four).
+Checks: the Checks table in `docs/constitution/Tech.md` § 5 (M01 Foundation fills it; typically `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`, with `pnpm checks` running them all). Proof of what users see: § 5 **How changes are proven** (`pnpm ui-check` for web pages).

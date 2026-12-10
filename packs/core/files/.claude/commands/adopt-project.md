@@ -67,7 +67,7 @@ Compare the project with `.claude/rules/`, `CLAUDE.md` and `AGENTS.md`. Write `d
 ```
 
 - **Severity:** **Blocking**: agents can't work reliably (no way to run the app, no type check, a failing build or test suite) · **Risk**: security or data (missing row-level security, secrets in client code, webhooks without verification) · **Drift**: differs from the conventions (folder structure and boundaries, validation, env handling, logging, backend placement, components, tests).
-- **Areas to cover:** folder structure and boundaries, validation, env handling, logging, data access and row-level security, backend placement (webhooks, cron), UI and components, tests, checks and tooling (missing scripts, formatter, ESLint boundaries), package manager (the rules assume pnpm), security.
+- **Areas to cover:** folder structure and boundaries, validation, env handling, logging, data access and row-level security, backend placement (webhooks, cron), UI and components, tests, checks and tooling (missing scripts, linter, formatter, test runner; with the web-app template, ESLint boundaries), how changes are proven (a rung-2 tool for each interface, `proof-ladder` skill), package manager (with the web-app template, the rules assume pnpm), security.
 - **Effort:** S (an hour or two) · M (a task or two) · L (a milestone's worth).
 - Where a rule doesn't fit this project at all (a different database, the Pages Router), say so: the fix may be a **Project-specific note** that adapts the rule, not a change to the code.
 
@@ -82,7 +82,7 @@ Present: what the project is (three lines), what you wrote in the constitution, 
    - b) **Align:** a milestone right after Foundation brings the project in line: every Risk gap and the Drift gaps I pick.
    - c) **Align as you go:** each future milestone fixes the Drift gaps in the code it touches.
    - d) **Not now:** keep the docs and the report; decide later.
-2. **Package manager** (only if it isn't pnpm): a) switch with `pnpm import` in Foundation ★ · b) keep it, and adapt the commands in **Project-specific notes**.
+2. **Package manager** (only with the web-app template, and if it isn't pnpm): a) switch with `pnpm import` in Foundation ★ · b) keep it, and adapt the commands in **Project-specific notes**.
 3. **Rules that don't fit** (only if step 3 found any): adapt each in **Project-specific notes** ★, or change the code to match.
 
 **Stop** for my answers. Record them in a **Decision** section at the end of `docs/discovery/adoption-gaps.md` (with the date) and in the decisions log of `docs/constitution/Tech.md`; write the rule adaptations into **Project-specific notes** in `AGENTS.md`.

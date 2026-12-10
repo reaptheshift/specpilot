@@ -14,13 +14,13 @@
 | Styling / UI | TBD | | | |
 | Database / backend | TBD | | | |
 | Hosting | TBD | | | |
-| Package manager | TBD | | | |
+| Package manager / build tool | TBD | | | |
 
 ## 2. Architecture and project structure
 
 ### Where work runs
 
-<What runs in the browser, on the server, in background jobs, in the database.>
+<What runs where: on the user's device (browser, app, terminal), on a server, in background jobs, in the database.>
 
 ### Main flows
 
@@ -36,7 +36,7 @@
 
 ### Folder structure
 
-<The top-level folders and what goes where. Point at `.claude/rules/` if they define it.>
+<The top-level folders and what goes where: code grouped by feature, shared code apart (`folder-structure` rule), in this technology's own terms. Point at `.claude/rules/` if they define more.>
 
 ## 3. Coding conventions
 
@@ -75,7 +75,14 @@ The checks the implementer, verifiers and rework agents run. "All checks pass" i
 | Production build | TBD | planned (M01) |
 | All of the above in sequence | TBD | planned (M01) |
 | Tests that use an outside system (AGENTS.md § 3) | behind a switch, kept out of the normal checks | planned when one exists |
-| UI check (breakpoints, overflow, a11y, screenshots) | `pnpm ui-check --base-url <URL> --routes </a,/b> [--set core\|full] --out <dir>` (copied from `.claude/tooling/` in M01) | planned (M01) |
+
+### How changes are proven
+
+How the verifiers prove that a change works (`proof-ladder` skill). Rung 1, the checks and tests above, applies to every change. For each interface a user sees or uses, rung 2 is the tool that captures evidence of it, and rung 3 is what only you can confirm (manual QA).
+
+| Interface | Rung 2: automated proof | Command | Rung 3: your check |
+|-----------|-------------------------|---------|--------------------|
+| TBD (for example web pages, mobile screens, a desktop window, terminal output, camera input) | | | |
 
 ### Deploy
 

@@ -32,8 +32,8 @@ Draft the tasks first (rules below), with a ★ recommended answer for every ope
 - Number tasks continuing from the highest `T` number anywhere in `docs/plan/`, in an order a person can read from top to bottom. The numbers don't decide the build order; the dependencies do (**Plan for parallel work** below).
 - If something can't be specified without investigation, create a **Research** task first. Its result is a written finding plus updated follow-up tasks.
 - A task whose criteria can only be proven against an **outside system** (a payment or tax test system, an email provider, any third-party API) says so, names the switch in `docs/constitution/Tech.md` § Checks that turns those tests on, and keeps them out of the normal checks (AGENTS.md § 3, **Tests that use an outside system**). The first task that needs such tests sets the switch up.
-- **UI tasks** say which routes they touch; the implementer loads the `design-quality` skill. For a site with a visual identity, plan a **visual pass** task after the first pages exist (the first build tends to look generated; a dedicated pass fixes it once instead of in every task).
-- Every launch milestone ends with a **Go live** task: production deploy, domain, redirects, the final checks (Lighthouse, the UI check at the full set), and the **phone QA list** (real iPhone and Android, plus in-app browsers such as Instagram's when the traffic comes from social).
+- **UI tasks** say which routes or screens they touch; the implementer loads the `design-quality` skill. For a site with a visual identity, plan a **visual pass** task after the first pages exist (the first build tends to look generated; a dedicated pass fixes it once instead of in every task).
+- Every launch milestone ends with a **Go live** task: the production release (for web: deploy, domain, redirects), the final checks (for web: Lighthouse and the UI check at the full set), and the owner's check list (for web, the **phone QA list**: real iPhone and Android, plus in-app browsers such as Instagram's when the traffic comes from social; otherwise the devices and setups the product runs on).
 
 **Plan for parallel work (both modes)**
 
@@ -61,11 +61,11 @@ Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom 
 
 - **Light mode:** one message for the whole milestone. Stop and wait.
 - **Full mode:** one message per objective. Include every decision-checklist item where the ★ isn't obvious, and the objective's **Definition of Done questions** (they apply to all its tasks unless a task overrides them):
-  1. What proves the main flow works? (UI check + interaction script · unit test · integration test · all)
+  1. What proves the main flow works? (the interface's proof tool + an interaction script · unit test · integration test · all)
   2. What proves failure handling? (forced-error test · invalid-input checks · manual steps · n/a)
   3. What must you check by hand in manual QA? (exact steps · visual design review · client demo · nothing extra)
   4. What must NOT change? (other pages/flows · existing data · public URLs · n/a)
-  5. What evidence is attached? (screenshots per breakpoint · check output · test output · all)
+  5. What evidence is attached? (screenshots per breakpoint or screen · check output · test output · all)
 
   I can reply `accept` for this objective, or `accept all` to take ★ for every remaining objective. Stop after each message and wait.
 

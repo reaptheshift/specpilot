@@ -21,6 +21,6 @@ Return only this block; the orchestrator reads the task file for the details:
 
 ```
 TASK <ID> | status: COMPLETE | PARTIAL | BLOCKED | file: <new file name>
-checks: <each check from docs/constitution/Tech.md § Checks: ok|fail> · ui-check <ok|fail|n/a>
+checks: <each check from docs/constitution/Tech.md § Checks: ok|fail> · proof <rung-2 tool: ok|fail|n/a>
 needs: <none | exactly what the user must provide or do, if BLOCKED>
 ```

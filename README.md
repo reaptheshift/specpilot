@@ -121,7 +121,7 @@ With the Next.js + Supabase template: a Next.js app that passes lint, typecheck,
 | **Starter code** | Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, `.env.example` |
 | **21 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
 | **12 agents** | planners, implementer, reworker, task / objective / milestone verifiers, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
-| **21 skills** | 15 Specpilot skills (discovery questions, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
+| **21 skills** | 16 Specpilot skills (discovery questions, the proof ladder, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |

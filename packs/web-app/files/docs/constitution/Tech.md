@@ -86,7 +86,15 @@ The checks the implementer, verifiers and rework agents run. "All checks pass" i
 | Production build | `pnpm build` | available |
 | All of the above in sequence | TBD | planned (M01) |
 | Tests that use an outside system (AGENTS.md § 3) | behind a switch, kept out of the normal checks | planned when one exists |
-| UI check (breakpoints, overflow, a11y, screenshots) | `pnpm ui-check --base-url <URL> --routes </a,/b> [--set core\|full] --out <dir>` (copied from `.claude/tooling/` in M01) | planned (M01) |
+
+### How changes are proven
+
+How the verifiers prove that a change works (`proof-ladder` skill). Rung 1, the checks and tests above, applies to every change. For each interface a user sees or uses, rung 2 is the tool that captures evidence of it, and rung 3 is what only you can confirm (manual QA).
+
+| Interface | Rung 2: automated proof | Command | Rung 3: your check |
+|-----------|-------------------------|---------|--------------------|
+| Web pages, in a browser | The UI check: breakpoints, overflow, accessibility, screenshots (`ui-verification` skill) | `pnpm ui-check --base-url <URL> --routes </a,/b> [--set core\|full] --out <dir>` (copied from `.claude/tooling/` in M01; planned) | Real phones and in-app browsers: the launch task's phone QA list |
+| Emails, payments, webhooks | Their test or sandbox mode, behind the outside-system switch | TBD (planned when one exists) | The real inbox or dashboard, once |
 
 ### Deploy
 

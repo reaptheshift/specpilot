@@ -47,7 +47,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **QA** | `/qa M02/O01` · `/qa M02` | Walks you through manual QA in one sitting per objective (or milestone), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, UI verification, verification orchestration, design quality, parallel runs).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, the proof ladder, UI verification, verification orchestration, design quality, parallel runs).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
@@ -197,7 +197,7 @@ Planners write criteria (full: `AC1…`; light: the **Done when** checks) by the
 - **Independently failable:** no "and" joining two behaviors; split them.
 - **Negative sibling:** for every "can", ask what the matching "cannot" is (invalid input, no permission, out of stock).
 - **States covered** for UI: loading, empty, error, success, long content.
-- **Verifiable** by a command, a query, the UI check, or exact manual steps. "Works as expected" or "Like in Figma" alone are not criteria.
+- **Verifiable** by a command, a query, a test, the project's proof tool for that interface (`proof-ladder` skill; the UI check for web pages), or exact manual steps. "Works as expected" or "Like in Figma" alone are not criteria.
 - **IDs are permanent** (full mode): `AC1, AC2…` are never renumbered. After approval, new criteria get new IDs.
 
 ## 6. Task sizing
@@ -214,7 +214,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 
 - Every criterion is PASS with evidence, or manual and confirmed in manual QA.
 - All checks in [docs/constitution/Tech.md § Checks](docs/constitution/Tech.md#checks) pass.
-- **UI tasks:** the UI check passes at the core breakpoint set with no Blocker/Major findings, the interaction checklist (full) or the Done-when list (light) is walked through, and the `design-quality` rules are followed.
+- **What a user sees or uses** is proven at the highest rung [docs/constitution/Tech.md § How changes are proven](docs/constitution/Tech.md#how-changes-are-proven) gives for it (`proof-ladder` skill): for web pages, the UI check passes at the core breakpoint set with no Blocker/Major findings. The interaction checklist (full) or the Done-when list (light) is walked through, and UI follows the `design-quality` rules.
 - Only in-scope changes, following the coding conventions in [docs/constitution/Tech.md](docs/constitution/Tech.md#3-coding-conventions) and the task's Decisions or Notes.
 - The docs are updated if the task changed the stack, structure or schema.
 - The task file contains the implementation report, the verification (where one ran), and the QA result.
@@ -261,15 +261,15 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 **Rules and placement**
 
 - Every agent follows `.claude/rules/` and loads the project skills a task needs; a subagent without the Skill tool reads the skill's `SKILL.md` file instead. A verifier fails code that breaks a rule.
-- Package manager: <pnpm>. Env vars are read only through <`src/lib/env.ts`>. Agents never edit `.env.local` or any other env file (§ 9): a new name goes into `.env.example` and into the milestone's prerequisites, and you add the value.
+- Package manager or build tool: <for example pnpm, cargo, uv>. Env vars are read only through <the one module that reads them>. Agents never edit `.env`, `.env.local` or any other env file (§ 9): a new name goes into the env example file and into the milestone's prerequisites, and you add the value.
 - Product copy language: <English>. Code, docs, task files and commits are English.
 - Design reference: <the design tokens file and the existing components>. They win over the general rules of the `design-quality` skill.
 
 **Running the app and the checks**
 
-- Dev server: <`pnpm dev`, port 3000>, started in the background. App for verification: <`pnpm start` on the build the checks made, port 3000>. If that port is taken by a server the run did not start, stop and ask; never kill it.
-- **"All checks pass" means:** <`pnpm checks`: type check, lint, tests and build, in that order> (the Checks table in [docs/constitution/Tech.md § 5](docs/constitution/Tech.md#5-how-to-run-and-deploy)).
-- **UI check:** <`pnpm ui-check`>. If routes are behind sign-in, say here how the saved login is made and passed (`--storage-state`).
+- Run the app: <command and port, for example `pnpm dev` on 3000>, started in the background. App for verification: <for example `pnpm start` on the build the checks made, port 3000>, or "none" for a project without a running app. If that port is taken by a server the run did not start, stop and ask; never kill it.
+- **"All checks pass" means:** <the one command that runs them all, for example `pnpm checks`: type check, lint, tests and build, in that order> (the Checks table in [docs/constitution/Tech.md § 5](docs/constitution/Tech.md#5-how-to-run-and-deploy)).
+- **Proof tools:** <the rung-2 commands from Tech.md § How changes are proven, for example `pnpm ui-check`>. If screens are behind sign-in, say here how the saved login is made and passed (for the UI check: `--storage-state`).
 - Verification runs against local data only. Never point a check at staging or production.
 
 **Parallel work** (fill in once M01 has made the project runnable; until then `/autopilot` uses the shared checkout)
@@ -293,4 +293,4 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the five agents and five skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the five agents and six skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them.

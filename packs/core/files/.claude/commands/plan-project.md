@@ -52,7 +52,7 @@ From the description and both rounds:
 1. **Check versions on the web before writing any.** For every framework, library, service, setup command and API key format you're about to write into Tech.md, search the official docs or package registry for the current state. Annotate each one: `<!-- verified: <URL>, <date> -->`. Trust the search over memory; if something was deprecated or replaced, use the replacement and tell me.
 2. Fill **every section** of `docs/constitution/PRD.md`, `docs/constitution/Tech.md` and `docs/constitution/DB.md`, keeping each file's existing structure (the installer puts template versions in place; if a file is missing, create it with the sections the other commands reference: Tech.md needs § 3 coding conventions, § 4 services with the Prerequisites table, § 5 with Checks, and a decisions log). Write only what discovery supports. Anything still unknown stays `TBD` and goes in that file's open questions.
 3. End `docs/constitution/Tech.md` § 4 with the **Prerequisites** table: every credential, API key, CLI login, account, dashboard step and test resource (test list, test keys, demo IDs, a test phone) any milestone needs, each with where it goes (an env file, a hosting secret, a config var, a dashboard), who provides it, and which milestone needs it first. Step 6 turns it into the checklist `docs/plan/PREREQUISITES.md` (AGENTS.md § 3).
-4. Fill the **Checks** table in `docs/constitution/Tech.md` § 5 with the commands that will exist after M01 (at least: one command that runs type check, lint, format check, unit tests and build in sequence, and the UI check), marked "planned (M01)".
+4. Fill the **Checks** table in `docs/constitution/Tech.md` § 5 with the commands that will exist after M01 (at least: one command that runs the type check, lint, format check, unit tests and build in sequence, as far as the technology has them), marked "planned (M01)". Fill **How changes are proven** with a row per interface the project has and its rung-2 tool (`proof-ladder` skill).
 5. Fill the one-line project description at the top of `AGENTS.md` if it's still a placeholder.
 6. Don't overwrite decisions already in the docs. If an answer contradicts one, list the conflict and ask.
 
@@ -68,10 +68,10 @@ From the description and both rounds:
   - project scaffold and configuration (or completing what exists),
   - dependencies at the versions verified in step 4,
   - quality checks: type check, lint, format, unit test runner, and the one command that runs them all; the formatter ignores `.claude/`, `docs/` and `AGENTS.md` (agent-written Markdown),
-  - UI check tooling per the `ui-verification` skill (Playwright, axe, the UI check command; this package ships one in `tooling/`),
+  - the proof tools from Tech.md § How changes are proven (`proof-ladder` skill); for web pages, the UI check per the `ui-verification` skill (Playwright, axe, the UI check command; this package ships one in `.claude/tooling/`),
   - the env example file and every external service connected and verified (only credentials are asked from me),
   - every item of `docs/plan/PREREQUISITES.md` that M01 needs, listed by ID in M01's `MILESTONE.md` so I can provide it before the first task,
-  - base layout, design tokens and shared components,
+  - for a project with a UI: base layout, design tokens and shared components,
   - deploy pipeline to a preview/staging environment,
   - the Checks table in `docs/constitution/Tech.md` updated.
 

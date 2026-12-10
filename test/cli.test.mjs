@@ -78,8 +78,13 @@ test("a new project without a template: the core workflow, a first commit, nothi
   for (const rel of ["AGENTS.md", "CLAUDE.md", ".claude/commands/plan-project.md", "docs/constitution/Tech.md", ".vscode/extensions.json"]) {
     assert.ok(existsSync(join(project, rel)), rel);
   }
-  // No template: no app, no stack, no template rules.
-  for (const rel of ["package.json", "src", ".claude/rules"]) assert.equal(existsSync(join(project, rel)), false, rel);
+  // The general rules and the proof ladder, but no app, no stack and no template rules.
+  for (const rel of [".claude/rules/general/code-writing.md", ".claude/rules/general/folder-structure.md", ".claude/skills/proof-ladder/SKILL.md"]) {
+    assert.ok(existsSync(join(project, rel)), rel);
+  }
+  for (const rel of ["package.json", "src", ".claude/rules/general/typescript-react.md", ".claude/rules/server.md"]) {
+    assert.equal(existsSync(join(project, rel)), false, rel);
+  }
   assert.match(readFileSync(join(project, "CLAUDE.md"), "utf8"), /without a template/);
   const manifest = JSON.parse(readFileSync(join(project, ".specpilot/manifest.json"), "utf8"));
   assert.equal(manifest.type, null);

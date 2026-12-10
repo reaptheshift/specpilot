@@ -34,7 +34,7 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 
 Don't hand over obvious defects; the verifier's time is for what you couldn't see.
 - Run the checks in `docs/constitution/Tech.md` § Checks and fix what fails within scope.
-- For UI tasks, load the `ui-verification` skill. Run the UI check on the task's routes with the **core** set, look at the screenshots, and fix Blocker/Major issues. Walk through the interaction checklist (full) or each Done-when item (light). If the UI tooling doesn't exist yet, say so in the report.
+- For anything a user sees or uses, load the `proof-ladder` skill and prove it with the rung-2 tool `docs/constitution/Tech.md` § How changes are proven lists for it. For web pages, load the `ui-verification` skill, run the UI check on the task's routes with the **core** set, look at the screenshots, and fix Blocker/Major issues. Walk through the interaction checklist (full) or each Done-when item (light). If the tool doesn't exist yet, say so in the report.
 - Go through every criterion (ACs and DoD in full mode, Done-when items in light mode). Note how you checked each one. In full mode the verifier decides PASS or FAIL; in light mode with **Verify: no**, your self-check is the check, so be strict and mark anything only a human can confirm as `manual` with exact steps.
 
 ## 4. Implementation report

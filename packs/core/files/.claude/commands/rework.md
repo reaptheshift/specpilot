@@ -24,7 +24,7 @@ If it doesn't, stop and tell me its status.
 - If a finding is wrong, or fixing it needs a product decision or breaks the agreement, don't guess: explain it and wait for my answer.
 - Do any setup yourself and check versions before adding dependencies, as `AGENTS.md` requires.
 - If another agent may be working in the same tree, follow the `parallel-runs` skill.
-- Run the checks in `docs/constitution/Tech.md` § Checks. For UI findings, load the `ui-verification` and `design-quality` skills and re-run the UI check on the affected routes at the breakpoints that failed, plus the core set.
+- Run the checks in `docs/constitution/Tech.md` § Checks. For findings in what a user sees or uses, load the `proof-ladder` and `design-quality` skills and re-run the rung-2 tool from Tech.md where it failed; for web pages, the UI check (`ui-verification` skill) on the affected routes at the breakpoints that failed, plus the core set.
 
 ## 3. Rework report
 

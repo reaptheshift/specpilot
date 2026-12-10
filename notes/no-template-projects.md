@@ -108,8 +108,8 @@ For each: the plan it writes, the Tech.md it fills, whether the checks are set u
 
 ## Build order
 
-1. CLI: template / no template; existing folder = "has files → add Specpilot?"; remove `detect` and the pre-filled Tech.md. ← started
-2. Layers: move the general rules and commands to core; take the web assumptions out of core (UI check becomes the web rung of the proof ladder); Tech.md as the contract in both templates.
+1. CLI: template / no template; existing folder = "has files → add Specpilot?"; remove `detect` and the pre-filled Tech.md. ✓ done
+2. Layers: general rules in core (code-writing with the file-size rule, simplicity, folder-structure by feature); the web assumptions out of core's agents and commands; the `proof-ladder` skill and Tech.md § 5 How changes are proven in both. ✓ done. Left in the template on purpose: the staged single-feature workflow (planner, reviewer, security auditor, tests, ui-qa, git agent, orchestrator, `/commit`, `/push`): its parts are wired together and to `validation-preferences.yaml`; move it to core as one piece later if no-template projects need it.
 3. Planning: the foundation step for no-template projects (new and adopted); discovery asks about the technology only when there's no template.
 4. Tests, README, CHANGELOG, `CLAUDE.md` (the "web app only" decision changes).
 5. Stress tests on the reference projects.

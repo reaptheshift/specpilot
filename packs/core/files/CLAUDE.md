@@ -8,7 +8,11 @@ This project uses Specpilot without a template: it can be built with any languag
 
 - `docs/constitution/Tech.md` is the source of truth for how it's built: the technologies and versions, how to install, run and build it, the checks that must pass, the folder structure and how a change is proven.
 - Until Tech.md says so, nothing about the technology is decided. Don't assume a language, framework, package manager or folder layout: `/plan-project` (a new project) or `/adopt-project` (an existing one) decides it with the owner.
-- Run the checks Tech.md lists, with the exact commands it gives, before calling any work done.
+- Run the checks Tech.md lists, with the exact commands it gives, before calling any work done. Prove what users see or use as Tech.md § 5 **How changes are proven** says (`proof-ladder` skill).
+
+## Always-on principles
+
+Follow `.claude/rules/general/`: `code-writing` (small files with one job, clear names), `simplicity` and `folder-structure` (code grouped by feature). Rules planning adds for this project's technology live in `.claude/rules/` too.
 
 ## Two processes
 

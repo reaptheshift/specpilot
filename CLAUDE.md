@@ -57,7 +57,8 @@ assets/                     README images (banner.svg, demo.svg, animated SVG)
 | Starter app code (Supabase clients, env, logger) | `packs/web-app/scaffold/` | **No.** It's the user's code from day one |
 | Setup steps, configs written at setup (Prettier, ESLint, scripts) | `src/stacks/nextjs-supabase.ts`, `packs/web-app/files/.claude/skills/project-setup/references/` | No (new projects only) |
 | Versions of tools, packages, vendor skills | `packs/web-app/pack.json` → `versions`, `vendorSkills[].ref` | No (new projects only; outdated vendor skills are reinstalled by `update`) |
-| A file that exists in both packs | The stack pack's copy wins (`workflowFiles` in `src/packs.ts`) | |
+| A rule, skill or agent for every project, any technology | `packs/core/files/…`, written without assuming a stack: read `Tech.md` for commands, checks, structure and proof | Yes |
+| A file that exists in both packs | The stack pack's copy wins (`workflowFiles` in `src/packs.ts`): core's general `folder-structure` rule, `CLAUDE.md` and `Tech.md` are overridden by the template's | |
 
 Files removed from a pack are deleted by `update` in projects that never edited them.
 

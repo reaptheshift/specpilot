@@ -20,6 +20,6 @@ Return only this block:
 
 ```
 TASK <ID> | status: COMPLETE | PARTIAL | BLOCKED | ESCALATE | round: <n> | file: <new file name>
-checks: <each check from docs/constitution/Tech.md § Checks: ok|fail> · ui-check <ok|fail|n/a>
+checks: <each check from docs/constitution/Tech.md § Checks: ok|fail> · proof <rung-2 tool: ok|fail|n/a>
 needs: <none | the decision or input the user must give>
 ```
