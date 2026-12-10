@@ -109,6 +109,7 @@ node dist/index.js ../try-app --extensions none --yes   # build a project from t
 - Use `--extensions none` in any test you run on the owner's machine: otherwise extensions install into their real VS Code.
 - `package.json` lists test files explicitly (`node --test` on Node 22 doesn't take a folder).
 - GitHub Actions: `test.yml` (fast tests on Linux, macOS, Windows; Node 20 and 22) on every push and PR; `e2e.yml` on push to `main`, Mondays, and on demand.
+- **After every push, check the results** (`gh run list --limit 4`). Windows runs only there: a Windows-only failure (like unquoted arguments through `cmd.exe`) never shows up on a Mac.
 - A workflow change (discovery, planning, agents) isn't proven by tests. Run it on a reference app idea in a scratch project and compare the output before and after.
 
 ## Refresh the pinned versions
