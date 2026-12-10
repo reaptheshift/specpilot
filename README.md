@@ -58,7 +58,7 @@ With the Next.js + Supabase template it takes about a minute.
 
 Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
 
-**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
+**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git (if it's missing, Specpilot offers to install it: winget on Windows, Homebrew on a Mac), [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
 ### With or without a template
 

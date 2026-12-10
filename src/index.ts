@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import * as p from "@clack/prompts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import pc from "picocolors";
@@ -21,7 +22,7 @@ import {
 } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOptions, typeOptions } from "./questions.js";
 import { applyRemove, planRemove } from "./remove.js";
-import { run, saveTranscript, tail, tryRunSync, which } from "./run.js";
+import { commandLine, run, saveTranscript, tail, tryRunSync, which } from "./run.js";
 import { banner, mint, printHandoff, sky, violet } from "./ui.js";
 import {
   checksStep,
@@ -56,7 +57,7 @@ ${violet("Options")}
   --stack <id>           the template's stack: nextjs-supabase (the only one for web-app today)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
   --idea <text>          a sentence about your project, put into the /plan-project prompt it prints
-  --no-git               don't create a git repository or the first commit
+  --no-git               don't create a git repository or the first commit (git isn't needed then)
   -y, --yes              don't ask: use the flags and the defaults (for agents and scripts)
   --questions            print the questions as JSON, for an agent that asks them itself
   -v, --version          print the version
@@ -189,6 +190,49 @@ async function checkTools(template: boolean, interactive: boolean): Promise<{ ha
   if (major < 20 || (major === 20 && minor < 12)) fail(`Specpilot needs Node.js 20.12 or newer (you have ${process.versions.node}).`);
   if (template && !which("pnpm")) await offerPnpm(interactive);
   return { hasGit: Boolean(which("git")) };
+}
+
+/** git works here: `git --version` runs (on a Mac, /usr/bin/git can exist without working). */
+function gitWorks(): boolean {
+  return tryRunSync("git", ["--version"], process.cwd()) !== null;
+}
+
+/** How to get git on this system: a command Specpilot can run for you, and what to do by hand. */
+function gitInstall(): { command?: string[]; label?: string; manual: string } {
+  if (process.platform === "win32") {
+    const manual = "Install Git for Windows from https://git-scm.com/downloads/win, then open a new terminal and run this again.";
+    // winget is an app alias that a file check can miss: ask it for its version instead.
+    return tryRunSync("winget", ["--version"], process.cwd()) !== null
+      ? { command: ["winget", "install", "--id", "Git.Git", "-e", "--source", "winget", "--accept-package-agreements", "--accept-source-agreements"], label: "Git for Windows now with winget", manual }
+      : { manual };
+  }
+  if (process.platform === "darwin") {
+    const manual = "Install it with `xcode-select --install` (Apple's command line tools include git) or `brew install git`, then run this again.";
+    return which("brew") ? { command: ["brew", "install", "git"], label: "git now with Homebrew", manual } : { manual };
+  }
+  return { manual: "Install it with your package manager (for example `sudo apt install git` or `sudo dnf install git`), then run this again." };
+}
+
+/**
+ * Git comes first: the agents commit every finished task, and adding, updating or removing Specpilot is
+ * reviewed with git. Checked before any question, with an install offered where one command does it.
+ */
+async function ensureGit(interactive: boolean): Promise<void> {
+  if (gitWorks()) return;
+  const why = "Specpilot needs git: the agents commit every finished task, and you review what Specpilot adds or changes with it.";
+  const how = gitInstall();
+  if (!interactive || !how.command) fail(`git isn't installed. ${why}\n${how.manual}`);
+  const go = await ask(p.confirm({ message: `git isn't installed. ${why}\n  Install ${how.label}? ${pc.dim(`(${how.command.join(" ")})`)}` }));
+  if (!go) fail(how.manual);
+  // The installer shows its own progress (and on Windows may ask for permission).
+  const line = commandLine(how.command[0], how.command.slice(1));
+  const res = spawnSync(line.file, line.args, { stdio: "inherit", shell: line.shell });
+  if (res.status !== 0) fail(`Installing git didn't work. ${how.manual}`);
+  // A new install isn't on this terminal's PATH yet: add Git for Windows' usual folder for this run.
+  const gitCmd = join(process.env.ProgramFiles ?? "C:\\Program Files", "Git", "cmd");
+  if (process.platform === "win32" && existsSync(gitCmd)) process.env.PATH = `${gitCmd};${process.env.PATH ?? ""}`;
+  if (!gitWorks()) fail("git is installed, but this terminal can't see it yet. Open a new terminal and run this again.");
+  p.log.success("git is installed.");
 }
 
 async function offerPnpm(interactive: boolean): Promise<void> {
@@ -752,6 +796,9 @@ async function main(): Promise<void> {
         sky(`npx create-specpilot@latest${command === "create" ? "" : ` ${command}`}`),
     );
   }
+
+  // Git first, before any question. --no-git (a new project without a repository) and --force skip it.
+  if (!args["no-git"] && !args.force) await ensureGit(interactive);
 
   if (command === "update") return update(args, positionals[1], interactive);
   if (command === "remove") return remove(args, positionals[1], interactive);

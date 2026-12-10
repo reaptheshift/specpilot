@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -209,4 +209,18 @@ test("Windows: arguments for cmd.exe are quoted, so messages and paths with spac
   assert.equal(quoteForCmd("Initial commit from Specpilot"), '"Initial commit from Specpilot"');
   assert.equal(quoteForCmd("C:\\Users\\Ana Petrović\\my-app"), '"C:\\Users\\Ana Petrović\\my-app"');
   assert.equal(quoteForCmd('say "hi"'), '"say ""hi"""');
+});
+
+test("without git: stops before any question or file, says how to get it; --no-git still works", () => {
+  const dir = scratch();
+  // Only Node on PATH: no git.
+  const env = { ...GIT_ENV, PATH: dirname(process.execPath), Path: dirname(process.execPath) };
+  const run = (args) => spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: "utf8", env });
+  const stopped = run(["app", "--no-template", "--extensions", "none", "--yes"]);
+  assert.equal(stopped.status, 1);
+  assert.match(out(stopped), /git isn't installed/);
+  assert.equal(existsSync(join(dir, "app")), false);
+  const noGit = run(["app", "--no-template", "--no-git", "--extensions", "none", "--yes"]);
+  assert.equal(noGit.status, 0, out(noGit));
+  assert.ok(existsSync(join(dir, "app/AGENTS.md")));
 });

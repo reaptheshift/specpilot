@@ -18,6 +18,8 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 - **`create-specpilot remove`:** takes Specpilot out of a project. It deletes only the workflow files nobody changed, and keeps your code, your edits and your docs. `--dry-run` shows what it would remove.
 - **Always the newest:** Specpilot tells you when a newer version is out (one quick check on npm, skipped when offline), and `update` refuses to take a project back to an older version.
 - **A stopped setup leaves nothing behind:** if setting up a new project fails or you press Ctrl+C, what was created so far is removed, so running it again starts clean. A half-finished setup is recognized instead of being mistaken for an existing project.
+- **Git first:** Specpilot checks for git before asking anything, because the agents commit every task and you review Specpilot's changes with it. If it's missing, it offers to install it (Git for Windows with winget, or Homebrew on a Mac) or says how. `--no-git` still creates a project without a repository.
+- **Windows:** the first commit failed on Windows, and folders with spaces in their path could break the setup; both are fixed.
 - **pnpm on request:** when the template needs pnpm and it isn't installed, Specpilot offers to turn it on (`corepack enable pnpm`).
 - **A new look:** a welcome box and Specpilot's colors (violet, sky, mint) in terminals that show them, plain text everywhere else.
 - **VS Code:** the general extensions (icons, git history, `.env`, CSV, indentation) come with every project; the template adds Prettier, Tailwind and the web ones.
