@@ -11,10 +11,9 @@ Input: $ARGUMENTS
 
 ## 0. Load context and find where we are
 
-1. Read `AGENTS.md`, `CLAUDE.md`, `.specpilot/manifest.json` and `docs/constitution/Tech.md`. `create-specpilot` recorded the stack it found in Tech.md § 1: rows marked **Found in code** are facts from `package.json` and config files, rows marked **Open** weren't found. Read the rules in `.claude/rules/`, the project's own docs (README, `docs/`, ADRs, comments at the top of key modules), `docs/discovery/` and `docs/plan/` if they exist.
-2. For the machine-readable profile, run `npx create-specpilot@latest detect --json` (read-only; skip it if offline, Tech.md holds the same facts).
-3. If the input above says what I want to do next, save it verbatim to `docs/discovery/description.md` (with the date) for `/plan-project`. Don't plan it here.
-4. Continue from the first step that isn't done:
+1. Read `AGENTS.md`, `CLAUDE.md`, `.specpilot/manifest.json` and `docs/constitution/Tech.md`. `create-specpilot` detects nothing about the technology: Tech.md is a blank template, and you learn the stack from the code. In the manifest, `type` names the template whose rules and skills were added (`web-app`), or is `null`: no template, so the project has only the core rules until planning sets up its own. Read the rules in `.claude/rules/`, the project's own docs (README, `docs/`, ADRs, comments at the top of key modules), `docs/discovery/` and `docs/plan/` if they exist.
+2. If the input above says what I want to do next, save it verbatim to `docs/discovery/description.md` (with the date) for `/plan-project`. Don't plan it here.
+3. Continue from the first step that isn't done:
 
 | State | Next step |
 |-------|-----------|
@@ -28,13 +27,14 @@ Tell me in one line which step you're starting from.
 
 ## 1. Scan (read-only)
 
-Map the project with **file paths as evidence** for every finding:
+Map the project with **file paths as evidence** for every finding. It can be built with anything: a web app, a mobile or desktop app, a CLI, a library, a script. Learn it from its own files, never from what a project of that kind usually has.
 
+- **Stack:** the languages, frameworks and main libraries with their installed versions, the package manager or build tool, from the manifests and lockfiles (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, `pubspec.yaml`, Gradle or Xcode files, and so on).
 - **Product:** routes and pages, user roles, the main flows, the features a user can use today. Half-built features (unused routes, feature flags, TODO clusters) are noted as such.
 - **Structure:** top-level folders, where UI, logic and server code live, how features are organized, what is shared.
 - **Data:** tables and relations, row-level security policies, storage buckets, database functions, scheduled jobs, from migrations, generated types or the ORM schema. Never connect to a production database; read the repo.
 - **Integrations:** every outside service (from SDK imports, env names, webhook routes): auth, payments, email, storage, analytics, background jobs.
-- **Quality:** the scripts in `package.json`; run the read-only checks that exist (type check, lint, tests, build) and record pass or fail with the first errors. Don't fix anything. Note the test setup and CI config.
+- **Quality:** the project's own commands (package scripts, Makefile, task runner, CI config) and tool configs (linter, formatter, type checker, tests). Run the read-only checks that exist (type check, lint, tests, build) and record pass or fail with the first errors. Don't fix anything. Note what's missing: no tests, no linter, no formatter.
 - **Run and deploy:** how it starts locally (env files, services), hosting, environments, how a change ships.
 
 For a large codebase, split the scan by area across parallel read-only subagents (Explore) and merge their findings.
@@ -46,7 +46,7 @@ Write `docs/discovery/adoption-scan.md`: one section per bullet above, facts wit
 Fill `docs/constitution/PRD.md`, `docs/constitution/Tech.md` and `docs/constitution/DB.md`, keeping each file's structure:
 
 - **PRD.md:** the product as it exists. Every feature found in the code is **Live** (or **In progress** when half-built), with the route or module as evidence. Users and business model from the code and the README; unknowns are `TBD` and go to its open questions. Nothing **Planned** yet: planning comes after adoption.
-- **Tech.md:** confirm or correct every row `create-specpilot` recorded; a confirmed row becomes **Decided**. Add what the scan found: services, auth, hosting, environments (§ 1, § 2, § 4). § 2 describes the architecture and folder structure **as they are**. § 4 lists the accounts that exist, and the Prerequisites table holds what agents need to run the project and its checks (for example `.env.local` values). § 5 lists the real commands: **available**, **failing** (with the first error) or **missing**. Installed versions are facts from the lockfile: no web check is needed for them.
+- **Tech.md:** fill § 1 from the scan, every row marked **Found in code** with its evidence; a row becomes **Decided** only when I confirm it. Add what the scan found: services, auth, hosting, environments (§ 1, § 2, § 4). § 2 describes the architecture and folder structure **as they are**. § 4 lists the accounts that exist, and the Prerequisites table holds what agents need to run the project and its checks (for example `.env.local` values). § 5 lists the real commands: **available**, **failing** (with the first error) or **missing**. Installed versions are facts from the lockfile: no web check is needed for them.
 - **DB.md:** every table, bucket, function and job with its purpose and the rules that hold today; point at the migrations and generated types instead of repeating columns.
 - **AGENTS.md:** fill the one-line project description at the top if it's a placeholder, and put what agents must know to work here in **Project-specific notes**: dev command and port, env files, services to start, quirks found in the scan.
 

@@ -30,7 +30,15 @@ export interface Pack {
   projectOwned?: string[];
   gitignore?: string[];
   vendorSkills?: { source: string; ref?: string; skills: string[] }[];
-  editorExtensions?: { id: string; label: string; hint?: string }[];
+  editorExtensions?: Extension[];
+}
+
+export type Extension = { id: string; label: string; hint?: string };
+
+/** The VS Code extensions a project gets: the template's first, then the general ones from core. */
+export function recommendedExtensions(core: Pack, template: Pack | null): Extension[] {
+  const all = [...(template?.editorExtensions ?? []), ...(core.editorExtensions ?? [])];
+  return all.filter((e, i) => all.findIndex((x) => x.id === e.id) === i);
 }
 
 /** Order of the "What are we building?" menu. */
@@ -147,7 +155,8 @@ export function hashFile(target: string, rel: string): string | null {
 
 export interface Manifest {
   specpilot: string;
-  type: string;
+  /** The template's pack (e.g. web-app), or null for a project without a template. */
+  type: string | null;
   stack: string | null;
   createdAt: string;
   updatedAt?: string;

@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx, Step } from "./context.js";
-import { adoptedTechMd } from "./detect.js";
 import { installExtensions } from "./editors.js";
 import {
   composeAgentsMd,
   copyFiles,
   ensureGitignore,
   PACKS_DIR,
+  recommendedExtensions,
   withoutFrameworkBlocks,
   workflowFiles,
   writeManifest,
@@ -17,12 +17,14 @@ import * as nextjsSupabase from "./stacks/nextjs-supabase.js";
 
 const ROOT_DOCS = ["AGENTS.md", "CLAUDE.md"];
 
-export function stackModule(stackId: string) {
+const TECH_MD = "docs/constitution/Tech.md";
+
+export function stackModule(stackId: string | null) {
   if (stackId === "nextjs-supabase") return nextjsSupabase;
   throw new Error(`No installer for the stack "${stackId}".`);
 }
 
-/** Copies the core workflow and the chosen pack into the project. */
+/** Copies the core workflow, and the template's files when there is one, into the project. */
 export function workflowStep(mode: "new" | "existing"): Step {
   return {
     title: "Add the Specpilot workflow",
@@ -39,7 +41,11 @@ export function workflowStep(mode: "new" | "existing"): Step {
         }
       }
 
-      const result = copyFiles(workflowFiles([ctx.core.id, ctx.pack.id]), ctx.target, {
+      const files = workflowFiles(ctx.pack ? [ctx.core.id, ctx.pack.id] : [ctx.core.id]);
+      // An existing project's Tech.md starts blank: /adopt-project fills it from the code. A template's
+      // Tech.md describes the template's starter app, which an existing project doesn't have.
+      if (mode === "existing") files.set(TECH_MD, join(PACKS_DIR, "core/files", TECH_MD));
+      const result = copyFiles(files, ctx.target, {
         overwrite,
         sidecar: overwrite ? undefined : ROOT_DOCS,
       });
@@ -51,13 +57,13 @@ export function workflowStep(mode: "new" | "existing"): Step {
       }
 
       const recs = join(ctx.target, ".vscode/extensions.json");
-      const ids = (ctx.pack.editorExtensions ?? []).map((e) => e.id);
+      const ids = recommendedExtensions(ctx.core, ctx.pack).map((e) => e.id);
       if (ids.length && !existsSync(recs)) {
         mkdirSync(join(ctx.target, ".vscode"), { recursive: true });
         writeFileSync(recs, JSON.stringify({ recommendations: ids }, null, 2) + "\n");
       }
 
-      ensureGitignore(ctx.target, [...(ctx.core.gitignore ?? []), "!.env.example"]);
+      ensureGitignore(ctx.target, [...(ctx.core.gitignore ?? []), ...(ctx.pack ? ["!.env.example"] : [])]);
 
       const sidecars = result.written.filter((f) => f.endsWith(".specpilot.md"));
       if (sidecars.length) {
@@ -76,23 +82,9 @@ export function stackDocsStep(stackId: string): Step {
   return stackModule(stackId).decideStack;
 }
 
-/** In an existing app: Tech.md records what the project really has, for /adopt-project to confirm. */
-export function adoptedTechStep(): Step {
-  return {
-    title: "Record what the project uses (Tech.md)",
-    async run(ctx) {
-      const rel = "docs/constitution/Tech.md";
-      if (!ctx.profile || !ctx.installed.includes(rel)) return "kept your Tech.md";
-      const template = readFileSync(join(PACKS_DIR, "core/files", rel), "utf8");
-      writeFileSync(join(ctx.target, rel), adoptedTechMd(template, ctx.profile, new Date().toISOString().slice(0, 10)));
-      return "found in code; /adopt-project confirms it";
-    },
-  };
-}
-
 export function skillsStep(): Step {
   return {
-    title: "Install agent skills (shadcn, Supabase, React, design)",
+    title: "Install the template's agent skills (shadcn, Supabase, React, design)",
     run: (ctx) => stackModule(ctx.stackId).installVendorSkills(ctx),
   };
 }
@@ -142,10 +134,10 @@ export function manifestStep(version: string): Step {
         ctx.target,
         {
           specpilot: version,
-          type: ctx.pack.id,
+          type: ctx.pack?.id ?? null,
           stack: ctx.stackId,
           createdAt: new Date().toISOString(),
-          projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack.projectOwned ?? [])],
+          projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack?.projectOwned ?? [])],
         },
         // Only Specpilot's own workflow files, never sidecars or the user's files.
         ctx.installed.filter((f) => !f.endsWith(".specpilot.md")),

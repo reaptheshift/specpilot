@@ -1,4 +1,4 @@
-import type { Pack } from "./packs.js";
+import { loadPack, recommendedExtensions, type Pack } from "./packs.js";
 
 export interface QuestionOption {
   value: string;
@@ -19,6 +19,19 @@ export interface Question {
 }
 
 export const DEFAULT_DIR = "my-app";
+
+/** Start from a template, or with the workflow on its own. */
+export function templateOptions(mode: "new" | "existing"): QuestionOption[] {
+  return mode === "new"
+    ? [
+        { value: "template", label: "From a template", hint: "a starter app with its stack set up and decided: Next.js + Supabase today", recommended: true },
+        { value: "none", label: "Without a template", hint: "any language or framework: you choose the technology while planning" },
+      ]
+    : [
+        { value: "none", label: "No template", hint: "recommended: /adopt-project learns your code and sets up rules and checks that fit it", recommended: true },
+        { value: "template", label: "A template's rules and skills", hint: "only if the project uses its stack (Next.js + Supabase today); never its starter app" },
+      ];
+}
 
 export function typeOptions(types: Pack[]): QuestionOption[] {
   return types.map((t) => ({
@@ -52,8 +65,18 @@ export function defaultStack(type: Pack): string | undefined {
  */
 export function questionsForAgents(types: Pack[], version: string) {
   const available = types.filter((t) => t.status === "available");
-  const extensions = available.flatMap((t) => t.editorExtensions ?? []);
+  const core = loadPack("core");
+  const extensions = recommendedExtensions(core, available[0] ?? null);
   const questions: Question[] = [
+    {
+      id: "template",
+      flag: "--no-template for none; --type and --stack for a template",
+      message: "Start from a template?",
+      kind: "select",
+      options: templateOptions("new"),
+      default: "template",
+      note: "A template sets up a starter app whose stack is decided. Without one, the project can use any language or framework: /plan-project chooses the technology with the user and sets up its rules and checks. If the user's idea doesn't fit a template (a CLI, a Python script, a mobile app today…), recommend no template.",
+    },
     {
       id: "type",
       flag: "--type",
@@ -61,7 +84,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: typeOptions(types),
       default: available[0]?.id ?? "",
-      note: "Options with disabled: true are coming soon: show them to the user, but they can't be picked.",
+      note: "Only with a template. Options with disabled: true are coming soon: show them to the user, but they can't be picked.",
     },
     {
       id: "stack",
@@ -70,7 +93,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: available.flatMap(stackOptions),
       default: available[0] ? (defaultStack(available[0]) ?? "") : "",
-      note: "Only one stack exists today; tell the user it's the recommended and only option rather than asking.",
+      note: "Only with a template. One stack exists today; tell the user it's the recommended and only option rather than asking.",
     },
     {
       id: "directory",
@@ -87,27 +110,31 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "multiselect",
       options: extensions.map((e) => ({ value: e.id, label: e.label, hint: e.hint })),
       default: "all",
-      note: "Recommend all of them. Answer 'all', 'none', or a comma-separated list of ids. They install into VS Code when it's found; the project always gets .vscode/extensions.json, so VS Code suggests them anyway.",
+      note: "Recommend all of them. Answer 'all', 'none', or a comma-separated list of ids. Without a template only the general ones apply (" +
+        (core.editorExtensions ?? []).map((e) => e.label).join(", ") +
+        "). They install into VS Code when it's found; the project always gets .vscode/extensions.json, so VS Code suggests them anyway.",
     },
   ];
   return {
     tool: "create-specpilot",
     version,
     instructions: [
-      "Ask the user each question below in order, one at a time, showing the options with their hints.",
+      "Ask the user each question below in order, one at a time, showing the options with their hints. Skip type and stack when the user chose no template.",
       "Then run, from the folder where the project should be created:",
-      "  npx create-specpilot@latest <directory> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
-      "It runs without prompts, prints one line per step and takes about 1-3 minutes. It needs Node 20.12+, pnpm and git.",
-      "The stack is fully set up and recorded as decided (Next.js, Supabase, shadcn/ui, the folder structure, rules and skills), so don't ask the user about technologies here: /plan-project covers the product, the data and any outside services.",
-      "When it finishes, relay its warnings, then tell the user to open the project folder in VS Code with Claude Code and run /plan-project followed by a description of their app.",
+      "  with a template:    npx create-specpilot@latest <directory> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
+      "  without a template: npx create-specpilot@latest <directory> --no-template --extensions <all|none|ids> --yes",
+      "With a template it takes about 1-3 minutes and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
+      "With a template, the stack is fully set up and recorded as decided (Next.js, Supabase, shadcn/ui, the folder structure, rules and skills), so don't ask the user about technologies here: /plan-project covers the product, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
+      "When it finishes, relay its warnings, then tell the user to open the project folder in VS Code with Claude Code and run /plan-project followed by a description of their project.",
     ],
     questions,
     existingProject: [
-      "To add Specpilot to a project that already exists (when the user says adopt, add Specpilot to this project, or similar), don't ask the questions above. Instead:",
-      "1. In the project's root folder, run: npx create-specpilot@latest detect --json. It changes nothing. Show the user what it found (profile) and how Specpilot fits (fit.summary and fit.notes).",
-      "2. If fit.level is \"unsupported\", stop and tell the user fit.summary. Otherwise make sure the git working tree is clean (commit or stash with the user's OK), then run: npx create-specpilot@latest . --yes --extensions <all|none> (ask the user about the VS Code extensions).",
-      "3. It adds the workflow files and the agent skills, keeps every existing file and commits nothing. Show the user `git status`, and commit with their OK.",
-      "4. Then run /adopt-project in Claude Code (or tell the user to): it scans the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps against the rules and lets the user choose how far to align. It never rewrites code by itself.",
+      "To add Specpilot to a project that already exists, in any language (when the user says adopt, add Specpilot to this project, or similar), don't ask the questions above. Instead:",
+      "1. Work in the project's root folder. Make sure it's a git repository with a clean working tree: commit or stash with the user's OK.",
+      "2. Ask the user: no template (recommended: /adopt-project learns the code and sets up rules that fit it) or the Next.js + Supabase template's rules and skills (only for a Next.js app; its starter app is never added). Ask about the VS Code extensions.",
+      "3. Run: npx create-specpilot@latest . --yes --extensions <all|none> and --no-template, or --type web-app --stack nextjs-supabase for the template. It adds the workflow files, keeps every existing file, never changes code and commits nothing.",
+      "4. Show the user `git status`, and commit with their OK.",
+      "5. Then run /adopt-project in Claude Code (or tell the user to): it reads the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps and lets the user choose how far to align. It never rewrites code by itself.",
     ],
   };
 }

@@ -79,11 +79,6 @@
       "hint": "fold long className strings"
     },
     {
-      "id": "PKief.material-icon-theme",
-      "label": "Material Icon Theme",
-      "hint": "file icons"
-    },
-    {
       "id": "formulahendry.auto-rename-tag",
       "label": "Auto Rename Tag",
       "hint": "rename matching JSX tags"
@@ -92,26 +87,6 @@
       "id": "pranaygp.vscode-css-peek",
       "label": "CSS Peek",
       "hint": "peek CSS definitions"
-    },
-    {
-      "id": "mikestead.dotenv",
-      "label": "DotENV",
-      "hint": ".env syntax"
-    },
-    {
-      "id": "oderwat.indent-rainbow",
-      "label": "Indent Rainbow",
-      "hint": "coloured indent guides"
-    },
-    {
-      "id": "donjayamanne.githistory",
-      "label": "Git History",
-      "hint": "file and line history"
-    },
-    {
-      "id": "mechatroner.rainbow-csv",
-      "label": "Rainbow CSV",
-      "hint": "CSV column colours"
     }
   ]
 }

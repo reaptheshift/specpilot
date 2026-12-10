@@ -48,9 +48,18 @@ pnpm create specpilot
   <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and opens Claude Code" width="100%">
 </p>
 
-It takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`. Discovery then covers what's still open: the product, the database, and outside services such as email, payments and webhooks.
+The first question is whether to start from a template (see [below](#with-or-without-a-template)). With the Next.js + Supabase template it takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`. Discovery then covers what's still open: the product, the database, and outside services such as email, payments and webhooks.
 
-**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
+**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
+
+### With or without a template
+
+| | What you get | Planning covers |
+|---|---|---|
+| **From a template** | A starter app with its stack set up and decided: today, Next.js + Supabase. Its rules, skills, folder structure and checks come with it | The product, the data and outside services |
+| **Without a template** | The Specpilot workflow on its own, for any language or framework: a CLI in Rust, a Python tool, a Django site… | The technology too: `/plan-project` chooses it with you, then sets up the project's own rules and checks |
+
+Either way you get the same spec-driven workflow: milestones, objectives and tasks, built by agents and checked by independent verifiers.
 
 ### Where your project goes
 
@@ -69,6 +78,7 @@ The agent gets the same questions as JSON, asks you each one, and runs the insta
 
 ```sh
 npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --extensions all --yes
+npx create-specpilot@latest my-tool --no-template --extensions all --yes    # without a template
 ```
 
 All options: `npx create-specpilot@latest --help`.
@@ -82,29 +92,28 @@ npx create-specpilot@latest update --dry-run  # only show what would change
 
 It updates the workflow files (agents, commands, skills, rules, `AGENTS.md`, `CLAUDE.md`) that you haven't changed. A file you edited that the new version also changes is never overwritten: the new version goes to `.specpilot/incoming/` for you to merge. Your app code, your docs and your settings are never touched. Commit first, then review the result with `git diff`.
 
-### Already have a Next.js app?
+### Already have a project?
 
-From inside the app's folder:
+Any project, in any language. From inside its folder (a git repository with everything committed):
 
 ```sh
-npx create-specpilot@latest detect     # what Specpilot finds: framework, database, UI, checks… (changes nothing)
-npx create-specpilot@latest .          # add Specpilot
+npx create-specpilot@latest .
 ```
 
-It shows what the project uses and how well Specpilot fits, then adds the workflow and the agent skills. It keeps every file you have, changes no app code and commits nothing, so `git status` shows exactly what it added. `Tech.md` records only what's really in the project. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge.
+It adds the workflow, keeps every file you have, changes no code and commits nothing, so `git status` shows exactly what it added. It doesn't try to work out your stack: that's `/adopt-project`'s job. By default it adds no template; for a Next.js app you can add the Next.js + Supabase template's rules and skills (`--type web-app`), never its starter code. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge.
 
-Then run **`/adopt-project`** in Claude Code. It scans the code, writes the PRD, Tech and DB docs as the project is today, reports where the code differs from the rules, and lets you choose: adopt as-is, align in a dedicated milestone, or align as you go. It never rewrites code by itself. After that, `/plan-project` plans what comes next.
+Then run **`/adopt-project`** in Claude Code. It reads the code, writes the PRD, Tech and DB docs as the project is today, reports what's missing (checks, tests, structure) and where the code differs from the rules, and lets you choose: adopt as-is, align in a dedicated milestone, or align as you go. It never rewrites code by itself. After that, `/plan-project` plans what comes next.
 
 Or let your agent do it:
 
 ```
 Add Specpilot to this project. Run `npx create-specpilot@latest --questions` and follow its
-"existingProject" steps: show me what `detect` finds before changing anything.
+"existingProject" steps.
 ```
 
 ## What you get
 
-A Next.js app that passes lint, typecheck, format and a production build, and has its first commit. Claude Code loads all of this as soon as you open the project:
+With the Next.js + Supabase template: a Next.js app that passes lint, typecheck, format and a production build, and has its first commit. Claude Code loads all of this as soon as you open the project:
 
 | | |
 |---|---|

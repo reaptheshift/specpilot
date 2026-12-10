@@ -5,14 +5,14 @@ import { fillTemplate, listTree, PACKS_DIR } from "../packs.js";
 import { run } from "../run.js";
 
 /** Config files the /setup-project skill also uses, so both stay in step. */
-const refs = (ctx: Ctx) => join(PACKS_DIR, ctx.pack.id, "files/.claude/skills/project-setup/references");
+const refs = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "files/.claude/skills/project-setup/references");
 /** Starter code a new project gets once; it's the project's own code from then on. */
-const scaffoldDir = (ctx: Ctx) => join(PACKS_DIR, ctx.pack.id, "scaffold");
+const scaffoldDir = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "scaffold");
 
 /** `name@version` with the version pinned in pack.json. */
 function pinned(ctx: Ctx, name: string): string {
-  const version = ctx.pack.versions?.[name];
-  if (!version) throw new Error(`No pinned version for ${name} in packs/${ctx.pack.id}/pack.json.`);
+  const version = ctx.pack!.versions?.[name];
+  if (!version) throw new Error(`No pinned version for ${name} in packs/${ctx.pack!.id}/pack.json.`);
   return `${name}@${version}`;
 }
 
@@ -162,8 +162,8 @@ export const decideStack: Step = {
     ]) {
       values[pkg] = versionOf(pkg) ?? "—";
     }
-    values.shadcn = ctx.pack.versions?.shadcn ?? "—";
-    values.supabase = ctx.pack.versions?.supabase ?? "—";
+    values.shadcn = ctx.pack!.versions?.shadcn ?? "—";
+    values.supabase = ctx.pack!.versions?.supabase ?? "—";
     fillTemplate(join(ctx.target, "docs/constitution/Tech.md"), values);
     return `Next.js ${values.next} · Supabase · shadcn/ui`;
   },
@@ -173,7 +173,7 @@ export const decideStack: Step = {
 export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<string> {
   const failed: string[] = [];
   let count = 0;
-  for (const g of ctx.pack.vendorSkills ?? []) {
+  for (const g of ctx.pack!.vendorSkills ?? []) {
     const skills = only ? g.skills.filter((s) => only.includes(s)) : g.skills;
     if (skills.length === 0) continue;
     const source = g.ref ? `${g.source}#${g.ref}` : g.source;
@@ -201,7 +201,7 @@ export function outdatedVendorSkills(ctx: Ctx): string[] {
   const lockFile = join(ctx.target, "skills-lock.json");
   const lock = existsSync(lockFile) ? readJson(lockFile).skills ?? {} : {};
   const outdated: string[] = [];
-  for (const g of ctx.pack.vendorSkills ?? []) {
+  for (const g of ctx.pack!.vendorSkills ?? []) {
     for (const s of g.skills) {
       const entry = lock[s];
       if (!entry || (g.ref && entry.ref !== g.ref && entry.commit !== g.ref)) outdated.push(s);

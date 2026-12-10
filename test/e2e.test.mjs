@@ -145,18 +145,8 @@ describe("adding Specpilot to an existing Next.js app", { skip }, () => {
   });
   after(() => rmSync(root, { recursive: true, force: true }));
 
-  test("detect: a Next.js app without a database fits partly, and nothing changes", () => {
-    const res = spawnSync(process.execPath, [CLI, "detect", "--json"], { cwd: app, encoding: "utf8" });
-    const { profile, fit } = JSON.parse(res.stdout);
-    assert.equal(profile.framework.label, "Next.js");
-    assert.equal(profile.database.length, 0);
-    assert.equal(fit.level, "partial");
-    assert.ok(fit.notes.some((n) => /No database found/.test(n)));
-    assert.equal(sh("git", ["status", "--porcelain"]).stdout.trim(), "");
-  });
-
-  test("adding it keeps every app file, records only what's there, and commits nothing", () => {
-    const res = spawnSync(process.execPath, [CLI, ".", "--extensions", "none", "--yes"], { cwd: app, encoding: "utf8", timeout: 600_000 });
+  test("adding the template's rules and skills keeps every app file, pre-fills nothing, and commits nothing", () => {
+    const res = spawnSync(process.execPath, [CLI, ".", "--type", "web-app", "--extensions", "none", "--yes"], { cwd: app, encoding: "utf8", timeout: 600_000 });
     assert.equal(res.status, 0, res.stdout + res.stderr);
     assert.match(res.stdout + res.stderr, /\/adopt-project/);
     const changed = sh("git", ["diff", "--name-only"]).stdout.trim().split("\n").filter(Boolean);
@@ -164,9 +154,7 @@ describe("adding Specpilot to an existing Next.js app", { skip }, () => {
     assert.equal(sh("git", ["rev-list", "--count", "HEAD"]).stdout.trim(), "1");
     for (const rel of [".claude/commands/adopt-project.md", ".specpilot/manifest.json", "CLAUDE.md"]) assert.ok(existsSync(join(app, rel)), rel);
     const tech = read("docs/constitution/Tech.md");
-    assert.match(tech, /\| Database \/ backend \| TBD \|  \| Open \|/);
-    assert.doesNotMatch(tech, /Supabase/);
-    assert.doesNotMatch(tech, /\| Decided \|/);
+    assert.doesNotMatch(tech, /Supabase|Found in code|\| Decided \|/);
   });
 
   test("running it again is refused, and update finds nothing to do", () => {

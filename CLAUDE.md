@@ -21,11 +21,12 @@ this repo (the factory)  ──pnpm publish──▶  create-specpilot@x.y.z on 
 
 ```
 packs/
-  core/                     the spec-driven workflow; every project gets it
-    pack.json               projectOwned files, .gitignore lines
-    files/                  copied into the project as is: AGENTS.md, .claude/ (agents, commands,
-                            skills, tooling, settings.json), docs/ (constitution templates, guide)
-  web-app/                  the Next.js + Supabase pack (the only available one)
+  core/                     the spec-driven workflow; every project gets it, with or without a template
+    pack.json               projectOwned files, .gitignore lines, general VS Code extensions
+    files/                  copied into the project as is: AGENTS.md, CLAUDE.md (no-template version),
+                            .claude/ (agents, commands, skills, tooling, settings.json),
+                            docs/ (constitution templates, guide)
+  web-app/                  the Next.js + Supabase template (the only available one)
     pack.json               label, stacks, pinned versions, vendor skills (pinned to commits),
                             VS Code extensions, projectOwned files
     files/                  workflow files for this stack: CLAUDE.md, rules, agents, commands, skills,
@@ -34,14 +35,15 @@ packs/
                             src/proxy.ts, src/lib/env.ts, src/lib/logger.ts, README.md ({{name}})
   mobile-app/, website/     pack.json only, status "coming-soon": shown in the menu, not selectable
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
-  index.ts                  argument parsing; the flows: create, add to an existing app, detect, update
-  detect.ts                 reads an existing project (profile), judges the fit, writes its Tech.md
+  index.ts                  argument parsing; the flows: create (template or none), add to an existing
+                            project, update
   stacks/nextjs-supabase.ts the setup steps for this stack, Tech.md filling, vendor skills
   steps.ts                  shared steps: workflow copy, checks, manifest, commit, extensions
   packs.ts                  pack loading, file maps, hashing, manifest
   update.ts                 the update plan and how it's applied
   questions.ts              the questions, also as JSON for agents (--questions)
-test/                       cli, detect and update tests (fast); e2e: a new project and an existing app (SPECPILOT_E2E=1)
+test/                       cli and update tests (fast, incl. no-template and existing projects); e2e: a
+                            template project and an existing Next.js app (SPECPILOT_E2E=1)
 assets/                     README images (banner.svg, demo.svg, animated SVG)
 ```
 
@@ -61,8 +63,9 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 
 ## Decisions already made (don't reopen without the owner)
 
-- **Web app only** for now; mobile app and website are listed as coming soon. Don't build generic multi-stack machinery ahead of a second pack.
-- **The web-app stack is fixed and recorded as Decided** in `Tech.md` at setup: Next.js (App Router, `src/`), Supabase, shadcn/ui, Tailwind, Zod, pnpm. Discovery covers the product, data and outside services, never the stack. Hosting is *Proposed* (Vercel), confirmed in discovery.
+- **Template or no template.** The core works for any language or framework on its own; a template (a pack) adds one stack's starter app, rules, skills and checks. Next.js + Supabase is the only template for now; mobile app and website are listed as coming soon. Core files must not assume a technology: they read `docs/constitution/Tech.md` (the contract: commands, checks, structure, how changes are proven). Work in progress: `notes/no-template-projects.md`.
+- **The CLI detects nothing about technology.** It checks only what holds for every project: empty folder, Specpilot already there, git state. The one exception: adding the Next.js template to a project without `next` in `package.json` is refused. `/adopt-project` learns the stack from the code.
+- **The web-app stack is fixed and recorded as Decided** in `Tech.md` at setup: Next.js (App Router, `src/`), Supabase, shadcn/ui, Tailwind, Zod, pnpm. Discovery covers the product, data and outside services, never the stack (without a template, discovery covers the stack too). Hosting is *Proposed* (Vercel), confirmed in discovery.
 - **Exact versions**, refreshed deliberately (see below), never `@latest` at setup time.
 - **VS Code only**: recommended extensions installed by default; no other editors.
 - **Supabase clients live in `src/lib/supabase/`** (the `server` rule). Global styles in `src/styles/`. `pnpm dev` fails fast with the missing env names until `.env.local` exists (the `env-vars` rule).
@@ -72,10 +75,10 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 
 ## Existing projects
 
-- `npx create-specpilot@latest .` in an app that exists: `detectProject` reads `package.json`, lockfiles and config files (never the network, never an AI); `assessFit` says **full** (Next.js + Supabase, App Router), **partial** (Next.js with differences: another database, npm, Pages Router, missing checks) or **unsupported** (another framework, a monorepo root, already Specpilot).
-- It adds the workflow and the skills, never changes app code, requires a clean git tree (or `--force`), commits nothing, and writes `Tech.md` from the core template with only what was found (**Found in code** / **Open**, never **Decided**). Then `/adopt-project` (core pack) scans the code, writes the constitution as it is, reports the gaps and records how far to align; `/plan-project` reads that.
-- `create-specpilot detect [--json]` shows the profile without changing anything; `--questions` gives agents the steps under `existingProject`.
-- A new framework, database, UI library or tool to recognize: add it to the lists at the top of `src/detect.ts` and a case to `test/detect.test.mjs`.
+- `npx create-specpilot@latest .` in a folder with files (or a prompt, when run with no folder inside a repository root): requires a git repository with a clean tree (or `--force`), adds the workflow, never changes code, commits nothing. No template by default (`--type web-app` adds the template's rules and skills, never its scaffold).
+- `Tech.md` is always the blank core template in an existing project, even with a template: `/adopt-project` (core pack) reads the code, writes the constitution as it is, reports the gaps and records how far to align; `/plan-project` reads that.
+- The manifest's `type` is the template's pack id, or `null` for no template; `update` then uses the core only.
+- `--questions` gives agents the steps under `existingProject`.
 
 ## Mechanics to keep intact
 

@@ -7,13 +7,15 @@ Discovery → project docs → milestones → tasks → implement → verify →
 This project was created with `npx create-specpilot`. It has two parts:
 
 - **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.
-- **The web app pack** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
+- **The web app template** (Next.js + Supabase), when the project was created from it: coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
 
 ## Getting started
 
-**Added to an existing app?** Run `/adopt-project` first: it scans the code, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align. Then `/plan-project <what you want to build next>`.
+**Added to an existing project?** Run `/adopt-project` first: it reads the code, whatever it's built with, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align. Then `/plan-project <what you want to build next>`.
 
-**A new project:** open it in VS Code with Claude Code and run `/plan-project <your description>`. The stack is already set up and recorded as **Decided** in `docs/constitution/Tech.md`: Next.js, Supabase (clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`), shadcn/ui, Zod-checked env, the logger, Prettier, ESLint boundaries and the vendor skills, at pinned versions. Discovery covers the product, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
+**A new project without a template:** run `/plan-project <your description>`. Discovery covers the technology too, and `docs/constitution/Tech.md` records what's chosen: the stack, the checks, the folder structure.
+
+**A new project from the template:** open it in VS Code with Claude Code and run `/plan-project <your description>`. The stack is already set up and recorded as **Decided** in `docs/constitution/Tech.md`: Next.js, Supabase (clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`), shadcn/ui, Zod-checked env, the logger, Prettier, ESLint boundaries and the vendor skills, at pinned versions. Discovery covers the product, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
 
 ## Updating Specpilot
 

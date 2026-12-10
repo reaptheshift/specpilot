@@ -1,48 +1,131 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const cli = (args, cwd = tmpdir()) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8" });
+const GIT_ENV = {
+  ...process.env,
+  GIT_AUTHOR_NAME: "Specpilot test",
+  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_COMMITTER_NAME: "Specpilot test",
+  GIT_COMMITTER_EMAIL: "test@example.com",
+};
+const cli = (args, cwd = tmpdir()) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env: GIT_ENV });
+const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV });
+const out = (res) => res.stdout + res.stderr;
+const scratch = () => mkdtempSync(join(tmpdir(), "specpilot-test-"));
+
+/** A small existing project that isn't JavaScript, committed in its own repository. */
+function rustProject() {
+  const dir = join(scratch(), "rusty");
+  mkdirSync(join(dir, "src"), { recursive: true });
+  writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "rusty"\nversion = "0.1.0"\n');
+  writeFileSync(join(dir, "src/main.rs"), 'fn main() { println!("hi"); }\n');
+  git(dir, "init", "-q", "-b", "main");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "existing project");
+  return dir;
+}
 
 test("--help and --version", () => {
   assert.equal(cli(["--help"]).status, 0);
   assert.match(cli(["--version"]).stdout, /^\d+\.\d+\.\d+/);
 });
 
-test("--questions lists web app as the only available type, with its stack and extensions", () => {
+test("--questions starts with the template choice, then web app as the only available type", () => {
   const res = cli(["--questions"]);
   assert.equal(res.status, 0);
   const q = JSON.parse(res.stdout);
+  assert.deepEqual(q.questions.map((x) => x.id), ["template", "type", "stack", "directory", "extensions"]);
   const byId = Object.fromEntries(q.questions.map((x) => [x.id, x]));
+  assert.deepEqual(byId.template.options.map((o) => o.value), ["template", "none"]);
   assert.deepEqual(
     byId.type.options.map((o) => [o.value, o.disabled]),
     [["web-app", false], ["mobile-app", true], ["website", true]],
   );
   assert.deepEqual(byId.stack.options.map((o) => o.value), ["nextjs-supabase"]);
   assert.ok(byId.extensions.options.length > 0);
+  assert.ok(q.existingProject.some((s) => /--no-template/.test(s)));
 });
 
 test("refuses what it can't build, before touching anything", () => {
-  const dir = mkdtempSync(join(tmpdir(), "specpilot-test-"));
+  const dir = scratch();
   const cases = [
     [["app", "--type", "mobile-app", "--yes"], /coming soon/],
     [["app", "--type", "nope", "--yes"], /Unknown type/],
     [["app", "--stack", "nope", "--yes"], /Unknown stack/],
+    [["app", "--no-template", "--type", "web-app", "--yes"], /not both/],
     [["--yes"], /first argument/],
     [["My App", "--yes"], /lowercase/],
   ];
   for (const [args, message] of cases) {
     const res = cli(args, dir);
     assert.equal(res.status, 1, args.join(" "));
-    assert.match(res.stdout + res.stderr, message);
+    assert.match(out(res), message);
   }
-  writeFileSync(join(dir, "stray.txt"), "x");
-  const res = cli([".", "--yes"], dir);
-  assert.equal(res.status, 1);
-  assert.match(res.stdout + res.stderr, /isn't empty|lowercase/);
+  assert.equal(existsSync(join(dir, "app")), false);
+});
+
+test("a new project without a template: the core workflow, a first commit, nothing else", () => {
+  const dir = scratch();
+  const res = cli(["my-tool", "--no-template", "--extensions", "none", "--yes"], dir);
+  assert.equal(res.status, 0, out(res));
+  const project = join(dir, "my-tool");
+  for (const rel of ["AGENTS.md", "CLAUDE.md", ".claude/commands/plan-project.md", "docs/constitution/Tech.md", ".vscode/extensions.json"]) {
+    assert.ok(existsSync(join(project, rel)), rel);
+  }
+  // No template: no app, no stack, no template rules.
+  for (const rel of ["package.json", "src", ".claude/rules"]) assert.equal(existsSync(join(project, rel)), false, rel);
+  assert.match(readFileSync(join(project, "CLAUDE.md"), "utf8"), /without a template/);
+  const manifest = JSON.parse(readFileSync(join(project, ".specpilot/manifest.json"), "utf8"));
+  assert.equal(manifest.type, null);
+  assert.equal(manifest.stack, null);
+  assert.equal(git(project, "rev-list", "--count", "HEAD").stdout.trim(), "1");
+  assert.equal(git(project, "status", "--porcelain").stdout.trim(), "");
+
+  const update = cli(["update", "--yes"], project);
+  assert.equal(update.status, 0, out(update));
+  assert.match(out(update), /Already up to date/);
+});
+
+test("an existing project in any language: adds the workflow, touches no code, commits nothing", () => {
+  const dir = rustProject();
+  const res = cli([".", "--extensions", "none", "--yes"], dir);
+  assert.equal(res.status, 0, out(res));
+  assert.match(out(res), /\/adopt-project/);
+  assert.equal(git(dir, "diff", "--name-only").stdout.trim(), "", "no tracked file changed");
+  assert.equal(git(dir, "rev-list", "--count", "HEAD").stdout.trim(), "1");
+  assert.ok(existsSync(join(dir, ".claude/commands/adopt-project.md")));
+  // Tech.md is the blank core template: nothing pre-filled, nothing decided.
+  const tech = readFileSync(join(dir, "docs/constitution/Tech.md"), "utf8");
+  assert.match(tech, /\| Framework \| TBD \|/);
+  assert.doesNotMatch(tech, /Found in code|\| Decided \|/);
+  assert.equal(JSON.parse(readFileSync(join(dir, ".specpilot/manifest.json"), "utf8")).type, null);
+
+  const again = cli([".", "--yes"], dir);
+  assert.equal(again.status, 1);
+  assert.match(out(again), /already a Specpilot project/);
+});
+
+test("an existing project: refuses the Next.js template without Next.js, uncommitted changes and no git", () => {
+  const dir = rustProject();
+  const template = cli([".", "--type", "web-app", "--yes"], dir);
+  assert.equal(template.status, 1);
+  assert.match(out(template), /doesn't look like a Next\.js app/);
+
+  writeFileSync(join(dir, "src/main.rs"), 'fn main() { println!("changed"); }\n');
+  const dirty = cli([".", "--yes"], dir);
+  assert.equal(dirty.status, 1);
+  assert.match(out(dirty), /uncommitted changes/);
+
+  const plain = scratch();
+  writeFileSync(join(plain, "notes.txt"), "x");
+  const noGit = cli([".", "--yes"], plain);
+  assert.equal(noGit.status, 1);
+  assert.match(out(noGit), /isn't in a git repository/);
+  assert.equal(existsSync(join(dir, ".specpilot")) || existsSync(join(plain, ".specpilot")), false);
 });
