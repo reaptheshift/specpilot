@@ -102,5 +102,12 @@ export function questionsForAgents(types: Pack[], version: string) {
       "When it finishes, relay its warnings, then tell the user to open the project folder in VS Code with Claude Code and run /plan-project followed by a description of their app.",
     ],
     questions,
+    existingProject: [
+      "To add Specpilot to a project that already exists (when the user says adopt, add Specpilot to this project, or similar), don't ask the questions above. Instead:",
+      "1. In the project's root folder, run: npx create-specpilot@latest detect --json. It changes nothing. Show the user what it found (profile) and how Specpilot fits (fit.summary and fit.notes).",
+      "2. If fit.level is \"unsupported\", stop and tell the user fit.summary. Otherwise make sure the git working tree is clean (commit or stash with the user's OK), then run: npx create-specpilot@latest . --yes --extensions <all|none> (ask the user about the VS Code extensions).",
+      "3. It adds the workflow files and the agent skills, keeps every existing file and commits nothing. Show the user `git status`, and commit with their OK.",
+      "4. Then run /adopt-project in Claude Code (or tell the user to): it scans the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps against the rules and lets the user choose how far to align. It never rewrites code by itself.",
+    ],
   };
 }

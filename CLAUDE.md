@@ -34,13 +34,14 @@ packs/
                             src/proxy.ts, src/lib/env.ts, src/lib/logger.ts, README.md ({{name}})
   mobile-app/, website/     pack.json only, status "coming-soon": shown in the menu, not selectable
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
-  index.ts                  argument parsing, the create flow, the update flow
+  index.ts                  argument parsing; the flows: create, add to an existing app, detect, update
+  detect.ts                 reads an existing project (profile), judges the fit, writes its Tech.md
   stacks/nextjs-supabase.ts the setup steps for this stack, Tech.md filling, vendor skills
   steps.ts                  shared steps: workflow copy, checks, manifest, commit, extensions
   packs.ts                  pack loading, file maps, hashing, manifest
   update.ts                 the update plan and how it's applied
   questions.ts              the questions, also as JSON for agents (--questions)
-test/                       cli + update tests (fast), e2e (a real project; SPECPILOT_E2E=1)
+test/                       cli, detect and update tests (fast); e2e: a new project and an existing app (SPECPILOT_E2E=1)
 assets/                     README images (banner.svg, demo.svg, animated SVG)
 ```
 
@@ -68,6 +69,13 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 - **No `src/features/` folders at setup**: the rules say feature names are never invented.
 - **No automatic npm publishing from GitHub** for now. The owner publishes by hand.
 - The name stays **Specpilot**; the tagline is **spec-driven agentic development**.
+
+## Existing projects
+
+- `npx create-specpilot@latest .` in an app that exists: `detectProject` reads `package.json`, lockfiles and config files (never the network, never an AI); `assessFit` says **full** (Next.js + Supabase, App Router), **partial** (Next.js with differences: another database, npm, Pages Router, missing checks) or **unsupported** (another framework, a monorepo root, already Specpilot).
+- It adds the workflow and the skills, never changes app code, requires a clean git tree (or `--force`), commits nothing, and writes `Tech.md` from the core template with only what was found (**Found in code** / **Open**, never **Decided**). Then `/adopt-project` (core pack) scans the code, writes the constitution as it is, reports the gaps and records how far to align; `/plan-project` reads that.
+- `create-specpilot detect [--json]` shows the profile without changing anything; `--questions` gives agents the steps under `existingProject`.
+- A new framework, database, UI library or tool to recognize: add it to the lists at the top of `src/detect.ts` and a case to `test/detect.test.mjs`.
 
 ## Mechanics to keep intact
 

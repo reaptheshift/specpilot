@@ -1,3 +1,4 @@
+import type { Profile } from "./detect.js";
 import type { Pack } from "./packs.js";
 
 export interface Ctx {
@@ -14,6 +15,8 @@ export interface Ctx {
   installed: string[];
   /** Non-fatal problems, listed at the end. */
   warnings: string[];
+  /** What an existing project was found to use (adding Specpilot to an existing app). */
+  profile?: Profile;
   /** AGENTS.md as the framework generated it, merged with ours. */
   frameworkAgentsMd?: string;
 }

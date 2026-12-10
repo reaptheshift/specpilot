@@ -84,7 +84,23 @@ It updates the workflow files (agents, commands, skills, rules, `AGENTS.md`, `CL
 
 ### Already have a Next.js app?
 
-Run the command with your app's folder (`npx create-specpilot@latest .` from inside it). Specpilot adds its workflow and keeps every file you already have. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge. Then run `/setup-project` in Claude Code to add what the app is missing.
+From inside the app's folder:
+
+```sh
+npx create-specpilot@latest detect     # what Specpilot finds: framework, database, UI, checks… (changes nothing)
+npx create-specpilot@latest .          # add Specpilot
+```
+
+It shows what the project uses and how well Specpilot fits, then adds the workflow and the agent skills. It keeps every file you have, changes no app code and commits nothing, so `git status` shows exactly what it added. `Tech.md` records only what's really in the project. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge.
+
+Then run **`/adopt-project`** in Claude Code. It scans the code, writes the PRD, Tech and DB docs as the project is today, reports where the code differs from the rules, and lets you choose: adopt as-is, align in a dedicated milestone, or align as you go. It never rewrites code by itself. After that, `/plan-project` plans what comes next.
+
+Or let your agent do it:
+
+```
+Add Specpilot to this project. Run `npx create-specpilot@latest --questions` and follow its
+"existingProject" steps: show me what `detect` finds before changing anything.
+```
 
 ## What you get
 
@@ -115,6 +131,7 @@ A Next.js app that passes lint, typecheck, format and a production build, and ha
 
 | Command | What it does |
 |---------|--------------|
+| `/adopt-project` | For an app that existed before Specpilot: scans it, writes the docs as it is today, reports the gaps, lets you choose how far to align |
 | `/plan-project <description>` | Two rounds of discovery questions (four options each, one recommended; answer a whole round in one line), then fills the PRD, Tech and DB docs, splits the work into milestones and lists the prerequisites |
 | `/plan-milestone M01` | Plans one milestone into tasks with a build order, asks the open questions, collects the prerequisites |
 | `/autopilot M01` | Per task: implement → verify → rework → commit, every ready task in parallel; stops only when it needs you |

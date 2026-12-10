@@ -36,6 +36,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 
 | Agent | Command | Job | Never does |
 |-------|---------|-----|------------|
+| **A0 · Project Adopter** | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
 | **A1 · Project Planner** | `/plan-project` | Discovery rounds with you → fills PRD, Tech, DB → picks the process mode → milestones → prerequisites checklist | Plan tasks, write code |
 | **A2 · Milestone Planner** | `/plan-milestone M02` | Plans one milestone into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
 | **B · Implementer** | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
@@ -50,7 +51,7 @@ Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.c
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
-| A1, A2 · Planners | strongest model · extra high | Default (not Plan mode: they must write discovery and plan files) |
+| A0, A1, A2 · Adopter and planners | strongest model · extra high | Default (not Plan mode: they must write discovery and plan files) |
 | Orchestrators: E · Autopilot and the `/verify-*` sessions. They launch and coordinate the subagents and never do their work | strongest model (Fable today) · high | Auto |
 | Subagents: `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier` | Opus (5.5 today) · medium, set by `model:` and `effort:` in their definitions | Auto |
 

@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx, Step } from "./context.js";
+import { adoptedTechMd } from "./detect.js";
 import { installExtensions } from "./editors.js";
 import {
   composeAgentsMd,
   copyFiles,
   ensureGitignore,
+  PACKS_DIR,
   withoutFrameworkBlocks,
   workflowFiles,
   writeManifest,
@@ -72,6 +74,20 @@ export function workflowStep(mode: "new" | "existing"): Step {
 
 export function stackDocsStep(stackId: string): Step {
   return stackModule(stackId).decideStack;
+}
+
+/** In an existing app: Tech.md records what the project really has, for /adopt-project to confirm. */
+export function adoptedTechStep(): Step {
+  return {
+    title: "Record what the project uses (Tech.md)",
+    async run(ctx) {
+      const rel = "docs/constitution/Tech.md";
+      if (!ctx.profile || !ctx.installed.includes(rel)) return "kept your Tech.md";
+      const template = readFileSync(join(PACKS_DIR, "core/files", rel), "utf8");
+      writeFileSync(join(ctx.target, rel), adoptedTechMd(template, ctx.profile, new Date().toISOString().slice(0, 10)));
+      return "found in code; /adopt-project confirms it";
+    },
+  };
 }
 
 export function skillsStep(): Step {

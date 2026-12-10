@@ -11,7 +11,9 @@ This project was created with `npx create-specpilot`. It has two parts:
 
 ## Getting started
 
-Open the project in VS Code with Claude Code and run `/plan-project <your description>`. The stack is already set up and recorded as **Decided** in `docs/constitution/Tech.md`: Next.js, Supabase (clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`), shadcn/ui, Zod-checked env, the logger, Prettier, ESLint boundaries and the vendor skills, at pinned versions. Discovery covers the product, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
+**Added to an existing app?** Run `/adopt-project` first: it scans the code, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align. Then `/plan-project <what you want to build next>`.
+
+**A new project:** open it in VS Code with Claude Code and run `/plan-project <your description>`. The stack is already set up and recorded as **Decided** in `docs/constitution/Tech.md`: Next.js, Supabase (clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`), shadcn/ui, Zod-checked env, the logger, Prettier, ESLint boundaries and the vendor skills, at pinned versions. Discovery covers the product, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
 
 ## Updating Specpilot
 
@@ -41,6 +43,7 @@ Open the project in VS Code with Claude Code and run `/plan-project <your descri
 
 | Command | Agent | What it does |
 |---------|-------|--------------|
+| `/adopt-project` | A0 Project Adopter | For an app that already existed before Specpilot: scans the code, writes PRD/Tech/DB as the project is today, reports the gaps against the rules, records how far to align. Never changes code. Resumable |
 | `/plan-project <description>` | A1 Project Planner | Two discovery rounds (~30 + ~15 questions, 4 options each, one ★ recommendation, answer with `1: a` or `accept`), fills PRD/Tech/DB with web-verified versions, picks the mode, writes milestones and the prerequisites checklist. Resumable |
 | `/plan-milestone M02` | A2 Milestone Planner | Plans one milestone into tasks (and objectives in full mode), asks the open questions, collects the prerequisites, approves on `approved` |
 | `/implement T014` | B Implementer | Builds one task, self-checks, writes the report |

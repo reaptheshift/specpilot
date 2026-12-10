@@ -6,11 +6,13 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import pc from "picocolors";
 import type { Ctx, Step } from "./context.js";
+import { assessFit, describeProfile, detectProject } from "./detect.js";
 import { findVSCode } from "./editors.js";
 import { loadPack, loadProjectTypes, MANIFEST_PATH, PACKAGE_ROOT, readManifest, type Pack } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, typeOptions } from "./questions.js";
 import { saveTranscript, tail, tryRunSync, which } from "./run.js";
 import {
+  adoptedTechStep,
   checksStep,
   commitStep,
   extensionsStep,
@@ -30,13 +32,16 @@ ${pc.bold("create-specpilot")} ${pc.dim(`v${VERSION}`)}: start a project set up 
 ${pc.bold("Usage")}
   npx create-specpilot@latest                    asks you everything
   npx create-specpilot@latest <directory> [options]
+  npx create-specpilot@latest .                  add Specpilot to the existing Next.js app you're in
+  npx create-specpilot@latest detect [dir]       show what an existing project uses; changes nothing
   npx create-specpilot@latest update [directory] take this version's workflow into a project
 
 ${pc.bold("Options")}
   --type <id>            what you're building: web-app (mobile-app and website are coming soon)
   --stack <id>           nextjs-supabase (the recommended and only stack for web-app today)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
-  --start <how>          after setup: claude (open Claude Code and run /plan-project) | later
+  --start <how>          after setup: claude (open Claude Code: /plan-project, or /adopt-project
+                         for an existing app) | later
   --idea <text>          a sentence about your app, passed to /plan-project with --start claude
   --no-git               don't create a git repository or the first commit
   -y, --yes              don't ask: use the flags and the defaults (for agents and scripts)
@@ -44,9 +49,12 @@ ${pc.bold("Options")}
   -v, --version          print the version
   -h, --help             print this help
 
+${pc.bold("Detect options")}
+  --json                 print the profile as JSON, for agents
+
 ${pc.bold("Update options")}
   --dry-run              show what would change, change nothing
-  --force                update even with uncommitted changes
+  --force                go ahead with uncommitted changes (update, or adding to an existing app)
 
 ${pc.bold("Example, without prompts")}
   npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --yes
@@ -69,11 +77,10 @@ function inspectTarget(target: string): TargetState {
   }
   const entries = readdirSync(target).filter((e) => !IGNORABLE.has(e));
   if (entries.length === 0) return newFolder(target);
-  const pkgFile = join(target, "package.json");
-  if (existsSync(pkgFile)) {
-    const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
-    if (pkg.dependencies?.next || pkg.devDependencies?.next) return { kind: "existing" };
-    return { kind: "invalid", reason: "That folder has a project, but not a Next.js one. Pick a new folder name." };
+  const profile = detectProject(target);
+  if (profile) {
+    const fit = assessFit(profile);
+    return fit.level === "unsupported" ? { kind: "invalid", reason: fit.summary } : { kind: "existing" };
   }
   return { kind: "invalid", reason: "That folder isn't empty. Pick a new folder name." };
 }
@@ -128,8 +135,7 @@ async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean): Promise<
   }
 }
 
-function launchClaude(target: string, idea: string): Promise<number> {
-  const prompt = idea ? `/plan-project ${idea}` : "/plan-project";
+function launchClaude(target: string, prompt: string): Promise<number> {
   return new Promise((done) => {
     const child = spawn("claude", [prompt], { cwd: target, stdio: "inherit", shell: process.platform === "win32" });
     child.on("close", (code) => done(code ?? 0));
@@ -144,6 +150,29 @@ function checkTools(): { hasGit: boolean } {
   return { hasGit: Boolean(which("git")) };
 }
 
+/** Which VS Code extensions to install: the flag, the prompt, or all by default. */
+async function chooseExtensions(args: Args, pack: Pack, interactive: boolean): Promise<{ code: string | null; extensions: string[] }> {
+  const code = findVSCode();
+  const recommended = pack.editorExtensions ?? [];
+  let extensions: string[] = recommended.map((e) => e.id);
+  if (args.extensions) {
+    extensions = args.extensions === "all" ? extensions : args.extensions === "none" ? [] : args.extensions.split(",").map((s) => s.trim()).filter(Boolean);
+  } else if (interactive && code && recommended.length) {
+    extensions = await ask(
+      p.multiselect<string>({
+        message: `Install our recommended VS Code extensions? ${pc.dim("(space to toggle, enter to confirm)")}`,
+        options: recommended.map((e) => ({ value: e.id, label: e.label, hint: e.hint })),
+        initialValues: extensions,
+        required: false,
+      }),
+    );
+  }
+  if (extensions.length && !code) {
+    p.log.warn("VS Code wasn't found, so its extensions can't be installed now. VS Code suggests them when you open the project (.vscode/extensions.json).");
+  }
+  return { code, extensions: code ? extensions : [] };
+}
+
 type Args = {
   type?: string;
   stack?: string;
@@ -154,9 +183,12 @@ type Args = {
   yes?: boolean;
   "dry-run"?: boolean;
   force?: boolean;
+  json?: boolean;
 };
 
 async function create(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
+  // An existing app answers "what are we building" itself: detect it instead of asking.
+  if (dirArg && inspectTarget(resolve(dirArg)).kind === "existing") return addToExisting(args, resolve(dirArg), interactive);
   const { hasGit } = checkTools();
   const types = loadProjectTypes();
   const available = (ts: Pack[]) => ts.filter((t) => t.status === "available");
@@ -197,16 +229,13 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   const target = resolve(dirInput || DEFAULT_DIR);
   const state = inspectTarget(target);
   if (state.kind === "invalid") fail(state.reason);
-  const mode = state.kind;
+  if (state.kind === "existing") return addToExisting(args, target, interactive);
   const shown = relative(process.cwd(), target) || ".";
-  if (mode === "existing") {
-    p.log.info(`${shown} is already a Next.js app: Specpilot will add its workflow and keep every file you have.`);
-  }
 
   // Git: the project is its own repository, unless it sits inside another one.
   const repo = hasGit ? enclosingRepo(target) : null;
   let gitPlan: "init" | "commit" | "skip" = "init";
-  if (args["no-git"] || !hasGit || mode === "existing") gitPlan = "skip";
+  if (args["no-git"] || !hasGit) gitPlan = "skip";
   else if (repo && resolve(repo) === target) gitPlan = "commit";
   else if (repo) {
     const msg = `${shown} is inside another git repository (${repo}). The project won't get its own repository; that's usually not what you want for a project you'll push to GitHub.`;
@@ -219,38 +248,20 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   if (!hasGit && !args["no-git"]) p.log.warn("git wasn't found: the project won't get a repository or a first commit.");
 
   // 4. VS Code extensions.
-  const code = findVSCode();
-  const recommended = pack.editorExtensions ?? [];
-  let extensions: string[] = recommended.map((e) => e.id);
-  if (args.extensions) {
-    extensions = args.extensions === "all" ? extensions : args.extensions === "none" ? [] : args.extensions.split(",").map((s) => s.trim()).filter(Boolean);
-  } else if (interactive && code && recommended.length) {
-    extensions = await ask(
-      p.multiselect<string>({
-        message: `Install our recommended VS Code extensions? ${pc.dim("(space to toggle, enter to confirm)")}`,
-        options: recommended.map((e) => ({ value: e.id, label: e.label, hint: e.hint })),
-        initialValues: extensions,
-        required: false,
-      }),
-    );
-  }
-  if (extensions.length && !code) {
-    p.log.warn("VS Code wasn't found, so its extensions can't be installed now. VS Code suggests them when you open the project (.vscode/extensions.json).");
-  }
-  const installExtensions = Boolean(code && extensions.length);
+  const { code, extensions } = await chooseExtensions(args, pack, interactive);
 
   // Summary and go.
   if (interactive) {
     p.note(
       [
         `${pc.dim("Building")}   ${pack.label} · ${stack.label}`,
-        `${pc.dim("Folder")}     ${shown}${mode === "existing" ? " (existing app)" : ""}`,
-        `${pc.dim("Extensions")} ${installExtensions ? `${extensions.length} in VS Code` : "none"}`,
+        `${pc.dim("Folder")}     ${shown}`,
+        `${pc.dim("Extensions")} ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
         `${pc.dim("Git")}        ${gitPlan === "init" ? "new repository + first commit" : gitPlan === "commit" ? "first commit" : "no"}`,
       ].join("\n"),
-      mode === "new" ? "Ready to create your starter project" : "Ready to add Specpilot",
+      "Ready to create your starter project",
     );
-    const go = await ask(p.confirm({ message: mode === "new" ? "Create it?" : "Add it?" }));
+    const go = await ask(p.confirm({ message: "Create it?" }));
     if (!go) fail("Nothing was created.");
   }
 
@@ -265,18 +276,16 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     warnings: [],
   };
   const steps: Step[] = [
-    ...(mode === "new" ? stackModule(stackId).scaffold : []),
-    workflowStep(mode),
+    ...stackModule(stackId).scaffold,
+    workflowStep("new"),
     stackDocsStep(stackId),
     skillsStep(),
-    ...(installExtensions ? [extensionsStep(code!, extensions)] : []),
-    ...(mode === "new" ? [checksStep()] : []),
+    ...(extensions.length ? [extensionsStep(code!, extensions)] : []),
+    checksStep(),
     manifestStep(VERSION),
     ...(gitPlan !== "skip" ? [commitStep(gitPlan === "init")] : []),
   ];
-  if (!interactive) {
-    p.log.info(mode === "new" ? `Creating a ${pack.label} (${stack.label}) in ${target}` : `Adding Specpilot to the app in ${target}`);
-  }
+  if (!interactive) p.log.info(`Creating a ${pack.label} (${stack.label}) in ${target}`);
   await runSteps(ctx, steps, interactive);
 
   for (const w of ctx.warnings) p.log.warn(w);
@@ -289,7 +298,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
       `/plan-project <idea>     ${pc.dim("in Claude Code: plan the app with you")}`,
       `pnpm dev                 ${pc.dim("after .env.local is filled in")}`,
       "",
-      pc.dim(mode === "existing" ? "Run /setup-project in Claude Code to add what the app is missing (Prettier, ESLint boundaries…)." : "How the workflow runs: docs/agents/specpilot/README.md"),
+      pc.dim("How the workflow runs: docs/agents/specpilot/README.md"),
     ].join("\n"),
     "Next steps",
   );
@@ -334,9 +343,133 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
           )
         : "");
     p.outro(`Opening Claude Code in ${shown}…`);
-    process.exit(await launchClaude(target, idea.trim()));
+    process.exit(await launchClaude(target, idea.trim() ? `/plan-project ${idea.trim()}` : "/plan-project"));
   }
   p.outro(`${pc.green("Done.")} Happy building.`);
+}
+
+/** Adds Specpilot to an app that already exists: detect, show, add the workflow, hand over to /adopt-project. */
+async function addToExisting(args: Args, target: string, interactive: boolean): Promise<void> {
+  checkTools();
+  const shown = relative(process.cwd(), target) || ".";
+  const profile = detectProject(target)!;
+  const fit = assessFit(profile);
+  p.note(describeProfile(profile).join("\n"), `What Specpilot found in ${shown}`);
+  if (fit.level === "unsupported") fail(fit.summary);
+  p.log.success(fit.summary);
+  if (fit.notes.length) p.note(fit.notes.map((n) => `• ${n}`).join("\n"), "To sort out with /adopt-project");
+
+  // A clean tree makes `git diff` show exactly what Specpilot adds.
+  if (!profile.git.repo) {
+    p.log.warn("This project isn't a git repository: there's no diff to review what Specpilot adds. Consider `git init` and a first commit before going on.");
+  } else if (!profile.git.clean && !args.force) {
+    const msg = "You have uncommitted changes. Commit or stash them first, so `git diff` shows exactly what Specpilot adds.";
+    if (!interactive) fail(`${msg} (Or pass --force.)`);
+    const go = await ask(p.confirm({ message: `${msg}\n  Go on anyway?`, initialValue: false }));
+    if (!go) fail("Nothing changed.");
+  }
+
+  const pack = loadPack(fit.pack!);
+  const { code, extensions } = await chooseExtensions(args, pack, interactive);
+  if (interactive) {
+    p.note(
+      [
+        "Adds        the Specpilot workflow (.claude/, AGENTS.md, CLAUDE.md, docs/)",
+        "            and the agent skills; Tech.md records what was found above",
+        "Keeps       every file you already have; your app code isn't touched",
+        `Extensions  ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
+        "Git         nothing is committed: you review the changes first",
+      ].join("\n"),
+      "Ready to add Specpilot",
+    );
+    const go = await ask(p.confirm({ message: "Add it?" }));
+    if (!go) fail("Nothing changed.");
+  }
+
+  const ctx: Ctx = {
+    target,
+    parent: dirname(target),
+    name: basename(target),
+    core: loadPack("core"),
+    pack,
+    stackId: fit.stack!,
+    installed: [],
+    warnings: [],
+    profile,
+  };
+  if (!interactive) p.log.info(`Adding Specpilot to the app in ${target}`);
+  await runSteps(
+    ctx,
+    [
+      workflowStep("existing"),
+      adoptedTechStep(),
+      skillsStep(),
+      ...(extensions.length ? [extensionsStep(code!, extensions)] : []),
+      manifestStep(VERSION),
+    ],
+    interactive,
+  );
+  for (const w of ctx.warnings) p.log.warn(w);
+
+  const cd = shown === "." ? [] : [`cd ${shown.includes(" ") ? `"${shown}"` : shown}`];
+  p.note(
+    [
+      ...cd,
+      `git status               ${pc.dim("review what Specpilot added, then commit it")}`,
+      `/adopt-project           ${pc.dim("in Claude Code: scans the app, writes PRD, Tech and DB as it is,")}`,
+      `                         ${pc.dim("lists the gaps and lets you choose how far to align")}`,
+      "",
+      pc.dim("Then /plan-project <what you want to build next>. Guide: docs/agents/specpilot/README.md"),
+    ].join("\n"),
+    "Next steps",
+  );
+
+  const hasClaude = Boolean(which("claude"));
+  const keepNote = "Specpilot is added. Run /adopt-project in Claude Code whenever you like.";
+  const start: string =
+    args.start ??
+    (interactive
+      ? await ask(
+          p.select({
+            message: "How do you want to start?",
+            options: [
+              {
+                value: "claude",
+                label: "Adopt the project in Claude Code",
+                hint: hasClaude ? "opens Claude Code here and runs /adopt-project" : "Claude Code isn't installed: claude.com/claude-code",
+                disabled: !hasClaude,
+              },
+              { value: "later", label: "I'll start later" },
+            ],
+            initialValue: hasClaude ? "claude" : "later",
+          }),
+          keepNote,
+        )
+      : "later");
+  if (start === "claude") {
+    if (!hasClaude) fail("Claude Code isn't installed. Get it at https://claude.com/claude-code, then run /adopt-project in your project.");
+    p.outro(`Opening Claude Code in ${shown}…`);
+    process.exit(await launchClaude(target, "/adopt-project"));
+  }
+  p.outro(`${pc.green("Done.")} Next: review the changes, then /adopt-project.`);
+}
+
+/** Read-only: what an existing project uses and how Specpilot fits it. */
+function detect(args: Args, dirArg: string | undefined): void {
+  const target = resolve(dirArg ?? ".");
+  const profile = detectProject(target);
+  if (!profile) {
+    const msg = `${relative(process.cwd(), target) || "."} has no package.json: not a JavaScript project, or not its root folder.`;
+    if (args.json) return void console.log(JSON.stringify({ profile: null, fit: { level: "unsupported", summary: msg, notes: [] } }, null, 2));
+    fail(msg);
+  }
+  const fit = assessFit(profile);
+  if (args.json) return void console.log(JSON.stringify({ profile, fit }, null, 2));
+  p.note(describeProfile(profile).join("\n"), `What Specpilot found in ${relative(process.cwd(), target) || "."}`);
+  if (fit.level === "unsupported") p.log.warn(fit.summary);
+  else p.log.success(fit.summary);
+  if (fit.notes.length) p.note(fit.notes.map((n) => `• ${n}`).join("\n"), "To sort out with /adopt-project");
+  p.outro(fit.level === "unsupported" ? "Nothing changed." : "Nothing changed. To add Specpilot here: npx create-specpilot@latest .");
 }
 
 async function update(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
@@ -439,6 +572,7 @@ async function main(): Promise<void> {
         yes: { type: "boolean", short: "y" },
         "dry-run": { type: "boolean" },
         force: { type: "boolean" },
+        json: { type: "boolean" },
         questions: { type: "boolean" },
         version: { type: "boolean", short: "v" },
         help: { type: "boolean", short: "h" },
@@ -453,10 +587,12 @@ async function main(): Promise<void> {
   if (args.version) return void console.log(VERSION);
   if (args.questions) return void console.log(JSON.stringify(questionsForAgents(loadProjectTypes(), VERSION), null, 2));
 
+  if (positionals[0] === "detect" && args.json) return detect(args, positionals[1]);
   const interactive = !args.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
   p.intro(`${pc.bgCyan(pc.black(" Specpilot "))} ${pc.dim(`v${VERSION} · spec-driven, agentic development`)}`);
 
   if (positionals[0] === "update") return update(args, positionals[1], interactive);
+  if (positionals[0] === "detect") return detect(args, positionals[1]);
   return create(args, positionals[0], interactive);
 }
 

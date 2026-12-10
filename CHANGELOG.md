@@ -5,6 +5,8 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 ## Unreleased
 
 - **Tagline:** Specpilot is *spec-driven agentic development*; the README explains what that means.
+- **Existing projects:** `create-specpilot detect` shows what a project uses (framework, database, UI, auth, checks, package manager, hosting) and how Specpilot fits it, without changing anything (`--json` for agents). `npx create-specpilot@latest .` in an existing Next.js app now shows that profile, requires a clean git tree, records only what's really there in `Tech.md` (no more Supabase marked as decided in an app that doesn't use it), and hands over to `/adopt-project`.
+- **`/adopt-project`:** a new command for apps that existed before Specpilot. It scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, and lets you choose how far to align. `/plan-project` then plans what's next, and its Foundation milestone only completes what's missing.
 - **Automatic tests on GitHub:** the quick tests on Linux, macOS and Windows for every push, and a full end-to-end run (a real project, its checks, its dev server, `update`) on every push to `main` and every Monday.
 
 ## 0.2.0 · 2026-12-10

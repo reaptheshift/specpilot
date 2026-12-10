@@ -12,7 +12,8 @@ Input: $ARGUMENTS
 ## 0. Load context and find where we are
 
 1. Read `AGENTS.md`. Then read **`docs/constitution/Tech.md` first**: everything already decided there (stack, tools, services) is not asked again. Then read `docs/constitution/PRD.md`, `docs/constitution/DB.md`, `docs/discovery/` and `docs/plan/` if they exist. Look at the repo (`package.json`, config files) for decisions already made in code.
-   Only rows marked **Decided** in Tech.md, code that exists in the repo, and earlier discovery answers count as decided. Draft content in PRD or DB (proposed features, proposed tables) is a starting point: turn it into ★ recommendations, don't treat it as agreed.
+   Only rows marked **Decided** in Tech.md, code that exists in the repo, and earlier discovery answers count as decided.
+   **An adopted project** (`docs/discovery/adoption-gaps.md` exists, written by `/adopt-project`): the constitution describes the product as it is. Features marked **Live** exist and aren't planned again; discovery is about what comes next. Plan the gaps the adoption **Decision** chose (step 5). Draft content in PRD or DB (proposed features, proposed tables) is a starting point: turn it into ★ recommendations, don't treat it as agreed.
 2. Load the `discovery-questions` skill.
 3. Continue from the first step that isn't done:
 
@@ -75,6 +76,7 @@ From the description and both rounds:
   - the Checks table in `docs/constitution/Tech.md` updated.
 
   No business features in M01. In light mode, M01 is about 6–10 plain tasks, not a tree of objectives.
+  **In an adopted project**, M01 completes only what's missing: the items above that don't exist yet, the **Blocking** gaps, and the **Risk** gaps unless the Decision puts them in the alignment milestone. With the Decision **Align**, M02 is "Bring the project in line" with the gaps it chose; with **Align as you go**, each milestone's Includes names the Drift gaps in the code it touches.
 - **Each launch is a milestone that ends in a launch task** ("Go live"): production deploy, domain and redirects, the phone QA list. The last milestone is **Launch & handoff** when the project ships as a whole.
 - No discovery milestone: this command is the discovery.
 - **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone. A feature split across milestones names each part in the coverage table.

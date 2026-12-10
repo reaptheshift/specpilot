@@ -125,3 +125,55 @@ describe("a new web app project", { skip }, () => {
     assert.match(res.stdout + res.stderr, /Already up to date/);
   });
 });
+
+describe("adding Specpilot to an existing Next.js app", { skip }, () => {
+  let root, app;
+  const sh = (cmd, args) => spawnSync(cmd, args, { cwd: app, encoding: "utf8", timeout: 600_000, shell: process.platform === "win32" });
+  const read = (rel) => readFileSync(join(app, rel), "utf8");
+
+  before(() => {
+    root = mkdtempSync(join(tmpdir(), "specpilot-e2e-existing-"));
+    app = join(root, "existing-app");
+    const nextVersion = JSON.parse(readFileSync(fileURLToPath(new URL("../packs/web-app/pack.json", import.meta.url)), "utf8")).versions["create-next-app"];
+    const res = spawnSync(
+      "pnpm",
+      ["dlx", `create-next-app@${nextVersion}`, app, "--ts", "--tailwind", "--eslint", "--app", "--use-pnpm", "--disable-git", "--no-agent-feedback", "--yes"],
+      { cwd: root, encoding: "utf8", timeout: 600_000, env: { ...process.env, CI: "1" }, shell: process.platform === "win32" },
+    );
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    for (const args of [["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-qm", "existing app"]]) sh("git", args);
+  });
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  test("detect: a Next.js app without a database fits partly, and nothing changes", () => {
+    const res = spawnSync(process.execPath, [CLI, "detect", "--json"], { cwd: app, encoding: "utf8" });
+    const { profile, fit } = JSON.parse(res.stdout);
+    assert.equal(profile.framework.label, "Next.js");
+    assert.equal(profile.database.length, 0);
+    assert.equal(fit.level, "partial");
+    assert.ok(fit.notes.some((n) => /No database found/.test(n)));
+    assert.equal(sh("git", ["status", "--porcelain"]).stdout.trim(), "");
+  });
+
+  test("adding it keeps every app file, records only what's there, and commits nothing", () => {
+    const res = spawnSync(process.execPath, [CLI, ".", "--extensions", "none", "--yes"], { cwd: app, encoding: "utf8", timeout: 600_000 });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout + res.stderr, /\/adopt-project/);
+    const changed = sh("git", ["diff", "--name-only"]).stdout.trim().split("\n").filter(Boolean);
+    assert.deepEqual(changed.filter((f) => ![".gitignore", "AGENTS.md"].includes(f)), [], `app files changed: ${changed}`);
+    assert.equal(sh("git", ["rev-list", "--count", "HEAD"]).stdout.trim(), "1");
+    for (const rel of [".claude/commands/adopt-project.md", ".specpilot/manifest.json", "CLAUDE.md"]) assert.ok(existsSync(join(app, rel)), rel);
+    const tech = read("docs/constitution/Tech.md");
+    assert.match(tech, /\| Database \/ backend \| TBD \|  \| Open \|/);
+    assert.doesNotMatch(tech, /Supabase/);
+    assert.doesNotMatch(tech, /\| Decided \|/);
+  });
+
+  test("running it again is refused, and update finds nothing to do", () => {
+    const again = spawnSync(process.execPath, [CLI, ".", "--yes"], { cwd: app, encoding: "utf8" });
+    assert.equal(again.status, 1);
+    assert.match(again.stdout + again.stderr, /already a Specpilot project/);
+    const update = spawnSync(process.execPath, [CLI, "update", "--yes", "--force"], { cwd: app, encoding: "utf8" });
+    assert.match(update.stdout + update.stderr, /Already up to date/);
+  });
+});
