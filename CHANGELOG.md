@@ -1,0 +1,24 @@
+# Changelog
+
+What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
+
+## 0.2.0 · 2026-12-10
+
+**The web app stack comes fully set up and decided.**
+
+- **Starter code** in every new project: Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, and a project README.
+- **The stack is recorded as Decided** in `docs/constitution/Tech.md`, with the exact installed versions, so `/plan-project` discovery covers the product, the data and outside services, not technologies.
+- **Pinned versions:** Next.js 16.5.1, shadcn 4.24.1, Supabase CLI 3.6.0, `@supabase/supabase-js` 2.120.0, `@supabase/ssr` 0.12.7, Zod 4.6.7 and the rest, plus the vendor skills at exact commits. Every project gets the same setup.
+- **`create-specpilot update`**: updates the workflow files you haven't changed, puts the new version of a file you edited into `.specpilot/incoming/` to merge, and never touches your app code, docs or settings. `--dry-run` shows what would change.
+- **VS Code:** the recommended extensions are installed by default.
+- **Checks** now include a production build (`pnpm build`).
+- **Removed** `BEST-SETUP.md` and the examples left over from the first project, a website.
+
+## 0.1.0 · 2026-12-10
+
+First release.
+
+- `npx create-specpilot` / `pnpm create specpilot`: pick what you're building (web app; mobile app and website coming soon), and it sets up a Next.js + Supabase app with shadcn/ui, Prettier, ESLint boundaries, agent skills and the Specpilot workflow, runs the checks and makes the first commit.
+- Can open Claude Code at the end and start `/plan-project`.
+- Works for agents: `--questions` and `--yes`.
+- Adds the workflow to an existing Next.js app without overwriting your files.

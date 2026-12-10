@@ -28,7 +28,8 @@
   },
   "files": [
     "dist",
-    "packs"
+    "packs",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=20.12"
