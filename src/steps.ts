@@ -7,6 +7,7 @@ import {
   copyFiles,
   ensureGitignore,
   PACKS_DIR,
+  projectPacks,
   recommendedExtensions,
   withoutFrameworkBlocks,
   workflowFiles,
@@ -41,7 +42,7 @@ export function workflowStep(mode: "new" | "existing"): Step {
         }
       }
 
-      const files = workflowFiles(ctx.pack ? [ctx.core.id, ctx.pack.id] : [ctx.core.id]);
+      const files = workflowFiles(projectPacks(ctx.pack?.id ?? null, ctx.language).map((p) => p.id));
       // An existing project's Tech.md starts blank: /adopt-project fills it from the code. A template's
       // Tech.md describes the template's starter app, which an existing project doesn't have.
       if (mode === "existing") files.set(TECH_MD, join(PACKS_DIR, "core/files", TECH_MD));
@@ -136,6 +137,7 @@ export function manifestStep(version: string): Step {
           specpilot: version,
           type: ctx.pack?.id ?? null,
           stack: ctx.stackId,
+          language: ctx.language,
           createdAt: new Date().toISOString(),
           projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack?.projectOwned ?? [])],
         },

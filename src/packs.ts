@@ -19,6 +19,8 @@ export interface Stack {
 
 export interface Pack {
   id: string;
+  /** "language": a language pack (lang-sr), added on top of the others; never in the menu. */
+  kind?: "language";
   label: string;
   hint?: string;
   description?: string;
@@ -31,6 +33,14 @@ export interface Pack {
   gitignore?: string[];
   vendorSkills?: { source: string; ref?: string; skills: string[] }[];
   editorExtensions?: Extension[];
+}
+
+export type Language = "en" | "sr";
+export const LANGUAGES: Language[] = ["en", "sr"];
+
+/** The packs a project is built from, in order: core, the template, the language. Later ones win. */
+export function projectPacks(template: string | null, language: Language | undefined): Pack[] {
+  return [loadPack("core"), ...(template ? [loadPack(template)] : []), ...(language === "sr" ? [loadPack("lang-sr")] : [])];
 }
 
 export type Extension = { id: string; label: string; hint?: string };
@@ -52,7 +62,8 @@ export function loadPack(id: string): Pack {
 export function loadProjectTypes(): Pack[] {
   const ids = readdirSync(PACKS_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && d.name !== "core" && existsSync(join(PACKS_DIR, d.name, "pack.json")))
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .filter((id) => loadPack(id).kind !== "language");
   const rank = (id: string) => (MENU_ORDER.includes(id) ? MENU_ORDER.indexOf(id) : MENU_ORDER.length);
   return ids.sort((a, b) => rank(a) - rank(b)).map(loadPack);
 }
@@ -157,6 +168,8 @@ export interface Manifest {
   specpilot: string;
   /** The template's pack (e.g. web-app), or null for a project without a template. */
   type: string | null;
+  /** The language the agents talk to the owner in: "en" (missing in older projects) or "sr". */
+  language?: Language;
   stack: string | null;
   createdAt: string;
   updatedAt?: string;

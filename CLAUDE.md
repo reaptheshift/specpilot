@@ -34,6 +34,8 @@ packs/
     scaffold/               starter app code, copied once into new projects: src/lib/supabase/*,
                             src/proxy.ts, src/lib/env.ts, src/lib/logger.ts, README.md ({{name}})
   mobile-app/, website/     pack.json only, status "coming-soon": shown in the menu, not selectable
+  lang-sr/                  a language pack ("kind": "language", never in the menu): the rule that makes the
+                            agents talk to the owner in Serbian; added with --language sr, kept by update
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
   index.ts                  argument parsing; the flows: create (template or none), add to an existing
                             project, update
@@ -76,6 +78,7 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 - **No `src/features/` folders at setup**: the rules say feature names are never invented.
 - **No automatic npm publishing from GitHub** for now. The owner publishes by hand.
 - The name stays **Specpilot**; the tagline is **spec-driven agentic development**.
+- **Languages:** the agents talk to the owner in English or Serbian (the `lang-sr` pack). Code, commits and `docs/` stay in English. The CLI's own text is English only for now; translating it is a separate piece of work.
 
 ## Existing projects
 

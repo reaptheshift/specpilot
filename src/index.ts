@@ -6,10 +6,22 @@ import { parseArgs } from "node:util";
 import pc from "picocolors";
 import type { Ctx, Step } from "./context.js";
 import { findVSCode } from "./editors.js";
-import { loadPack, loadProjectTypes, MANIFEST_PATH, PACKAGE_ROOT, readManifest, recommendedExtensions, type Pack, type Stack } from "./packs.js";
+import {
+  LANGUAGES,
+  loadPack,
+  loadProjectTypes,
+  MANIFEST_PATH,
+  PACKAGE_ROOT,
+  projectPacks,
+  readManifest,
+  recommendedExtensions,
+  type Language,
+  type Pack,
+  type Stack,
+} from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOptions, typeOptions } from "./questions.js";
 import { saveTranscript, tail, tryRunSync, which } from "./run.js";
-import { banner, mint, printHandoff, sky, violet } from "./ui.js";
+import { banner, copyToClipboard, mint, printHandoff, sky, violet } from "./ui.js";
 import {
   checksStep,
   commitStep,
@@ -34,6 +46,7 @@ ${violet("Usage")}
   ${sky("npx create-specpilot@latest update")} [directory] take this version's workflow into a project
 
 ${violet("Options")}
+  --language <en|sr>     the language the agents talk to you in: en (default) | sr (Serbian)
   --no-template          start without a template: any language or framework, chosen while planning
                          (the default when adding Specpilot to an existing project)
   --type <id>            a template: web-app (mobile-app and website are coming soon)
@@ -69,20 +82,16 @@ function inspectTarget(target: string): TargetState {
   if (target === root || target.startsWith(root + sep)) {
     return { kind: "invalid", reason: "That's inside Specpilot's own folder. Create your project somewhere else." };
   }
-  if (!existsSync(target)) return newFolder(target);
+  if (!existsSync(target)) return { kind: "new" };
   if (!statSync(target).isDirectory()) return { kind: "invalid", reason: `${target} is a file, not a folder.` };
   if (existsSync(join(target, MANIFEST_PATH))) {
     return { kind: "invalid", reason: "That's already a Specpilot project. To take a newer workflow into it, run: npx create-specpilot@latest update" };
   }
   const entries = readdirSync(target).filter((e) => !IGNORABLE.has(e));
-  return entries.length === 0 ? newFolder(target) : { kind: "existing" };
+  return entries.length === 0 ? { kind: "new" } : { kind: "existing" };
 }
 
-function newFolder(target: string): TargetState {
-  return NAME_RE.test(basename(target))
-    ? { kind: "new" }
-    : { kind: "invalid", reason: "Use lowercase letters, digits, '-', '_' or '.' for the folder name (it becomes the package name), e.g. my-app." };
-}
+const NAME_HINT = "Use lowercase letters, digits, '-', '_' or '.' for the folder name (the template makes it the package name), e.g. my-app.";
 
 /** The git repository that would contain the target, if any. */
 function enclosingRepo(target: string): string | null {
@@ -134,6 +143,25 @@ function checkTools(template: boolean): { hasGit: boolean } {
   if (major < 20 || (major === 20 && minor < 12)) fail(`Specpilot needs Node.js 20.12 or newer (you have ${process.versions.node}).`);
   if (template && !which("pnpm")) fail("The template uses pnpm. Install it with `corepack enable pnpm` (or `npm install -g pnpm`), then run this again.");
   return { hasGit: Boolean(which("git")) };
+}
+
+/** The language the agents talk to the owner in. Specpilot's own messages stay in English for now. */
+async function chooseLanguage(args: Args, interactive: boolean): Promise<Language> {
+  if (args.language) {
+    if (!LANGUAGES.includes(args.language as Language)) fail(`Unknown language "${args.language}". Available: ${LANGUAGES.join(", ")}.`);
+    return args.language as Language;
+  }
+  if (!interactive) return "en";
+  return ask(
+    p.select<Language>({
+      message: "Which language should the agents talk to you in?",
+      options: [
+        { value: "en", label: "English" },
+        { value: "sr", label: "Srpski", hint: "latinica, ekavica, jednostavan jezik; kod i dokumenti ostaju na engleskom" },
+      ],
+      initialValue: "en",
+    }),
+  );
 }
 
 type Template = { pack: Pack; stack: Stack } | null;
@@ -202,6 +230,7 @@ async function chooseExtensions(args: Args, template: Template, interactive: boo
 }
 
 type Args = {
+  language?: string;
   "no-template"?: boolean;
   type?: string;
   stack?: string;
@@ -214,48 +243,37 @@ type Args = {
 };
 
 async function create(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
-  // A folder that already has files is an existing project: add Specpilot to it.
-  if (dirArg && inspectTarget(resolve(dirArg)).kind === "existing") return addToExisting(args, resolve(dirArg), interactive);
-  // Run with no folder inside a project's own repository: offer to add Specpilot to it, not to nest a new one.
-  if (!dirArg && interactive && isRepoRoot(process.cwd()) && inspectTarget(process.cwd()).kind === "existing") {
-    const where = await ask(
-      p.select({
-        message: `You're in ${basename(process.cwd())}, a project with files. What do you want to do?`,
-        options: [
-          { value: "existing", label: `Add Specpilot to ${basename(process.cwd())}`, hint: "your code isn't touched" },
-          { value: "new", label: "Create a new project in a folder inside it" },
-        ],
-      }),
-    );
-    if (where === "existing") return addToExisting(args, process.cwd(), interactive, true);
-  }
+  // 1. The language the agents talk to you in.
+  const language = await chooseLanguage(args, interactive);
 
-  // 1. A template, or the workflow on its own?
-  const template = await chooseTemplate(args, interactive, "new");
-  const { hasGit } = checkTools(template !== null);
-
-  // 3. Where?
+  // 2. Where? Empty means this folder. A folder with files is an existing project.
   let dirInput = dirArg;
   if (!dirInput) {
-    if (!interactive) fail(`Give the project folder as the first argument, e.g. npx create-specpilot@latest ${DEFAULT_DIR} --yes`);
+    if (!interactive) fail(`Give the project folder as the first argument (. for this folder), e.g. npx create-specpilot@latest ${DEFAULT_DIR} --yes`);
     dirInput = await ask(
       p.text({
-        message: "What should the project folder be called?",
-        placeholder: DEFAULT_DIR,
-        defaultValue: DEFAULT_DIR,
+        message: `Where should the project go? ${pc.dim(`(a new folder's name, or leave empty to use this folder: ${basename(process.cwd())})`)}`,
+        placeholder: `${DEFAULT_DIR}, or empty for this folder`,
+        defaultValue: ".",
         validate: (v) => {
-          const state = inspectTarget(resolve(v || DEFAULT_DIR));
-          if (state.kind === "existing") return "That folder already has files. To add Specpilot to it, run this inside it: npx create-specpilot@latest .";
+          const state = inspectTarget(resolve(v || "."));
           return state.kind === "invalid" ? state.reason : undefined;
         },
       }),
     );
   }
-  const target = resolve(dirInput || DEFAULT_DIR);
+  const target = resolve(dirInput || ".");
   const state = inspectTarget(target);
   if (state.kind === "invalid") fail(state.reason);
-  if (state.kind === "existing") return addToExisting(args, target, interactive);
+  if (state.kind === "existing") return addToExisting(args, target, interactive, language);
   const shown = relative(process.cwd(), target) || ".";
+
+  // 3. A template, or the workflow on its own?
+  const template = await chooseTemplate(args, interactive, "new");
+  if (template && !NAME_RE.test(basename(target))) {
+    fail(`${NAME_HINT}${shown === "." ? " Rename this folder, or give a new folder's name instead." : ""}`);
+  }
+  const { hasGit } = checkTools(template !== null);
 
   // Git: the project is its own repository, unless it sits inside another one.
   const repo = hasGit ? enclosingRepo(target) : null;
@@ -280,7 +298,8 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     p.note(
       [
         `${pc.dim("Template")}   ${template ? `${template.pack.label} · ${template.stack.label}` : "none: you choose the technology while planning"}`,
-        `${pc.dim("Folder")}     ${shown}`,
+        `${pc.dim("Folder")}     ${shown === "." ? `this folder (${basename(target)})` : shown}`,
+        `${pc.dim("Agents")}     talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         `${pc.dim("Extensions")} ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
         `${pc.dim("Git")}        ${gitPlan === "init" ? "new repository + first commit" : gitPlan === "commit" ? "first commit" : "no"}`,
       ].join("\n"),
@@ -297,6 +316,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     core: loadPack("core"),
     pack: template?.pack ?? null,
     stackId: template?.stack.id ?? null,
+    language,
     installed: [],
     warnings: [],
   };
@@ -322,40 +342,24 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
 
   p.outro(`${mint("Done.")} ${pc.bold(shown === "." ? "Your project" : shown)} is ready.`);
   const idea = args.idea?.trim();
+  const prompt = idea ? `/plan-project ${idea}` : "/plan-project";
   printHandoff({
-    prompt: idea ? `/plan-project ${idea}` : "/plan-project",
+    prompt,
+    copied: interactive && copyToClipboard(prompt),
     promptHint: idea
       ? "Claude starts discovery from your idea: it asks you about it, then writes the plan."
       : "Claude asks you to describe the project, then runs discovery with you and writes the plan.",
     folder: shown === "." ? null : shown,
-    commands: [
-      {
-        title: "Then, in Claude Code",
-        items: [
-          ["/plan-status", "where the plan stands and what's next"],
-          ["/plan-milestone M01", "plan a milestone into tasks, once the plan is approved"],
-          ["/autopilot M01", "build it: implement, verify, rework, tasks in parallel"],
-          ["/qa M01", "walk through your own check of what was built"],
-        ],
-      },
-      {
-        title: "In the terminal",
-        items: [
-          ...(template ? ([["pnpm dev", "run the app (fill in .env.local first)"]] as [string, string][]) : []),
-          ["node .claude/tooling/plan-view/server.mjs", "watch the agents build a milestone, live"],
-          ["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"],
-        ],
-      },
-    ],
+    commands: commandGroups(template !== null, false),
     guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
   });
 }
 
 /** Adds Specpilot to a project that already exists, whatever it's built with, and hands over to /adopt-project. */
-async function addToExisting(args: Args, target: string, interactive: boolean, confirmed = false): Promise<void> {
+async function addToExisting(args: Args, target: string, interactive: boolean, language: Language): Promise<void> {
   checkTools(false);
   const shown = relative(process.cwd(), target) || ".";
-  if (interactive && !confirmed) {
+  if (interactive) {
     const go = await ask(
       p.confirm({ message: `${shown === "." ? "This folder" : shown} already has files. Add Specpilot to this existing project?` }),
       "Cancelled. Nothing changed.",
@@ -400,6 +404,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, c
           : "Template    none: /adopt-project sets up rules and checks that fit your code",
         "Keeps       every file you already have; your code isn't touched",
         `Extensions  ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
+        `Agents      talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         "Git         nothing is committed: you review the changes first",
       ].join("\n"),
       "Ready to add Specpilot",
@@ -415,6 +420,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, c
     core: loadPack("core"),
     pack: template?.pack ?? null,
     stackId: template?.stack.id ?? null,
+    language,
     installed: [],
     warnings: [],
   };
@@ -435,29 +441,50 @@ async function addToExisting(args: Args, target: string, interactive: boolean, c
   printHandoff({
     first: [["Review what Specpilot added, then commit it", shown === "." ? "git status" : `git -C ${shown} status`]],
     prompt: "/adopt-project",
+    copied: interactive && copyToClipboard("/adopt-project"),
     promptHint: "Claude reads the code, writes the docs as the project is today, lists the gaps and asks how far to align.",
     folder: shown === "." ? null : shown,
-    commands: [
-      {
-        title: "Then, in Claude Code",
-        items: [
-          ["/plan-project <what's next>", "plan what you want to build next"],
-          ["/plan-status", "where the plan stands and what's next"],
-        ],
-      },
-      {
-        title: "In the terminal",
-        items: [["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"]],
-      },
-    ],
+    commands: commandGroups(template !== null, true),
     guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
   });
 }
 
-/** The folder is the top of a git repository. */
-function isRepoRoot(dir: string): boolean {
-  const top = tryRunSync("git", ["rev-parse", "--show-toplevel"], dir);
-  return top !== null && resolve(top) === resolve(dir);
+/** What you can do once the project is set up, in the order you'll need it. */
+function commandGroups(template: boolean, existing: boolean): { title: string; items: [string, string][] }[] {
+  return [
+    {
+      title: "Plan",
+      items: [
+        existing
+          ? ["/plan-project <what's next>", "plan what you want to build next: questions, docs, milestones"]
+          : ["/plan-project", "plan the project with you: questions, docs, milestones"],
+        ["/plan-milestone M01", "split a milestone into tasks, after the plan is approved"],
+        ["/plan-status", "where everything stands and what to run next"],
+      ],
+    },
+    {
+      title: "Build",
+      items: [
+        ["/autopilot M01", "build a whole milestone on its own: each task built, checked, fixed, committed"],
+        ["/implement T001", "build one task, to follow along step by step"],
+      ],
+    },
+    {
+      title: "Check",
+      items: [
+        ["/verify-milestone M01", "an independent check of the whole milestone"],
+        ["/qa M01", "you try what was built, with step-by-step instructions"],
+      ],
+    },
+    {
+      title: "In the terminal",
+      items: [
+        ...(template ? ([["pnpm dev", "run the app (fill in .env.local first)"]] as [string, string][]) : []),
+        ["node .claude/tooling/plan-view/server.mjs", "watch the agents build a milestone, live"],
+        ["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"],
+      ],
+    },
+  ];
 }
 
 /** package.json lists the package as a dependency. */
@@ -478,7 +505,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). To add Specpilot to it, run: npx create-specpilot@latest ${shown}`);
   }
   const pack = manifest.type ? loadPack(manifest.type) : null;
-  const packs = pack ? [loadPack("core"), pack] : [loadPack("core")];
+  const packs = projectPacks(manifest.type, manifest.language);
   p.log.info(`${shown}: Specpilot ${manifest.specpilot} → ${VERSION} (${pack ? pack.label : "no template"})`);
 
   const plan = planUpdate(target, manifest, packs);
@@ -489,6 +516,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     core: packs[0],
     pack,
     stackId: manifest.stack ?? null,
+    language: manifest.language ?? "en",
     installed: [],
     warnings: [],
   };
@@ -561,6 +589,7 @@ async function main(): Promise<void> {
     parsed = parseArgs({
       allowPositionals: true,
       options: {
+        language: { type: "string" },
         "no-template": { type: "boolean" },
         type: { type: "string" },
         stack: { type: "string" },

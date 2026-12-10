@@ -17,6 +17,7 @@ const GIT_ENV = {
 const cli = (args, cwd = tmpdir()) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env: GIT_ENV });
 const git = (cwd, ...args) => spawnSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV });
 const out = (res) => res.stdout + res.stderr;
+const byIdOf = (q) => Object.fromEntries(q.questions.map((x) => [x.id, x]));
 const scratch = () => mkdtempSync(join(tmpdir(), "specpilot-test-"));
 
 /** A small existing project that isn't JavaScript, committed in its own repository. */
@@ -36,11 +37,12 @@ test("--help and --version", () => {
   assert.match(cli(["--version"]).stdout, /^\d+\.\d+\.\d+/);
 });
 
-test("--questions starts with the template choice, then web app as the only available type", () => {
+test("--questions asks the language and the folder first, then the template, with web app as the only available type", () => {
   const res = cli(["--questions"]);
   assert.equal(res.status, 0);
   const q = JSON.parse(res.stdout);
-  assert.deepEqual(q.questions.map((x) => x.id), ["template", "type", "stack", "directory", "extensions"]);
+  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "template", "type", "stack", "extensions"]);
+  assert.deepEqual(byIdOf(q).language.options.map((o) => o.value), ["en", "sr"]);
   const byId = Object.fromEntries(q.questions.map((x) => [x.id, x]));
   assert.deepEqual(byId.template.options.map((o) => o.value), ["template", "none"]);
   assert.deepEqual(
@@ -59,6 +61,7 @@ test("refuses what it can't build, before touching anything", () => {
     [["app", "--type", "nope", "--yes"], /Unknown type/],
     [["app", "--stack", "nope", "--yes"], /Unknown stack/],
     [["app", "--no-template", "--type", "web-app", "--yes"], /not both/],
+    [["app", "--language", "fr", "--yes"], /Unknown language/],
     [["--yes"], /first argument/],
     [["My App", "--yes"], /lowercase/],
   ];
@@ -133,4 +136,25 @@ test("an existing project: refuses the Next.js template without Next.js, uncommi
   assert.equal(noGit.status, 1);
   assert.match(out(noGit), /isn't in a git repository/);
   assert.equal(existsSync(join(dir, ".specpilot")) || existsSync(join(plain, ".specpilot")), false);
+});
+
+test("builds in the current folder when it's empty, and Serbian adds the language rule", () => {
+  const dir = scratch();
+  const res = cli([".", "--no-template", "--language", "sr", "--extensions", "none", "--yes"], dir);
+  assert.equal(res.status, 0, out(res));
+  assert.ok(existsSync(join(dir, "AGENTS.md")), "built in the folder itself, not a subfolder");
+  assert.doesNotMatch(out(res), /cd \S+ && claude/, "no cd: the project is the current folder");
+  assert.match(out(res), /claude "\/plan-project"/);
+  assert.match(readFileSync(join(dir, ".claude/rules/language.md"), "utf8"), /ekavian/);
+  const manifest = JSON.parse(readFileSync(join(dir, ".specpilot/manifest.json"), "utf8"));
+  assert.equal(manifest.language, "sr");
+  assert.ok(manifest.files[".claude/rules/language.md"], "the language rule is tracked, so update keeps it current");
+
+  const update = cli(["update", "--yes"], dir);
+  assert.equal(update.status, 0, out(update));
+  assert.match(out(update), /Already up to date/);
+
+  const english = scratch();
+  assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], english).status, 0);
+  assert.equal(existsSync(join(english, ".claude/rules/language.md")), false);
 });

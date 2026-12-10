@@ -1,0 +1,6 @@
+{
+  "id": "lang-sr",
+  "kind": "language",
+  "label": "Srpski",
+  "description": "The agents talk with the owner in Serbian: Latin script, ekavian, standard words, plain language. Added when the owner picks Serbian at setup."
+}

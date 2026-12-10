@@ -69,6 +69,26 @@ export function questionsForAgents(types: Pack[], version: string) {
   const extensions = recommendedExtensions(core, available[0] ?? null);
   const questions: Question[] = [
     {
+      id: "language",
+      flag: "--language",
+      message: "Which language should the agents talk to you in?",
+      kind: "select",
+      options: [
+        { value: "en", label: "English", recommended: true },
+        { value: "sr", label: "Srpski", hint: "Serbian: Latin script, ekavian, plain language; code and docs stay in English" },
+      ],
+      default: "en",
+      note: "Ask it in English and in Serbian. Serbian adds a rule that makes every agent talk to the user in Serbian. Specpilot's own messages stay in English.",
+    },
+    {
+      id: "directory",
+      flag: "<directory> (first argument)",
+      message: "Where should the project go? (a new folder's name, or empty for this folder)",
+      kind: "text",
+      default: ".",
+      note: "A new folder's name (created next to where the command runs), or '.' for the current folder. An empty folder becomes a new project. A folder that already has files is an existing project: follow the existingProject steps instead of the rest of these questions. With a template, the folder name becomes the package name: lowercase letters, digits, '-', '_' or '.'. The folder is the user's own git repository.",
+    },
+    {
       id: "template",
       flag: "--no-template for none; --type and --stack for a template",
       message: "Start from a template?",
@@ -96,14 +116,6 @@ export function questionsForAgents(types: Pack[], version: string) {
       note: "Only with a template. One stack exists today; tell the user it's the recommended and only option rather than asking.",
     },
     {
-      id: "directory",
-      flag: "<directory> (first argument)",
-      message: "What should the project folder be called?",
-      kind: "text",
-      default: DEFAULT_DIR,
-      note: "A new or empty folder, created next to where the command runs. Lowercase letters, digits, '-', '_' or '.'. It becomes the package name and the user's own git repository.",
-    },
-    {
       id: "extensions",
       flag: "--extensions",
       message: "Install the recommended VS Code extensions?",
@@ -121,18 +133,18 @@ export function questionsForAgents(types: Pack[], version: string) {
     instructions: [
       "Ask the user each question below in order, one at a time, showing the options with their hints. Skip type and stack when the user chose no template.",
       "Then run, from the folder where the project should be created:",
-      "  with a template:    npx create-specpilot@latest <directory> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
-      "  without a template: npx create-specpilot@latest <directory> --no-template --extensions <all|none|ids> --yes",
+      "  with a template:    npx create-specpilot@latest <directory> --language <en|sr> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
+      "  without a template: npx create-specpilot@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --yes",
       "With a template it takes about 1-3 minutes and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
       "With a template, the stack is fully set up and recorded as decided (Next.js, Supabase, shadcn/ui, the folder structure, rules and skills), so don't ask the user about technologies here: /plan-project covers the product, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
-      "When it finishes, relay its warnings, then tell the user to open the project folder in VS Code with Claude Code and run /plan-project followed by a description of their project.",
+      "It only sets the project up; it never starts Claude Code. When it finishes, relay its warnings and its Next steps: open the project folder in VS Code with Claude Code and run /plan-project (optionally followed by a description of the project).",
     ],
     questions,
     existingProject: [
       "To add Specpilot to a project that already exists, in any language (when the user says adopt, add Specpilot to this project, or similar), don't ask the questions above. Instead:",
       "1. Work in the project's root folder. Make sure it's a git repository with a clean working tree: commit or stash with the user's OK.",
-      "2. Ask the user: no template (recommended: /adopt-project learns the code and sets up rules that fit it) or the Next.js + Supabase template's rules and skills (only for a Next.js app; its starter app is never added). Ask about the VS Code extensions.",
-      "3. Run: npx create-specpilot@latest . --yes --extensions <all|none> and --no-template, or --type web-app --stack nextjs-supabase for the template. It adds the workflow files, keeps every existing file, never changes code and commits nothing.",
+      "2. Ask the user which language the agents should talk to them in (English or Serbian). Then: no template (recommended: /adopt-project learns the code and sets up rules that fit it) or the Next.js + Supabase template's rules and skills (only for a Next.js app; its starter app is never added). Ask about the VS Code extensions.",
+      "3. Run: npx create-specpilot@latest . --yes --language <en|sr> --extensions <all|none> and --no-template, or --type web-app --stack nextjs-supabase for the template. It adds the workflow files, keeps every existing file, never changes code and commits nothing.",
       "4. Show the user `git status`, and commit with their OK.",
       "5. Then run /adopt-project in Claude Code (or tell the user to): it reads the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps and lets the user choose how far to align. It never rewrites code by itself.",
     ],

@@ -48,9 +48,15 @@ pnpm create specpilot
   <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and shows the prompt to paste into Claude Code" width="100%">
 </p>
 
-The first question is whether to start from a template (see [below](#with-or-without-a-template)). With the Next.js + Supabase template it takes about a minute.
+It asks, in this order:
 
-Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists the commands that come after (`/plan-status`, `/plan-milestone`, `/autopilot`, `/qa`).
+1. **The language the agents talk to you in:** English, or Serbian (*srpski*: Latin script, ekavian, plain language; code and docs stay in English).
+2. **Where the project goes:** a new folder's name, or leave it empty to use the folder you're in. An empty folder becomes a new project; a folder with files is an existing project ([below](#already-have-a-project)).
+3. **Whether to start from a template** ([below](#with-or-without-a-template)), then the VS Code extensions.
+
+With the Next.js + Supabase template it takes about a minute.
+
+Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`; it's already on your clipboard), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
 
 **You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
@@ -65,7 +71,7 @@ Either way you get the same spec-driven workflow: milestones, objectives and tas
 
 ### Where your project goes
 
-Run the command in the folder where you keep your projects. It creates `my-app/` there as a **standalone project with its own git repository** that you push to your own GitHub. You don't clone this repository, and your project doesn't stay linked to it: the workflow files are copied into the project. `.specpilot/manifest.json` records which version created it.
+Run the command in the folder where you keep your projects, and it creates `my-app/` there. Or make an empty folder first, open it, and leave the folder question empty: the project is built right in it. Either way it's a **standalone project with its own git repository** that you push to your own GitHub. You don't clone this repository, and your project doesn't stay linked to it: the workflow files are copied into the project. `.specpilot/manifest.json` records which version created it.
 
 ### Let your agent set it up
 
@@ -80,6 +86,7 @@ The agent gets the same questions as JSON, asks you each one, and runs the insta
 
 ```sh
 npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --extensions all --yes
+npx create-specpilot@latest . --language sr --no-template --yes             # in this folder, agents talk in Serbian
 npx create-specpilot@latest my-tool --no-template --extensions all --yes    # without a template
 ```
 

@@ -1,4 +1,4 @@
-import type { Pack } from "./packs.js";
+import type { Language, Pack } from "./packs.js";
 
 export interface Ctx {
   /** Absolute path of the project folder. */
@@ -11,6 +11,8 @@ export interface Ctx {
   /** The template's pack, or null for a project without a template (core only). */
   pack: Pack | null;
   stackId: string | null;
+  /** The language the agents talk to the owner in. */
+  language: Language;
   /** Project-relative paths written from the packs, recorded in the manifest. */
   installed: string[];
   /** Non-fatal problems, listed at the end. */

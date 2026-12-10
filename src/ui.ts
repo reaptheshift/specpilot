@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import pc from "picocolors";
 
@@ -50,6 +51,8 @@ export interface Handoff {
   first?: [string, string][];
   /** What to paste into Claude Code. */
   prompt: string;
+  /** The prompt is already on the clipboard. */
+  copied: boolean;
   /** One line on what the prompt starts. */
   promptHint: string;
   /** The folder to `cd` into for the terminal command, or null when it's the current one. */
@@ -76,22 +79,45 @@ export function printHandoff(h: Handoff): void {
   out.push("");
   out.push(pc.bold(violet(h.prompt)));
   out.push("");
+  if (h.copied) out.push(`  ${mint("✓")} ${pc.dim("Already copied to your clipboard: paste it with")} ${process.platform === "darwin" ? "⌘V" : "Ctrl+V"}${pc.dim(".")}`);
   out.push(`  ${pc.dim(h.promptHint)}`);
   out.push("");
   out.push(`  Or start Claude Code with it from this terminal:`);
   out.push("");
   const cd = h.folder ? `cd ${quotePath(h.folder)} && ` : "";
   out.push(pc.bold(sky(`${cd}claude ${shellQuote(h.prompt)}`)));
+  // One column for the descriptions; a group with a long command lines up on its own.
+  const width = Math.max(...h.commands.flatMap((g) => g.items.map(([cmd]) => cmd.length)).filter((n) => n <= 30)) + 3;
+  const groupWidth = (items: [string, string][]) => Math.max(width, ...items.map(([cmd]) => cmd.length + 3));
+  out.push("");
+  out.push(`  ${pc.dim("What you can run later, in Claude Code:")}`);
   for (const group of h.commands) {
-    const width = Math.max(...group.items.map(([cmd]) => cmd.length)) + 3;
     out.push("");
     out.push(`  ${pc.bold(group.title)}`);
-    for (const [cmd, what] of group.items) out.push(`    ${sky(cmd.padEnd(width))}${pc.dim(what)}`);
+    const w = groupWidth(group.items);
+    for (const [cmd, what] of group.items) out.push(`    ${sky(cmd.padEnd(w))}${pc.dim(what)}`);
   }
   out.push("");
   out.push(`  ${pc.dim("How the workflow runs:")} ${h.guide}`);
   out.push("");
+  out.push(`  ${violet("✦")} ${pc.bold("Happy building!")}`);
+  out.push("");
   console.log(out.join("\n"));
+}
+
+/** Puts text on the system clipboard. Returns false where no clipboard tool is available. */
+export function copyToClipboard(text: string): boolean {
+  const tools: [string, string[]][] =
+    process.platform === "darwin"
+      ? [["pbcopy", []]]
+      : process.platform === "win32"
+        ? [["clip", []]]
+        : [["wl-copy", []], ["xclip", ["-selection", "clipboard"]], ["xsel", ["--clipboard", "--input"]]];
+  for (const [cmd, args] of tools) {
+    const res = spawnSync(cmd, args, { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: 2000 });
+    if (res.status === 0) return true;
+  }
+  return false;
 }
 
 function quotePath(path: string): string {

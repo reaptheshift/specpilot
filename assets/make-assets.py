@@ -58,10 +58,11 @@ lines = [  # (delay seconds, [(text, color, bold)])
  (1.6, [("│   ", V, 0), ("Spec-driven agentic development, set up in a minute", T, 0), (" │", V, 0)]),
  (1.6, [("╰───────────────────────────────────────────────────────╯", V, 0)]),
  (2.0, [("┌  ", D, 0), ("Set up a project", V, 0)]),
- (2.4, [("◇  ", G, 0), ("Start from a template?  ", B, 0), ("From a template", D, 0), ("   (or without: any language)", F, 0)]),
- (2.9, [("◇  ", G, 0), ("What are we building today?  ", B, 0), ("Web app", D, 0), ("   (mobile app, website: soon)", F, 0)]),
- (3.4, [("◇  ", G, 0), ("Which stack?  ", B, 0), ("Next.js + Supabase", D, 0)]),
- (3.9, [("◇  ", G, 0), ("Project folder?  ", B, 0), ("my-app", D, 0)]),
+ (2.3, [("◇  ", G, 0), ("Which language should the agents talk to you in?  ", B, 0), ("English", D, 0), ("   (or Srpski)", F, 0)]),
+ (2.7, [("◇  ", G, 0), ("Where should the project go?  ", B, 0), ("my-app", D, 0), ("   (empty: this folder)", F, 0)]),
+ (3.1, [("◇  ", G, 0), ("Start from a template?  ", B, 0), ("From a template", D, 0), ("   (or without: any language)", F, 0)]),
+ (3.5, [("◇  ", G, 0), ("What are we building today?  ", B, 0), ("Web app", D, 0), ("   (mobile app, website: soon)", F, 0)]),
+ (3.9, [("◇  ", G, 0), ("Which stack?  ", B, 0), ("Next.js + Supabase", D, 0)]),
  (4.4, [("◇  ", G, 0), ("VS Code extensions?  ", B, 0), ("Prettier, Tailwind CSS IntelliSense +8", D, 0)]),
  (5.0, [("◆  ", G, 0), ("Create the Next.js app ", T, 0), ("(Next.js 16)", D, 0)]),
  (5.6, [("◆  ", G, 0), ("Add shadcn/ui, Supabase, Prettier, ESLint boundaries and Zod", T, 0)]),
@@ -74,8 +75,10 @@ lines = [  # (delay seconds, [(text, color, bold)])
  (9.0, [("  1. ", V, 0), ("Open the project in VS Code and start Claude Code there", T, 0)]),
  (9.0, [("  2. ", V, 0), ("Paste this prompt into Claude Code:", T, 0)]),
  (9.6, [("/plan-project", V, 1)]),
+ (9.6, [("  ✓ ", M, 0), ("Already copied to your clipboard: paste it with ⌘V.", D, 0)]),
  (10.2, [("  Or start Claude Code with it from this terminal:", T, 0)]),
  (10.2, [('cd my-app && claude "/plan-project"', S, 1)]),
+ (10.8, [("  ✦ ", V, 0), ("Happy building!", B, 1)]),
 ]
 cycle = 17.0
 TW, LH, top, left = 880, 23, 64, 26
