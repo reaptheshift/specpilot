@@ -135,3 +135,7 @@ pnpm build
 node dist/index.js ../some-test-app        # run the CLI from source
 pnpm pack                                  # the tarball npm would publish
 ```
+
+## License
+
+[MIT](LICENSE): free to use, change and share, including in commercial and client work.
