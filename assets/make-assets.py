@@ -75,7 +75,6 @@ lines = [  # (delay seconds, [(text, color, bold)])
  (9.0, [("  1. ", V, 0), ("Open the project in VS Code and start Claude Code there", T, 0)]),
  (9.0, [("  2. ", V, 0), ("Paste this prompt into Claude Code:", T, 0)]),
  (9.6, [("/plan-project", V, 1)]),
- (9.6, [("  ✓ ", M, 0), ("Already copied to your clipboard: paste it with ⌘V.", D, 0)]),
  (10.2, [("  Or start Claude Code with it from this terminal:", T, 0)]),
  (10.2, [('cd my-app && claude "/plan-project"', S, 1)]),
  (10.8, [("  ✦ ", V, 0), ("Happy building!", B, 1)]),

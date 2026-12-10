@@ -45,6 +45,9 @@ src/                        the CLI (TypeScript → dist/, which is generated an
   steps.ts                  shared steps: workflow copy, checks, manifest, commit, extensions
   packs.ts                  pack loading, file maps, hashing, manifest
   update.ts                 the update plan and how it's applied
+  remove.ts                 remove: deletes only installed files nobody changed, keeps Next.js's AGENTS.md block
+  version.ts                the newest version on npm (1.5 s, never blocks; off in CI and with
+                            SPECPILOT_SKIP_UPDATE_CHECK), version comparison
   questions.ts              the questions, also as JSON for agents (--questions)
 test/                       cli and update tests (fast, incl. no-template and existing projects); e2e: a
                             template project and an existing Next.js app (SPECPILOT_E2E=1)

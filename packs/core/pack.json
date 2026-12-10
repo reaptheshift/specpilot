@@ -16,6 +16,11 @@
   ],
   "editorExtensions": [
     {
+      "id": "anthropic.claude-code",
+      "label": "Claude Code for VS Code",
+      "hint": "Claude Code in the editor: paste the prompt there"
+    },
+    {
       "id": "PKief.material-icon-theme",
       "label": "Material Icon Theme",
       "hint": "file icons"

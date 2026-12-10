@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import pc from "picocolors";
 
@@ -51,8 +50,8 @@ export interface Handoff {
   first?: [string, string][];
   /** What to paste into Claude Code. */
   prompt: string;
-  /** The prompt is already on the clipboard. */
-  copied: boolean;
+  /** The `claude` command is on PATH; if not, say where to get it. */
+  hasClaude: boolean;
   /** One line on what the prompt starts. */
   promptHint: string;
   /** The folder to `cd` into for the terminal command, or null when it's the current one. */
@@ -79,13 +78,17 @@ export function printHandoff(h: Handoff): void {
   out.push("");
   out.push(pc.bold(violet(h.prompt)));
   out.push("");
-  if (h.copied) out.push(`  ${mint("✓")} ${pc.dim("Already copied to your clipboard: paste it with")} ${pasteKeys()}${pc.dim(".")}`);
   out.push(`  ${pc.dim(h.promptHint)}`);
   out.push("");
   out.push(`  Or start Claude Code with it from this terminal:`);
   out.push("");
   const cd = h.folder ? `cd ${quotePath(h.folder)} && ` : "";
   out.push(pc.bold(sky(`${cd}claude ${shellQuote(h.prompt)}`)));
+  if (!h.hasClaude) {
+    out.push("");
+    out.push(`  ${pc.dim("The claude command isn't installed yet: get Claude Code at")} https://claude.com/claude-code`);
+    out.push(`  ${pc.dim("(the VS Code extension, Claude Code for VS Code, is enough to paste the prompt there).")}`);
+  }
   // One column for the descriptions; a group with a long command lines up on its own.
   const width = Math.max(...h.commands.flatMap((g) => g.items.map(([cmd]) => cmd.length)).filter((n) => n <= 30)) + 3;
   const groupWidth = (items: [string, string][]) => Math.max(width, ...items.map(([cmd]) => cmd.length + 3));
@@ -103,31 +106,6 @@ export function printHandoff(h: Handoff): void {
   out.push(`  ${violet("✦")} ${pc.bold("Happy building!")}`);
   out.push("");
   console.log(out.join("\n"));
-}
-
-/** Windows' Linux layer: Linux to Node, but a Windows terminal and clipboard. */
-const isWSL = process.platform === "linux" && Boolean(process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP);
-
-/** The paste shortcut on this system. Linux terminals paste with Ctrl+Shift+V; Ctrl+V works in VS Code's Claude Code panel. */
-export function pasteKeys(): string {
-  if (process.platform === "darwin") return "⌘V";
-  if (process.platform === "win32" || isWSL) return "Ctrl+V";
-  return "Ctrl+Shift+V in a terminal (Ctrl+V in VS Code's Claude Code panel)";
-}
-
-/** Puts text on the system clipboard. Returns false where no clipboard tool is available. */
-export function copyToClipboard(text: string): boolean {
-  const tools: [string, string[]][] =
-    process.platform === "darwin"
-      ? [["pbcopy", []]]
-      : process.platform === "win32"
-        ? [["clip", []]]
-        : [...(isWSL ? ([["clip.exe", []]] as [string, string[]][]) : []), ["wl-copy", []], ["xclip", ["-selection", "clipboard"]], ["xsel", ["--clipboard", "--input"]]];
-  for (const [cmd, args] of tools) {
-    const res = spawnSync(cmd, args, { input: text, stdio: ["pipe", "ignore", "ignore"], timeout: 2000 });
-    if (res.status === 0) return true;
-  }
-  return false;
 }
 
 function quotePath(path: string): string {

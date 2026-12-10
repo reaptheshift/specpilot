@@ -21,6 +21,8 @@ This project was created with `npx create-specpilot`. It has two parts:
 
 `npx create-specpilot@latest update` takes a newer workflow into this project (`--dry-run` shows what would change). It replaces workflow files you haven't changed, puts the new version of a file you edited into `.specpilot/incoming/` for you to merge, and never touches your app code, your docs or your settings. Commit first, then review with `git diff`.
 
+To take Specpilot out again: `npx create-specpilot@latest remove` deletes the workflow files you never changed and keeps everything else (`--dry-run` first).
+
 `.specpilot/manifest.json` records which Specpilot version and pack set up the project and a hash of every workflow file, which is how the update tells your edits from its own files. The files listed under `projectOwned` there are yours: an update never replaces them.
 
 ## What's in the project

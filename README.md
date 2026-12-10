@@ -56,7 +56,7 @@ It asks, in this order:
 
 With the Next.js + Supabase template it takes about a minute.
 
-Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`; it's already on your clipboard), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
+Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
 
 **You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git, [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
@@ -101,6 +101,17 @@ npx create-specpilot@latest update --dry-run  # only show what would change
 
 It updates the workflow files (agents, commands, skills, rules, `AGENTS.md`, `CLAUDE.md`) that you haven't changed. A file you edited that the new version also changes is never overwritten: the new version goes to `.specpilot/incoming/` for you to merge. Your app code, your docs and your settings are never touched. Commit first, then review the result with `git diff`.
 
+Always run it as `create-specpilot@latest`: `npx` can otherwise reuse an older copy it saved before. Specpilot tells you when a newer version is out, and `update` never takes a project back to an older one.
+
+### Remove Specpilot from a project
+
+```sh
+npx create-specpilot@latest remove            # from inside the project
+npx create-specpilot@latest remove --dry-run  # only show what would be removed
+```
+
+It deletes the workflow files Specpilot added that you haven't changed, and `.specpilot/`. It keeps your code, every file you edited, and what you and the agents wrote (the filled-in docs, `docs/plan/`, `docs/discovery/`). Commit first: `git checkout .` brings it all back.
+
 ### Already have a project?
 
 Any project, in any language. From inside its folder (a git repository with everything committed):
@@ -135,7 +146,7 @@ With the Next.js + Supabase template: a Next.js app that passes lint, typecheck,
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
 | **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view, a live 3D view of the agents building your milestone |
-| **VS Code** | Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
+| **VS Code** | Claude Code for VS Code, Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
 ## What happens next
 

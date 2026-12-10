@@ -13,7 +13,12 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 - **Setup only, then a prompt:** the CLI no longer opens Claude Code itself. It sets the project up and ends with the next steps: the prompt to paste into Claude Code (`/plan-project`, or `/adopt-project` for an existing project), the command that starts Claude Code with it from the terminal, and the commands that come after. `--start` is gone; `--idea` now goes into the printed prompt.
 - **Build in the folder you're in:** leave the folder question empty. The folder question now comes first: an empty folder becomes a new project, a folder with files gets the existing-project questions.
 - **Serbian:** the first question is the language the agents talk to you in. Serbian (`--language sr`) adds a rule: the agents talk to you in Serbian (Latin script, ekavian, standard words, plain language), while code, commits and docs stay in English. Specpilot's own messages are still in English.
-- **Easier to start:** the prompt to paste is copied to your clipboard, and the commands that come after are listed by what they're for: plan, build, check.
+- **Easier to start:** the prompt to paste sits on a line of its own, and the commands that come after are listed by what they're for: plan, build, check. If the `claude` command isn't installed, it says where to get Claude Code.
+- **Claude Code for VS Code** is now one of the recommended extensions, in every project.
+- **`create-specpilot remove`:** takes Specpilot out of a project. It deletes only the workflow files nobody changed, and keeps your code, your edits and your docs. `--dry-run` shows what it would remove.
+- **Always the newest:** Specpilot tells you when a newer version is out (one quick check on npm, skipped when offline), and `update` refuses to take a project back to an older version.
+- **A stopped setup leaves nothing behind:** if setting up a new project fails or you press Ctrl+C, what was created so far is removed, so running it again starts clean. A half-finished setup is recognized instead of being mistaken for an existing project.
+- **pnpm on request:** when the template needs pnpm and it isn't installed, Specpilot offers to turn it on (`corepack enable pnpm`).
 - **A new look:** a welcome box and Specpilot's colors (violet, sky, mint) in terminals that show them, plain text everywhere else.
 - **VS Code:** the general extensions (icons, git history, `.env`, CSV, indentation) come with every project; the template adds Prettier, Tailwind and the web ones.
 - **Automatic tests on GitHub:** the quick tests on Linux, macOS and Windows for every push, and a full end-to-end run (a real project, its checks, its dev server, `update`) on every push to `main` and every Monday.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import * as p from "@clack/prompts";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import pc from "picocolors";
@@ -20,8 +20,9 @@ import {
   type Stack,
 } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOptions, typeOptions } from "./questions.js";
-import { saveTranscript, tail, tryRunSync, which } from "./run.js";
-import { banner, copyToClipboard, mint, printHandoff, sky, violet } from "./ui.js";
+import { applyRemove, planRemove } from "./remove.js";
+import { run, saveTranscript, tail, tryRunSync, which } from "./run.js";
+import { banner, mint, printHandoff, sky, violet } from "./ui.js";
 import {
   checksStep,
   commitStep,
@@ -33,6 +34,7 @@ import {
   workflowStep,
 } from "./steps.js";
 import { applyUpdate, hasChanges, INCOMING_DIR, planUpdate } from "./update.js";
+import { compareVersions, latestVersion } from "./version.js";
 
 const VERSION: string = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")).version;
 
@@ -44,6 +46,7 @@ ${violet("Usage")}
   ${sky("npx create-specpilot@latest <directory>")} [options]
   ${sky("npx create-specpilot@latest .")}                  add Specpilot to the existing project you're in
   ${sky("npx create-specpilot@latest update")} [directory] take this version's workflow into a project
+  ${sky("npx create-specpilot@latest remove")} [directory] take Specpilot out of a project (your code stays)
 
 ${violet("Options")}
   --language <en|sr>     the language the agents talk to you in: en (default) | sr (Serbian)
@@ -59,7 +62,7 @@ ${violet("Options")}
   -v, --version          print the version
   -h, --help             print this help
 
-${violet("Update options")}
+${violet("Update and remove options")}
   --dry-run              show what would change, change nothing
   --force                go ahead with uncommitted changes or without git (update, or adding to
                          an existing project)
@@ -86,6 +89,15 @@ function inspectTarget(target: string): TargetState {
   if (!statSync(target).isDirectory()) return { kind: "invalid", reason: `${target} is a file, not a folder.` };
   if (existsSync(join(target, MANIFEST_PATH))) {
     return { kind: "invalid", reason: "That's already a Specpilot project. To take a newer workflow into it, run: npx create-specpilot@latest update" };
+  }
+  if (existsSync(join(target, ".claude/commands/plan-project.md"))) {
+    return {
+      kind: "invalid",
+      reason:
+        "Specpilot's setup didn't finish here: the workflow files are there, but not .specpilot/manifest.json. " +
+        "If it was a new project, delete the folder and run this again. If it's your existing project, " +
+        "`git status` shows what was added: undo that (git stash -u, or git clean), then run this again.",
+    };
   }
   const entries = readdirSync(target).filter((e) => !IGNORABLE.has(e));
   return entries.length === 0 ? { kind: "new" } : { kind: "existing" };
@@ -114,7 +126,33 @@ async function ask<T>(prompt: Promise<T>, onCancel = "Cancelled. Nothing was cre
   return value as Exclude<T, symbol>;
 }
 
-async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean): Promise<void> {
+/**
+ * Runs the steps in order. `cleanup`, for a new project, takes away what the run made when a required
+ * step fails or the user presses Ctrl+C, so a half-made folder never looks like an existing project.
+ */
+let interrupted = false;
+
+function stopAfterInterrupt(cleanup?: () => void): never {
+  cleanup?.();
+  p.cancel(cleanup ? "Stopped. What was created so far is removed." : "Stopped.");
+  process.exit(130);
+}
+
+async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean, cleanup?: () => void): Promise<void> {
+  const onInterrupt = () => {
+    interrupted = true;
+    // Give the installers that got the same Ctrl+C a moment to stop writing.
+    setTimeout(() => stopAfterInterrupt(cleanup), 500);
+  };
+  process.once("SIGINT", onInterrupt);
+  try {
+    await runEach(ctx, steps, interactive, cleanup);
+  } finally {
+    process.off("SIGINT", onInterrupt);
+  }
+}
+
+async function runEach(ctx: Ctx, steps: Step[], interactive: boolean, cleanup?: () => void): Promise<void> {
   for (const step of steps) {
     const spin = interactive ? p.spinner() : null;
     if (spin) spin.start(step.title);
@@ -125,11 +163,19 @@ async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean): Promise<
       if (spin) spin.stop(msg);
       else p.log.success(msg);
     } catch (e: any) {
+      // The step failed because Ctrl+C stopped its installer too: that's a stop, not an error.
+      if (interrupted) {
+        spin?.clear();
+        await new Promise((r) => setTimeout(r, 500));
+        stopAfterInterrupt(cleanup);
+      }
       const output = e?.output ? `\n${pc.dim(tail(e.output))}` : "";
       if (spin) spin.error(`${step.title}: failed`);
       if (step.required) {
         const log = saveTranscript();
-        fail(`${step.title} failed: ${e?.message ?? e}${output}\n\nFull log: ${log}`);
+        cleanup?.();
+        const undone = cleanup ? "\nWhat was created so far is removed: fix the problem, then run this again." : "";
+        fail(`${step.title} failed: ${e?.message ?? e}${output}${undone}\n\nFull log: ${log}`);
       }
       if (!spin) p.log.warn(`${step.title}: failed`);
       ctx.warnings.push(`${step.title} failed: ${e?.message ?? e}${output}`);
@@ -137,12 +183,29 @@ async function runSteps(ctx: Ctx, steps: Step[], interactive: boolean): Promise<
   }
 }
 
-/** Node always; pnpm only for a template, which installs packages with it. */
-function checkTools(template: boolean): { hasGit: boolean } {
+/** Node always; pnpm only for a template, which installs packages with it (offered through Corepack). */
+async function checkTools(template: boolean, interactive: boolean): Promise<{ hasGit: boolean }> {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 20 || (major === 20 && minor < 12)) fail(`Specpilot needs Node.js 20.12 or newer (you have ${process.versions.node}).`);
-  if (template && !which("pnpm")) fail("The template uses pnpm. Install it with `corepack enable pnpm` (or `npm install -g pnpm`), then run this again.");
+  if (template && !which("pnpm")) await offerPnpm(interactive);
   return { hasGit: Boolean(which("git")) };
+}
+
+async function offerPnpm(interactive: boolean): Promise<void> {
+  const manual = "Install it with `npm install -g pnpm` (or `corepack enable pnpm`), then run this again.";
+  const missing = "The template uses pnpm, and it isn't installed.";
+  if (!interactive || !which("corepack")) fail(`${missing} ${manual}`);
+  const go = await ask(p.confirm({ message: `${missing} Turn it on now? ${pc.dim("(corepack enable pnpm, which comes with Node.js)")}` }));
+  if (!go) fail(manual);
+  try {
+    await run("corepack", ["enable", "pnpm"], { cwd: process.cwd() });
+  } catch (e: any) {
+    fail(`corepack enable pnpm didn't work${e?.output ? `:\n${pc.dim(tail(e.output, 5))}` : "."}\n${manual}`);
+  }
+  if (!which("pnpm")) fail(`pnpm still isn't on your PATH. ${manual}`);
+  // Corepack would otherwise ask before downloading pnpm the first time a command runs.
+  process.env.COREPACK_ENABLE_DOWNLOAD_PROMPT ??= "0";
+  p.log.success("pnpm is on.");
 }
 
 /** The language the agents talk to the owner in. Specpilot's own messages stay in English for now. */
@@ -273,7 +336,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   if (template && !NAME_RE.test(basename(target))) {
     fail(`${NAME_HINT}${shown === "." ? " Rename this folder, or give a new folder's name instead." : ""}`);
   }
-  const { hasGit } = checkTools(template !== null);
+  const { hasGit } = await checkTools(template !== null, interactive);
 
   // Git: the project is its own repository, unless it sits inside another one.
   const repo = hasGit ? enclosingRepo(target) : null;
@@ -320,6 +383,8 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     installed: [],
     warnings: [],
   };
+  // What was in the folder before (nothing, or only .git / .DS_Store), to undo a failed run exactly.
+  const before = existsSync(target) ? new Set(readdirSync(target)) : null;
   const ext = extensions.length ? [extensionsStep(code!, extensions)] : [];
   const steps: Step[] = template
     ? [
@@ -336,7 +401,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   if (!interactive) {
     p.log.info(template ? `Creating a ${template.pack.label} (${template.stack.label}) in ${target}` : `Creating a project without a template in ${target}`);
   }
-  await runSteps(ctx, steps, interactive);
+  await runSteps(ctx, steps, interactive, () => undoNewProject(target, before));
 
   for (const w of ctx.warnings) p.log.warn(w);
 
@@ -345,7 +410,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   const prompt = idea ? `/plan-project ${idea}` : "/plan-project";
   printHandoff({
     prompt,
-    copied: interactive && copyToClipboard(prompt),
+    hasClaude: Boolean(which("claude")),
     promptHint: idea
       ? "Claude starts discovery from your idea: it asks you about it, then writes the plan."
       : "Claude asks you to describe the project, then runs discovery with you and writes the plan.",
@@ -357,7 +422,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
 
 /** Adds Specpilot to a project that already exists, whatever it's built with, and hands over to /adopt-project. */
 async function addToExisting(args: Args, target: string, interactive: boolean, language: Language): Promise<void> {
-  checkTools(false);
+  await checkTools(false, interactive);
   const shown = relative(process.cwd(), target) || ".";
   if (interactive) {
     const go = await ask(
@@ -369,7 +434,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
 
   const template = await chooseTemplate(args, interactive, "existing");
   if (template) {
-    checkTools(true);
+    await checkTools(true, interactive);
     // The one check Specpilot makes about technology: the only template today is for Next.js apps.
     if (template.stack.id === "nextjs-supabase" && !dependsOn(target, "next")) {
       const msg = `This doesn't look like a Next.js app (no "next" in package.json), and the ${template.stack.label} template's rules are written for one.`;
@@ -441,7 +506,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
   printHandoff({
     first: [["Review what Specpilot added, then commit it", shown === "." ? "git status" : `git -C ${shown} status`]],
     prompt: "/adopt-project",
-    copied: interactive && copyToClipboard("/adopt-project"),
+    hasClaude: Boolean(which("claude")),
     promptHint: "Claude reads the code, writes the docs as the project is today, lists the gaps and asks how far to align.",
     folder: shown === "." ? null : shown,
     commands: commandGroups(template !== null, true),
@@ -487,6 +552,19 @@ function commandGroups(template: boolean, existing: boolean): { title: string; i
   ];
 }
 
+/** Removes what a failed new-project run made: the whole folder if it created it, otherwise only the new entries. */
+function undoNewProject(target: string, before: Set<string> | null): void {
+  if (!existsSync(target)) return;
+  // An installer that is still stopping can write while this runs: retry, and never crash over it.
+  const opts = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
+  try {
+    if (before === null) rmSync(target, opts);
+    else for (const entry of readdirSync(target)) if (!before.has(entry)) rmSync(join(target, entry), opts);
+  } catch {
+    p.log.warn(`Some of what was created couldn't be removed. Delete ${before === null ? "the folder" : "the new files in"} ${target} by hand before running this again.`);
+  }
+}
+
 /** package.json lists the package as a dependency. */
 function dependsOn(dir: string, pkg: string): boolean {
   try {
@@ -503,6 +581,9 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   const manifest = readManifest(target);
   if (!manifest) {
     fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). To add Specpilot to it, run: npx create-specpilot@latest ${shown}`);
+  }
+  if (compareVersions(manifest.specpilot, VERSION) > 0) {
+    fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@latest update`);
   }
   const pack = manifest.type ? loadPack(manifest.type) : null;
   const packs = projectPacks(manifest.type, manifest.language);
@@ -562,7 +643,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   applyUpdate(target, manifest, packs, plan, VERSION);
   p.log.success(`Workflow files updated to ${VERSION}`);
   if (skills.length) {
-    checkTools(true);
+    await checkTools(true, interactive);
     await runSteps(
       ctx,
       [{ title: "Reinstall agent skills", run: (c) => stackModule(manifest.stack!).installVendorSkills(c, skills) }],
@@ -581,6 +662,45 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     "Next steps",
   );
   p.outro(`${pc.green("Done.")} Your code, docs and settings weren't touched.`);
+}
+
+/** Takes the Specpilot workflow out of a project: only the files it added that nobody changed. */
+async function remove(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
+  const target = resolve(dirArg ?? ".");
+  const shown = relative(process.cwd(), target) || ".";
+  const manifest = readManifest(target);
+  if (!manifest) fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). There's nothing to remove.`);
+  const plan = planRemove(target, manifest);
+  const list = (paths: string[], max = 8) =>
+    paths.slice(0, max).map((f) => `  ${f}`).join("\n") + (paths.length > max ? `\n  … and ${paths.length - max} more` : "");
+  const vendorSkills = manifest.type ? (loadPack(manifest.type).vendorSkills ?? []).flatMap((g) => g.skills) : [];
+  p.note(
+    [
+      `${pc.red("Removes")}   ${plan.remove.length} files Specpilot added that you haven't changed, and .specpilot/`,
+      plan.keep.length ? `${pc.dim("Keeps")}     ${plan.keep.length} of them that you changed:\n${list(plan.keep)}` : "",
+      `${pc.dim("Keeps")}     your code, and what you and the agents wrote: the filled-in docs, docs/plan/, docs/discovery/`,
+      vendorSkills.length ? `${pc.dim("Keeps")}     the template's agent skills in .claude/skills/ (${vendorSkills.join(", ")}): delete them if you don't use them` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    args["dry-run"] ? "What removing Specpilot would do" : "What removing Specpilot does",
+  );
+  if (args["dry-run"]) {
+    p.outro("Dry run: nothing changed.");
+    return;
+  }
+  // A clean tree makes `git status` show exactly what was removed, and git can bring it back.
+  const status = tryRunSync("git", ["status", "--porcelain"], target);
+  if (status === null && !args.force) fail("This project isn't in a git repository, so nothing could bring the files back. Pass --force to remove them anyway.");
+  if (status && !args.force) fail("You have uncommitted changes. Commit or stash them first, so `git status` shows exactly what was removed (or pass --force).");
+  if (interactive) {
+    const go = await ask(p.confirm({ message: "Remove Specpilot from this project?", initialValue: false }), "Cancelled. Nothing changed.");
+    if (!go) fail("Nothing changed.");
+  }
+  applyRemove(target, plan, [...(loadPack("core").gitignore ?? []), "!.env.example"]);
+  p.log.success(`Removed ${plan.remove.length} files and .specpilot/`);
+  p.note(["git status               review what was removed", 'git commit -am "Remove Specpilot"', "", pc.dim("Changed your mind? git checkout . brings it all back.")].join("\n"), "Next steps");
+  p.outro(`${mint("Done.")} Specpilot is removed; your code wasn't touched.`);
 }
 
 async function main(): Promise<void> {
@@ -614,11 +734,27 @@ async function main(): Promise<void> {
   if (args.questions) return void console.log(JSON.stringify(questionsForAgents(loadProjectTypes(), VERSION), null, 2));
 
   const interactive = !args.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const updating = positionals[0] === "update";
-  console.log(banner(VERSION, updating ? "Update the Specpilot workflow in a project" : "Spec-driven agentic development, set up in a minute"));
-  p.intro(violet(updating ? "Update" : "Set up a project"));
+  const command = positionals[0] === "update" || positionals[0] === "remove" ? positionals[0] : "create";
+  const latest = latestVersion();
+  const subtitle = {
+    create: "Spec-driven agentic development, set up in a minute",
+    update: "Update the Specpilot workflow in a project",
+    remove: "Remove the Specpilot workflow from a project",
+  }[command];
+  console.log(banner(VERSION, subtitle));
+  p.intro(violet({ create: "Set up a project", update: "Update", remove: "Remove" }[command]));
 
-  if (updating) return update(args, positionals[1], interactive);
+  // An older copy cached by npx: say so, before anything is set up with it.
+  const newest = await latest;
+  if (newest && compareVersions(newest, VERSION) > 0) {
+    p.log.warn(
+      `Specpilot ${newest} is out, and this is ${VERSION}. For the newest, stop here (Ctrl+C) and run:\n` +
+        sky(`npx create-specpilot@latest${command === "create" ? "" : ` ${command}`}`),
+    );
+  }
+
+  if (command === "update") return update(args, positionals[1], interactive);
+  if (command === "remove") return remove(args, positionals[1], interactive);
   return create(args, positionals[0], interactive);
 }
 

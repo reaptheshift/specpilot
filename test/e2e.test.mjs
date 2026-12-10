@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+// No check for a newer version on npm: the run must not depend on it.
+process.env.SPECPILOT_SKIP_UPDATE_CHECK = "1";
 const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const skip = !process.env.SPECPILOT_E2E && "set SPECPILOT_E2E=1 to run (pnpm test:e2e)";
 
@@ -123,6 +125,20 @@ describe("a new web app project", { skip }, () => {
     const res = spawnSync(process.execPath, [CLI, "update", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(res.status, 0, res.stdout + res.stderr);
     assert.match(res.stdout + res.stderr, /Already up to date/);
+  });
+
+  test("remove: the workflow goes, the app and Next.js's own AGENTS.md block stay", () => {
+    const res = spawnSync(process.execPath, [CLI, "remove", "--yes"], { cwd: app, encoding: "utf8" });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    for (const rel of [".claude/commands/plan-project.md", ".claude/agents/implementer.md", ".specpilot", "CLAUDE.md"]) {
+      assert.ok(!existsSync(join(app, rel)), `${rel} should be gone`);
+    }
+    for (const rel of ["src/proxy.ts", "src/lib/supabase/server.ts", "package.json", ".claude/skills/supabase/SKILL.md"]) {
+      assert.ok(existsSync(join(app, rel)), `${rel} should stay`);
+    }
+    const agents = read("AGENTS.md");
+    assert.match(agents, /BEGIN:nextjs-agent-rules/);
+    assert.doesNotMatch(agents, /Spec-driven workflow/);
   });
 });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const GIT_ENV = {
   ...process.env,
+  SPECPILOT_SKIP_UPDATE_CHECK: "1",
   GIT_AUTHOR_NAME: "Specpilot test",
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Specpilot test",
@@ -157,4 +158,47 @@ test("builds in the current folder when it's empty, and Serbian adds the languag
   const english = scratch();
   assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], english).status, 0);
   assert.equal(existsSync(join(english, ".claude/rules/language.md")), false);
+});
+
+test("remove: takes out only the files nobody changed, keeps the rest, and refuses with uncommitted changes", () => {
+  const dir = scratch();
+  assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], dir).status, 0);
+  writeFileSync(join(dir, "main.py"), "print('my code')\n");
+  appendFileSync(join(dir, "CLAUDE.md"), "\nMy own note.\n");
+
+  const dirty = cli(["remove", "--yes"], dir);
+  assert.equal(dirty.status, 1);
+  assert.match(out(dirty), /uncommitted changes/);
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "my work");
+
+  const dry = cli(["remove", "--dry-run"], dir);
+  assert.equal(dry.status, 0, out(dry));
+  assert.ok(existsSync(join(dir, "AGENTS.md")), "a dry run changes nothing");
+
+  const res = cli(["remove", "--yes"], dir);
+  assert.equal(res.status, 0, out(res));
+  for (const rel of ["AGENTS.md", ".claude/agents", ".claude/commands", ".specpilot", "docs/agents"]) {
+    assert.equal(existsSync(join(dir, rel)), false, `${rel} should be gone`);
+  }
+  assert.match(readFileSync(join(dir, "CLAUDE.md"), "utf8"), /My own note/, "an edited file stays");
+  assert.ok(existsSync(join(dir, "main.py")), "the code stays");
+  assert.doesNotMatch(readFileSync(join(dir, ".gitignore"), "utf8"), /# Specpilot/);
+});
+
+test("update refuses to go back to an older version, and a half-finished setup is recognized", () => {
+  const dir = scratch();
+  assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], dir).status, 0);
+  const file = join(dir, ".specpilot/manifest.json");
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), specpilot: "99.0.0" }));
+  const update = cli(["update", "--yes", "--force"], dir);
+  assert.equal(update.status, 1);
+  assert.match(out(update), /newer than the one running/);
+
+  const half = scratch();
+  mkdirSync(join(half, ".claude/commands"), { recursive: true });
+  writeFileSync(join(half, ".claude/commands/plan-project.md"), "x");
+  const again = cli([".", "--yes"], half);
+  assert.equal(again.status, 1);
+  assert.match(out(again), /setup didn't finish here/);
 });
