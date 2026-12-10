@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="230" viewBox="0 0 880 230" role="img" aria-label="Specpilot: agentic, spec-driven development">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1022"/><stop offset="1" stop-color="#141b38"/></linearGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/>
+<animate attributeName="x1" values="0;-1;0" dur="8s" repeatCount="indefinite"/><animate attributeName="x2" values="1;2;1" dur="8s" repeatCount="indefinite"/></linearGradient>
+<radialGradient id="orb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a78bfa" stop-opacity=".35"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+</defs>
+<style>
+.title{font:800 58px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;letter-spacing:-1.5px}
+.tag{font:400 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#aab4d4}
+.chip{fill:#1b2347;stroke:#2c376a;stroke-width:1}
+.chipt{font:600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;fill:#c7d0f0;text-anchor:middle}
+.arrow{font:400 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;fill:#4b5788}
+@keyframes glow{0%,100%{opacity:.55}5%,14%{opacity:1}22%{opacity:.55}}
+g[class^=c] rect{transition:none}
+.c0{animation:glow 9.0s infinite;animation-delay:0.00s}.c1{animation:glow 9.0s infinite;animation-delay:1.50s}.c2{animation:glow 9.0s infinite;animation-delay:3.00s}.c3{animation:glow 9.0s infinite;animation-delay:4.50s}.c4{animation:glow 9.0s infinite;animation-delay:6.00s}.c5{animation:glow 9.0s infinite;animation-delay:7.50s}
+@keyframes drift{0%,100%{transform:translate(0,0)}50%{transform:translate(60px,10px)}}
+.orb{animation:drift 12s ease-in-out infinite}
+</style>
+<rect width="880" height="230" rx="18" fill="url(#bg)"/>
+<circle class="orb" cx="700" cy="60" r="160" fill="url(#orb)"/>
+<text x="440.0" y="92" text-anchor="middle" class="title" fill="url(#tg)">Specpilot</text>
+<text x="440.0" y="126" text-anchor="middle" class="tag">Agentic, spec-driven development for Next.js + Supabase apps, in Claude Code</text>
+<g class="c0"><rect x="49.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="105.0" y="172" class="chipt">discovery</text></g><text x="172.0" y="172" class="arrow">›</text><g class="c1"><rect x="183.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="239.0" y="172" class="chipt">plan</text></g><text x="306.0" y="172" class="arrow">›</text><g class="c2"><rect x="317.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="373.0" y="172" class="chipt">implement</text></g><text x="440.0" y="172" class="arrow">›</text><g class="c3"><rect x="451.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="507.0" y="172" class="chipt">verify</text></g><text x="574.0" y="172" class="arrow">›</text><g class="c4"><rect x="585.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="641.0" y="172" class="chipt">rework</text></g><text x="708.0" y="172" class="arrow">›</text><g class="c5"><rect x="719.0" y="150" width="112" height="34" rx="17" class="chip"/><text x="775.0" y="172" class="chipt">QA</text></g>
+</svg>

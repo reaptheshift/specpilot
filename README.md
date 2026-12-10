@@ -1,6 +1,21 @@
-# Specpilot
+<div align="center">
 
-Start a web app that's ready for agentic, spec-driven development in Claude Code. By Miksadev.
+<img src="assets/banner.svg" alt="Specpilot: agentic, spec-driven development for Next.js + Supabase apps, in Claude Code" width="100%">
+
+<br>
+
+[![npm](https://img.shields.io/npm/v/create-specpilot?style=flat-square&color=a78bfa&label=create-specpilot)](https://www.npmjs.com/package/create-specpilot)
+[![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A520.12-7dd3fc?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
+[![Built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757?style=flat-square)](https://claude.com/claude-code)
+
+**Start a web app that's ready for agentic, spec-driven development in Claude Code.**
+
+[Quick start](#quick-start) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [Roadmap](#roadmap) · [Creator](#created-by)
+
+</div>
+
+---
 
 One command creates a **Next.js + Supabase** app with everything already set up and checked: shadcn/ui, Prettier, ESLint boundaries and agent skills. It also adds the **Specpilot workflow**: a team of Claude Code agents that plans your app with you, then builds, verifies and fixes it task by task.
 
@@ -14,38 +29,13 @@ Each step runs as a separate agent with fresh context, so no agent judges its ow
 
 ```sh
 npx create-specpilot@latest
+# or
+pnpm create specpilot
 ```
 
-```
-┌   Specpilot
-│
-◆  What are we building today?
-│  ● Web app       SaaS, dashboards, internal tools, apps with accounts and data
-│  ○ Mobile app    coming soon
-│  ○ Website       coming soon
-│
-◆  Which stack?
-│  ● Next.js + Supabase   recommended
-│
-◆  What should the project folder be called?
-│  my-app
-│
-◆  Install our recommended VS Code extensions?
-│  ◼ Prettier  ◼ Tailwind CSS IntelliSense  ◼ Material Icon Theme  …
-│
-◇  Create the Next.js app (Next.js 16)
-◇  Add shadcn/ui
-◇  Add Supabase (client libraries + local supabase/ folder)
-◇  Add Prettier and ESLint boundaries
-◇  Add the Specpilot workflow
-◇  Install agent skills (shadcn, Supabase, React, design)
-◇  Format and run the checks (lint ✓ · typecheck ✓ · format ✓)
-◇  Create the git repository and first commit
-│
-◆  How do you want to start?
-│  ● Start planning in Claude Code
-└
-```
+<p align="center">
+  <img src="assets/demo.svg" alt="create-specpilot asks what you're building, sets up a Next.js + Supabase app with the Specpilot workflow, runs the checks and opens Claude Code" width="100%">
+</p>
 
 It takes about a minute. Choose **Start planning in Claude Code**, describe your app in a sentence or two, and Claude Code opens in your new project and starts `/plan-project`.
 
@@ -75,6 +65,20 @@ All options: `npx create-specpilot@latest --help`.
 ### Already have a Next.js app?
 
 Run the command with your app's folder (`npx create-specpilot@latest .` from inside it). Specpilot adds its workflow and keeps every file you already have. If you wrote your own `AGENTS.md` or `CLAUDE.md`, Specpilot's version goes next to it as `AGENTS.specpilot.md` or `CLAUDE.specpilot.md` for you to merge. Then run `/setup-project` in Claude Code to add what the app is missing.
+
+## What you get
+
+A Next.js app that builds, passes lint, typecheck and format checks, and has its first commit. Claude Code loads all of this as soon as you open the project:
+
+| | |
+|---|---|
+| **21 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
+| **12 agents** | planners, implementer, reworker, task / objective / milestone verifiers, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
+| **21 skills** | 15 Specpilot skills (discovery questions, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills installed fresh: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
+| **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
+| **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
+| **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
+| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view, a live 3D view of the agents building your milestone |
 
 ## What happens next
 
@@ -135,6 +139,22 @@ pnpm build
 node dist/index.js ../some-test-app        # run the CLI from source
 pnpm pack                                  # the tarball npm would publish
 ```
+
+## Created by
+
+<table>
+  <tr>
+    <td>
+      <strong>Mihajlo Andjelkovic</strong> · Miksadev<br>
+      I build web apps with agents, and Specpilot is the workflow I use for it: extracted from client projects and an app in production, and released free for everyone.<br><br>
+      <a href="https://www.linkedin.com/in/mihajlo-andjelkovic/"><img src="https://img.shields.io/badge/LinkedIn-Mihajlo%20Andjelkovic-0a66c2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn"></a>
+      <a href="mailto:office@miksa.dev"><img src="https://img.shields.io/badge/Email-office%40miksa.dev-a78bfa?style=flat-square&logo=maildotru&logoColor=white" alt="Email"></a>
+      <a href="https://github.com/reaptheshift"><img src="https://img.shields.io/badge/GitHub-reaptheshift-24292f?style=flat-square&logo=github&logoColor=white" alt="GitHub"></a>
+    </td>
+  </tr>
+</table>
+
+Questions, ideas or a project you built with Specpilot? [Open an issue](https://github.com/reaptheshift/specpilot/issues) or write to me.
 
 ## License
 
