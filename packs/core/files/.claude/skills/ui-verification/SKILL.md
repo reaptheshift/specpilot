@@ -60,6 +60,16 @@ Visual (the verifier looks at the screenshots):
 
 Interaction (for the task's interaction checklist): click, hover, keyboard focus (visible focus ring, logical tab order), form input and validation messages, open/close behaviors.
 
+**Marking what is meant to be that way.** Some designs break a check on purpose. Mark the element (or a wrapper) in the code, and the check skips it everywhere, so no verifier has to explain the same finding again:
+
+| Attribute | Skips | Use for |
+|-----------|-------|---------|
+| `data-ui-check="allow-clip"` | check 3 | text truncated on purpose (`truncate`, an ellipsis), when the full text is reachable another way (a title, the page it links to) |
+| `data-ui-check="inline-link"` | check 5 | a link inside a sentence, which keeps the line's height |
+| `data-ui-check="allow-small"` | check 6 | small print that isn't body text (a legal line, a timestamp); `<small>` is skipped already |
+
+Several values go in one attribute, separated by spaces. A mark is a design decision: the task (or the component's owner) adds it, and never to make a real finding disappear. Clipped text that hides something a person needs is a finding, marked or not.
+
 ## Severity
 
 - **Blocker:** a user can't complete the flow at this size, or a check from 1–9 fails on a core-set size.

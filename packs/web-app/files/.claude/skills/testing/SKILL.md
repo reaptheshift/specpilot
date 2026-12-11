@@ -39,6 +39,16 @@ Patterns: [references/patterns.md](references/patterns.md#vitest).
 
 **Database functions (Supabase):** logic that lives in SQL (RPCs, queue claims, sweepers) is tested with pgTAP in `supabase/tests/database/*.test.sql`, run by `supabase test db` against the local stack. Wrap each file in `begin; … rollback;`.
 
+**The local database is shared.** Every copy of the project, every agent and every test run uses the same local stack at the same time. So a test (pgTAP, integration or a browser walk) asserts only about rows it knows: the seed's fixed ids, or rows it created itself in this run.
+
+| Avoid | Prefer |
+| ----- | ------ |
+| `select is(count(*), 6::bigint) from profiles` | `select is(count(*), 6::bigint) from profiles where id = any(<the seed's fixed ids>)` |
+| "the list shows 3 members" | "the list shows the member this test created" |
+| a fixed address (`test@…`) | a random one with the task's prefix (`t021-<random>@…`), deleted in `afterAll` |
+
+A test that only passes when nothing else is running is a broken test, even if it passes alone.
+
 ---
 
 ## Playwright (E2E)

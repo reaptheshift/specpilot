@@ -49,10 +49,13 @@ Your brief names your **copy** (an absolute path), its **port**, the **evidence 
    - any other lock the Project-specific notes name.
 
    Acquire: `mkdir "<lock folder>/<name>"` (atomic; it fails while the lock is held). If it fails, wait about 20 seconds and try again; give up after 15 minutes and report BLOCKED on "<name> lock held". Release with `rmdir` on the same path, also when your command failed.
-6. **Shared test data.** Another verifier may be using the same test account right now. Create the records you need and delete them when you are done. Compare a number on screen with a query made at that moment, not with one you read earlier. Never reset or clean up data you didn't create.
+6. **Shared test data.** Another verifier may be using the same test account right now. Create the records you need and delete them when you are done. Compare a number on screen with a query made at that moment, not with one you read earlier. Never reset or clean up data you didn't create. **Tests you write follow the same rule:** they assert only about the seed's fixed records and the records they created, never a total over a shared table, because other copies' tests add and remove rows at any moment. A check that fails only on a count that includes other tests' rows is a broken test: fix it in your task if your task wrote it, otherwise report it (never wait and retry until the database is quiet).
 7. **Evidence goes to the evidence folder,** never into the copy: the copy is deleted when the task lands.
 8. **Packages:** add one inside your copy as usual. The lockfile is merged when the task lands.
 9. **Format only your own files**: pass the formatter the paths you changed.
+10. **A shared service started from your copy.** If your task must restart a shared local service so that it serves your copy (new local config, a function runtime that mounts your copy's folder), do it under the `database` lock, and say so in your report under **Commands run**: until it is restarted from the main checkout, every other copy uses your version.
+
+**For the orchestrator:** when a task's report says it restarted a shared service from its copy, restart that service from the main checkout, under the `database` lock, as soon as the task has landed or is parked and before its copy is removed. Check that the seed data is still there afterwards.
 
 ## Shared checkout
 

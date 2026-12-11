@@ -20,6 +20,7 @@ Milestone: $ARGUMENTS
 - **Mode:** read `**Mode:**` in `MILESTONE.md` (missing → full). If the milestone's content clearly fits the other mode (AGENTS.md § 2), say so in one line with your recommendation before planning; I decide.
 - **Already approved?**
   - Full mode: it is **locked**. You may only **append**: new objectives, new tasks, new criterion IDs. Never edit or delete existing tasks, criteria or decisions. To change them, I must say `unlock M02`; then set it back to 🟡 Draft and record why in `MILESTONE.md`.
+  - Blocked tasks: a decision that answers a task's blocker is appended to its task file as `## Amendment (<date>)`, in its parked copy when it has one (`.claude/worktrees/<ID>/`), with the same text under `## Amendments` in `MILESTONE.md`. `/autopilot` reads it as resolved and resumes the task without asking me.
   - Notes to plan: rows of this milestone's `NOTES.md` whose **Decided** cell says Fix now, or names a fix I decided, and holds no task ID yet become appended tasks: one per note, or one for several notes in the same code. Write the task ID into the cell.
   - Light mode: it stays editable until its launch task has started. Apply the change I asked for, append a dated line under `## Changes` in `MILESTONE.md`, and never edit a task's `## Implementation report` or later sections.
 
@@ -42,15 +43,26 @@ Draft the tasks first (rules below), with a ★ recommended answer for every ope
 Milestones, objectives and task numbers are how people read the plan. `/autopilot` doesn't follow them: it starts every task whose dependencies are done, as many at once as the project's parallel limit allows (AGENTS.md § 3, **Running agents in parallel**). So the dependencies you write decide how fast the milestone is built. A milestone written as a chain is built one task at a time, however many agents are free.
 
 - **A dependency is something the task uses.** Write the task ID and what is used: `T021 (the order's closed state)`. If you can't name what this task uses from the other one (its code, its tables, its data, a decision it settles), it isn't a dependency. "It comes later in the list" and "it belongs to the next objective" are not dependencies.
+- **What the proof uses counts too.** A criterion that is proven by walking through another task's page or route (accepting an invite through the confirm page, following an email's link) depends on that task, or the criterion is narrowed to what this task can prove alone. Otherwise the step drops to my tour.
+- **A link belongs to the page it opens.** A task never adds a link, button or redirect to a page that another task builds: the UI check reports it as broken until that task lands. The task that builds the page adds the link to it (through the plug-in point, below).
 - **Point at tasks, not at groups.** An objective (`M02/O01`) or a milestone (`M01`) as a dependency says the task uses the result of every task in it. That is rare outside a QA run or a release task. Otherwise name the tasks.
 - **Objectives don't order the build.** A task starts when its own dependencies are done, also while an earlier objective is still being built.
 - **Shared contracts.** Separate copies keep agents out of each other's files, not out of each other's assumptions. A contract is anything several tasks rely on behaving one way: a function's or endpoint's inputs and outputs, a table's meaning, an event, a status value, a config key, a shared component's props. One task **defines** each contract (the earliest that needs it, or a small contract task), writes it down where the others will read it (Tech.md, DB.md, or the task's Notes), and every task that uses it **depends on that task and names the contract**: `T012 (the card-moved event)`. Two tasks that would each change the same contract never run at the same time. Write the contracts in `## Build order` under the graph.
 - **Deploys.** A task never deploys a tree other tasks are still changing, and no task is "the final deploy": `/verify-milestone` deploys each verified milestone to staging, its backend part too (database changes, server functions and their secrets) by the steps in the Project-specific notes. A task that sets up a deploy proves it once, from its own copy or a quiet tree. A task that adds a new kind of backend deploy (the first function, the first secret on staging) writes its steps into the notes and proves them without changing staging (a dry run, a plan-only run, a read-only check); the real deploy happens in `/verify-milestone`. No task applies a migration to staging.
 - **Proof tools first.** A task whose proof needs a tool that doesn't exist yet depends on the task that builds the tool, by name: `T003 (the UI check)`. Never plan a stand-in.
 - **Schema changes.** Two tasks that change the database schema never run at the same time. When several tasks each need a table or a column, put those changes into one early task the others depend on. If that isn't sensible, they run one after another; list them under the build order.
-- **Shared files.** In a project built in separate copies (AGENTS.md § 3), two tasks that edit the same file may run together: the second one to land merges the first one's change, which costs a merge, a second run of the checks and sometimes a rework. In a shared checkout they never run in the same phase. Either way, when several tasks each add their part to one file, for example one page that gets a section per task, let the first task create the place the others plug into, so each later task adds a file of its own.
+- **Shared files.** In a project built in separate copies (AGENTS.md § 3), two tasks that edit the same file may run together: the second one to land merges the first one's change, which costs a merge, a second run of the checks and sometimes a rework. In a shared checkout they never run in the same phase. Either way, when several tasks each add their part to one file, for example one page that gets a section per task, let the first task create the place the others plug into, so each later task adds a file of its own. **Required when three or more tasks would edit the same code file:** a list of actions, a nav, a section of a page. The first task creates one empty file per later task (a component that renders nothing yet, already imported and placed), and each later task fills only its own file. Two tasks adding lines at the same spot of one file still conflict, even at its end. A merge costs a landing rework and a second verification every time.
 - **Draw the build order** (§ 4, `## Build order`) as a graph: a box per task, an arrow for every dependency, grouped into waves. It shows how the agents will build the milestone, not how a person reads the plan. Under it, list the tasks that change the schema in the order they will run.
 - **Then shorten it.** Find the longest chain of tasks that must follow one another. When most of the milestone sits on that chain, go through its links again: does the later task really use something from the earlier one, and would a schema task or a plug-in point remove the link? A chain that remains is fine when every link names what is used.
+
+**Facts (both modes)**
+
+Every behavior of a framework, library, CLI or outside service that a decision, a criterion or a question option relies on ("a layout's check stops the page", "a 404 can be sent from the page", "the hook gets the app's URL") is checked before it is written, never taken from memory:
+1. **The installed version first:** its own docs and help in the project (`node_modules/<package>/dist/docs/`, `<cli> --help`, the agent guidance a CLI ships). They describe exactly what will run.
+2. **The official docs on the web** for what isn't installed (a dashboard, a provider's API), with the date.
+3. **Can't be confirmed?** Then the task's first implementation step proves it on the real thing, and the task stops BLOCKED if it doesn't hold, rather than building on it.
+
+Write each fact into the task (full: under References; light: under Notes) with where it was checked and against which version: `**Facts:** a notFound() after streaming starts answers 200 — node_modules/next/dist/docs/…/not-found.md, next 16.5.1, 2026-12-11`. The version is what keeps it from going stale: `/autopilot` checks it again when the installed version differs.
 
 **Verify: yes or no (both modes)**
 - **Verify: yes** gives a task its own verifier right after it's built. Mark it where a silent failure costs money, leads, data, access or security, or lets abuse through: payments, sign-in and permissions, data migrations or anything that deletes, a form that writes to an outside service, email delivery, bot protection, legal or tax rules. Also mark it when **three or more later tasks build on it** (a schema task, a shared component): a mistake there spreads before the milestone check finds it.
@@ -66,7 +78,7 @@ Milestones, objectives and task numbers are how people read the plan. `/autopilo
 
 ## 3. Ask
 
-Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom — …`, or `accept`. Ask what must be true when it's done, not what to build. Ask only what changes scope, behavior or cost, or where the ★ isn't obvious. **Check the facts an option rests on before asking** (a provider's limits, defaults, what a plan includes), on the web or in the tool's own help at the pinned version; an option built on an unchecked fact says so.
+Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom — …`, or `accept`. Ask what must be true when it's done, not what to build. Ask only what changes scope, behavior or cost, or where the ★ isn't obvious. **Check the facts an option rests on before asking** (**Facts**, § 2); an option built on a fact you couldn't confirm says so.
 
 **This is the last time I'm asked.** After approval, `/autopilot` runs without questions, so every decision, approval and permission the build, the verifiers and the staging deploy will need is settled here: as a question with a ★, or as a prerequisite item (an approval I give here is recorded as provided, never asked again).
 
@@ -170,6 +182,7 @@ One or two sentences: what is true for the user when this is done, and why it ma
 
 ## Notes
 <Existing code to reuse, contracts in Tech.md, what a later task adds, pitfalls.>
+**Facts:** <each fact the task relies on — where it was checked, package and version, date; or "none">
 ```
 
 ### Full mode
@@ -248,6 +261,7 @@ Standard DoD (AGENTS.md) + objective DoD, plus:
 1. ...
 
 ## References
+- **Facts:** <each fact the task relies on — where it was checked, package and version, date; or "none">
 - Related tasks: T012 (by ID)
 - [Design / screenshot / doc](link)
 ```

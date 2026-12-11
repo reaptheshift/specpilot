@@ -263,7 +263,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 
 ## 10. How agents report
 
-- **Task file:** each agent appends its own section: `## Implementation report` (B) → `## Review findings` / `## Findings` (light) / `## Manual QA` / `## Regression findings` / `## Verification` (task verifier) → `## Objective findings` / `## Milestone findings` / `## QA findings` (orchestrator) → `## Rework report` (D) → `## QA result` / `## Manual QA findings` (you, through `/qa`).
+- **Task file:** each agent appends its own section: `## Implementation report` (B) → `## Review findings` / `## Findings` (light) / `## Manual QA` / `## Regression findings` / `## Verification` (task verifier) → `## Objective findings` / `## Milestone findings` / `## QA findings` (orchestrator) → `## Rework report` (D; `## Landing rework report` when it only fits two verified tasks together, not counted as a round) → `## QA result` / `## Manual QA findings` (you, through `/qa`).
 - **Verification reports:** `VERIFICATION.md` in the objective or milestone folder, newest round first: what works, what doesn't, what isn't according to plan.
 - **Docs:** a stack, structure or architecture change → update [docs/constitution/Tech.md](docs/constitution/Tech.md) and its decisions log. A schema change → regenerate the generated types (if the stack has them) and update [docs/constitution/DB.md](docs/constitution/DB.md) in the same change as the migration.
 - **Chat:** end every run with what was done, the checks and their results, the new file names or statuses, and the next command to run.

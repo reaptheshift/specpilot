@@ -19,8 +19,9 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
 6. **Prerequisites.** Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md`. For each unticked one, run its **Agent checks it with** first: I may have done it already. Provide what's still missing **here**, with the `prerequisites` skill's **Prepare step** (my part through its guide, one part at a time), then tick and commit. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
 7. **Permissions.** List the commands that change an outside system which this run will execute: the scoped tasks' (their Decisions or Build, and Touches) and the staging deploy steps in the Project-specific notes, which `/verify-milestone` runs after the check. Each must be allowed by `.claude/settings.json` or `.claude/settings.local.json` (allow, not ask or deny). One that isn't goes into the same message as the missing prerequisites, with the narrowest rule that allows it (the template's tool where it has one). After I agree, change the settings file, commit it, and tell me to start `/autopilot <scope>` in a new session: permissions load when a session starts.
-8. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
-9. **Open the live view** without asking: once every check above has passed, and before the first task starts, start `node .claude/tooling/plan-view/server.mjs` in the background and give me the address it prints (it takes the next free port when 4173 is busy), with one line on what this run will show: with separate copies, a figure at every task in flight (the implementer builds, the verifier scans, the reworker repairs) and each task changing color; in the shared checkout the same figures, from the file this run keeps for the view (§ 2, **Shared checkout**). Skip it when the viewer already answers on its address, or I said in this session that I don't want it. Leave the viewer running at the end of the run, and say how to stop it (Ctrl+C in its terminal, or `kill <pid>`).
+8. **Facts still hold.** For each **Facts** line in the scoped tasks whose package version differs from the one installed now (the lockfile, the CLI's `--version`), check the fact again in the installed version's docs, yourself. Still true → write it under `## Plan check (<date>)` in `MILESTONE.md` with the new version. No longer true → it changes the plan: it goes into the one message, with what it affects.
+9. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
+10. **Open the live view** without asking: once every check above has passed, and before the first task starts, start `node .claude/tooling/plan-view/server.mjs` in the background and give me the address it prints (it takes the next free port when 4173 is busy), with one line on what this run will show: with separate copies, a figure at every task in flight (the implementer builds, the verifier scans, the reworker repairs) and each task changing color; in the shared checkout the same figures, from the file this run keeps for the view (§ 2, **Shared checkout**). Skip it when the viewer already answers on its address, or I said in this session that I don't want it. Leave the viewer running at the end of the run, and say how to stop it (Ctrl+C in its terminal, or `kill <pid>`).
 
 ## 2. The loop
 
@@ -46,7 +47,12 @@ Never start an implementer or a reworker during a check phase, or a verifier dur
 
 **Where a task stands**
 - `.DONE.md` or `.QA.md` → finished.
-- `.BLOCKED.md` → first check the blocker yourself where its report names something checkable (a prerequisite's agent check, a permission, a service that wasn't running); resolved → treat as Yes below. For the rest, ask me once with AskUserQuestion, before the run starts (every blocked task in the same question set), whether the blocker in its latest report is resolved (name it). Yes → rename to `.TODO.md` (keep the file content); its implementer is told it is a retry. No → the task stays out of this run, and so does every task that depends on it.
+- `.BLOCKED.md` → **resolve it yourself whenever it doesn't need me.** It is resolved when:
+  - the task file holds an amendment or a decision dated after the block (`/plan-milestone` writes them);
+  - the blocker's own check passes now (a prerequisite ticked, a permission allowed, a lock free);
+  - or it is something an agent can do: start or restart a local service, remove a stale lock, install a dependency, run a command the notes describe. Do it, then retry.
+
+  Resolved → rename to `.TODO.md` (keep the file content, or `.REWORK.md` when it was blocked in a rework round); its implementer or reworker is told it is a retry after a resolved blocker. Ask me only for what strictly needs me: a credential, an account or dashboard action, or a decision that changes what the product does or the plan's scope and that nothing written settles. Put those, for every blocked task, in the one message of § 1, before the run starts. Until I answer, such a task stays out of the run, and so does every task that depends on it.
 - `.REWORK.md` → needs a reworker.
 - `.REVIEW.md` with **Verify: yes** (or no Verify line, in plans written before it existed) and no `## Verification … PASS` after its last report → needs a verifier.
 - other `.REVIEW.md` → built: **Commit** if `git status` shows its changes; then it waits for the milestone check.
@@ -77,7 +83,7 @@ Then start the next build phase with every task that is ready now and every `.RE
 
 ### Light mode
 
-**Where a task stands** (`.REVIEW.md` files): look at the last of these sections in the file: `## Implementation report`, `## Rework report`, a findings section (`## Findings`, `## Milestone findings`, `## QA findings`, `## Manual QA findings`), `## Verification`.
+**Where a task stands** (`.REVIEW.md` files): look at the last of these sections in the file: `## Implementation report`, `## Rework report` or `## Landing rework report`, a findings section (`## Findings`, `## Milestone findings`, `## QA findings`, `## Manual QA findings`), `## Verification`.
 - `.DONE.md` → finished.
 - `.BLOCKED.md` → as in full mode.
 - `.TODO.md` → needs an implementer once it is **ready** (the same rule as full mode: a task counts as done when it is `.DONE.md` or `.QA.md`, or `.REVIEW.md` and committed (landed, with separate copies); a **Verify: yes** task only once its own verifier passed).
@@ -121,7 +127,7 @@ Each task gets its own copy of the project, so the phases fall away: a task move
 
    Launch the tasks that start together in one message.
 
-**2. Check and verify.** When an implementer or a reworker returns, read the name of the task file in its copy. `.BLOCKED.md` or `ESCALATE` → the task is parked. `.REVIEW.md` → at once, without waiting for any other task:
+**2. Check and verify.** When an implementer or a reworker returns, read the name of the task file in its copy. `.BLOCKED.md` → if you can resolve the blocker (**Where a task stands**), do it and launch the agent again in the same copy; otherwise the task is parked. `ESCALATE` → the task is parked. `.REVIEW.md` → at once, without waiting for any other task:
    - Run the shared checks inside the copy and save the output to the evidence folder as `checks.md` (`checks-2.md` after a rework). If the project's checks still include tests that use an outside system, take the `outside-system` lock around them.
    - If the task is a UI task or says it needs the app, start the app in the copy on its port.
    - Launch its `task-verifier` in `review` mode with the task ID, the run ID, the copy's path, the base URL with that port (or "none"), the check file, the evidence folder and the lock folder.
@@ -136,16 +142,17 @@ Each task gets its own copy of the project, so the phases fall away: a task move
    2. **Bring the copy up to date:** `git merge <working branch>` in the copy.
       - Nothing came in, or the merge was clean and brought only files under `docs/` → go on.
       - The merge was clean and brought code → run the shared checks in the copy again. If they fail, the task has not landed: full mode, rename its file in the copy to `.REWORK.md`; light mode, keep `.REVIEW.md` and append `## Findings (landing)` with the path of the failing check output. Then launch a `reworker` with "Landing rework" and that path.
-      - The merge stopped on a conflict → leave it open, mark the task for rework as above (full: `.REWORK.md`; light: `## Findings (landing)` listing the conflicted files), and launch a `reworker` with "Landing rework: open merge" and the conflicted files.
+      - The merge stopped on a conflict where **both sides only added text to docs** (every conflicted file is under `docs/`, and neither side changed or removed a line the other kept) → resolve it yourself: keep both sides' text unchanged, the side already on the working branch first. Conclude the merge, run the shared checks, and go on to step 3 without a reworker or a new verification: no code changed.
+      - Any other conflict → leave it open, mark the task for rework as above (full: `.REWORK.md`; light: `## Findings (landing)` listing the conflicted files), and launch a `reworker` with "Landing rework: open merge" and the conflicted files.
 
-      A landing rework counts as a rework round and goes back to step 2: what changed after verification is verified again.
+      A landing rework is **not** a rework round: it fixes how two verified tasks fit together, not a finding. Its report is headed `## Landing rework report` and doesn't count toward the two rounds. It goes back to step 2: what changed after verification is verified again.
    3. **One commit on the working branch.** In the main checkout: `git merge --squash task/<ID>`, then commit with the task's commit message. `git diff --quiet HEAD task/<ID>` must hold: the working branch now has exactly what was checked. Record the sha in the run log.
    4. **Remove the copy and its branch:** `git worktree remove .claude/worktrees/<ID>`, then `git branch -D task/<ID>`. The slot is free.
    5. Start whatever is ready now (step 1).
 
 **Parked tasks** (blocked, escalated, an unlisted file, a write outside the copy) keep their copy and their branch and give up their slot. Tasks that depend on one are out of the run. Name the path and the branch of each in the final report.
 
-**Resuming.** `git worktree list` shows the copies an earlier run left; each `task/<ID>` branch is a task that was in flight. Read the name of the task file in each copy: `.QA.md` → land it. `.REVIEW.md` → step 2. `.REWORK.md` → step 3. `.BLOCKED.md` → ask as described under **Where a task stands**. `.TODO.md` with changes in the copy → its implementer was cut off: ask me once, for all such copies together, whether to go on in the copy or to remove it and start the task again.
+**Resuming.** `git worktree list` shows the copies an earlier run left; each `task/<ID>` branch is a task that was in flight. Read the name of the task file in each copy: `.QA.md` → land it. `.REVIEW.md` → step 2. `.REWORK.md` → step 3. `.BLOCKED.md` → resolve as described under **Where a task stands**. `.TODO.md` with changes in the copy → its implementer was cut off: go on in the copy, telling the implementer that work from an earlier attempt is there to check and finish. Remove the copy and start again only when its Worktree setup fails or the copy's base is older than a schema change that landed since.
 
 The milestone check and the launch task are handled as described above (with separate copies, no task lands while the milestone check runs). The run ends when nothing is in flight and nothing is ready.
 
@@ -201,7 +208,7 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 
 ## 3. Rules
 
-- You never read diffs to decide anything; the verifier decides. You only read the task file's status, header lines and section headings, its Touches decision (light: Build and Notes), its `### Files changed` lists, its `needs:` lines and the subagents' return blocks.
+- You never read diffs to decide anything; the verifier decides. The one exception is a docs-only landing conflict where both sides only added text (§ 2, **Land**), which you resolve by keeping both. You only read the task file's status, header lines and section headings, its Touches decision (light: Build and Notes), its `### Files changed` lists, its `needs:` lines and the subagents' return blocks.
 - You never edit task files, criteria or decisions. The only renames you do are `.BLOCKED.md` → `.TODO.md` after my confirmation and, with separate copies, `.QA.md` → `.REWORK.md` for a task that failed to land.
 - Give subagents IDs and paths only, never your own reasoning or another agent's output.
 - Subagents run on the model and effort in their definitions (Opus, medium). Raise them for a single launch, with the Agent tool's `model` and `effort`, only when I ask, when the task file names another model, or when the task is clearly harder than the rest of its milestone (AGENTS.md § 1). List every raised launch in the final report, with the reason.
