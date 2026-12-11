@@ -1,12 +1,12 @@
 ---
 description: Server, API, and Supabase—Zod, logging, RLS, two cloud projects (staging and production)
 paths:
-  - "src/server/**"
-  - "src/features/**/server/**"
-  - "src/features/**/lib/**"
-  - "src/app/api/**"
-  - "src/lib/supabase/**"
-  - "supabase/**"
+  - "**/src/server/**"
+  - "**/src/features/**/server/**"
+  - "**/src/features/**/lib/**"
+  - "**/src/app/api/**"
+  - "**/src/lib/supabase/**"
+  - "**/supabase/**"
 ---
 
 # Server & data

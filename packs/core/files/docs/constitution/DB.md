@@ -15,6 +15,10 @@ A change to tables, columns, policies, functions, triggers, buckets or scheduled
 
 ## 1. Tables and columns
 
+### Core tables
+
+<A Mermaid `erDiagram` of the core tables known at planning time: what the product stores, the key fields, how they connect. Drawn by `/plan-project`, marked "draft: columns are settled per milestone".>
+
 ### Tables
 
 | Table | What a row is | Owner / access |

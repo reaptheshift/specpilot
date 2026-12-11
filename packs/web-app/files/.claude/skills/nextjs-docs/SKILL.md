@@ -34,7 +34,7 @@ If `node_modules/next` is missing, install dependencies first or use §3.
 
 When bundled docs are unavailable or you need the site index / search:
 
-1. **Fetch MCP resource** `nextjs-docs://llms-index` (server: `user-next-devtools`).
+1. **Fetch MCP resource** `nextjs-docs://llms-index` (server: `next-devtools` in `.mcp.json`).
 2. Find the correct path in the index for your topic.
 3. Call MCP tool **`nextjs_docs`** with that **exact** `path` (optional `anchor`). Never invent paths.
 

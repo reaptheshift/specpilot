@@ -8,7 +8,11 @@ disable-model-invocation: true
 
 Run via `/setup-project` (full), `/setup-project skills`, or `/setup-project supabase`.
 
-New projects come from `npx create-specpilot`, which runs §0b–§7 itself with the files in `references/`, so this skill mostly refreshes a project or completes an app created another way. **Full mode still creates the app** when `package.json` is missing. Always install current stack versions—do not pin stale deps in the template.
+New projects get the app from `create-specpilot setup`, which `/plan-project` runs once the owner approves the plan: it does §0b–§7 with Specpilot's tested code, the files in `references/` and the versions pinned in Specpilot, then commits the starter app. So this skill mostly refreshes a project or completes an app created another way. **Full mode still creates the app** when `package.json` is missing.
+
+**Versions:** exact versions, never `@latest` blindly. A new project takes Specpilot's pins (Tech.md § 1 records them). To upgrade a piece later, check the newest version on the npm registry and its release notes, upgrade it deliberately, run the checks, and record it in Tech.md with `<!-- verified: <URL>, <date> -->`.
+
+**Layouts:** one app with an area per surface, or several apps sharing packages: `references/layouts.md`. **MCP servers** (Next.js, Supabase): `references/mcp.md`.
 
 ## Modes
 
@@ -27,18 +31,20 @@ New projects come from `npx create-specpilot`, which runs §0b–§7 itself with
 
 ### 0b. Bootstrap Next.js (when no `package.json`)
 
-Require **pnpm** on PATH. From the repo root (where `.claude/` and `CLAUDE.md` live):
+In a Specpilot project (`.specpilot/manifest.json` exists), run Specpilot's own setup, with the version the manifest records:
 
 ```bash
-pnpm create next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --turbopack --use-pnpm --yes
+npx --yes create-specpilot@<manifest "specpilot" version> setup --yes
 ```
 
-If the tool rejects a non-empty directory (because `.claude/` exists), create into a temp dir and move app files up, **without** overwriting `.claude/`, `.cursor/`, `AGENTS.md`, `CLAUDE.md`, `docs/`, `README.md`, or `.vscode/`:
+It builds the app in the project root without touching Specpilot's files, fills Tech.md's versions, runs the checks and commits. Then continue with §6 and §8 only if something is missing.
+
+Otherwise (no manifest), require **pnpm** on PATH and create the app at the version Tech.md § 1 names (or the newest checked on npm), into a temporary folder inside the project, then move the app files up **without** overwriting `.claude/`, `AGENTS.md` (append Next.js's block to ours), `CLAUDE.md`, `docs/`, `README.md` or `.vscode/`:
 
 ```bash
-pnpm create next-app@latest /tmp/nextjs-supabase-bootstrap --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --turbopack --use-pnpm --yes
-# copy package.json, pnpm-lock.yaml, src/, public/, next.config.*, tsconfig.json, postcss.*, eslint.* from temp into repo root
-rm -rf /tmp/nextjs-supabase-bootstrap
+pnpm dlx create-next-app@<version> .tmp-app/<project-name> --typescript --tailwind --eslint --app --src-dir --import-alias "@/*" --use-pnpm --disable-git --skip-install --yes
+# move package.json, src/, public/, next.config.*, tsconfig.json, postcss.*, eslint.* up, then:
+rm -rf .tmp-app && pnpm install
 ```
 
 Then continue with the rest of full mode (do not stop after create-next-app).
@@ -62,7 +68,7 @@ Ask before major upgrades if the app already has real product code. On a fresh b
 
 | Piece                        | Action                                                                                                                                                                 |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js + eslint-config-next | Already from create-next-app, or bump to latest matching major (App Router)                                                                                            |
+| Next.js + eslint-config-next | Already from create-next-app; upgrade deliberately (see **Versions** above)                                                                                            |
 | React / react-dom            | Versions required by that Next release                                                                                                                                 |
 | Tailwind / PostCSS           | Project’s current major                                                                                                                                                |
 | **shadcn**                   | If no `components.json`: `pnpm dlx shadcn@latest init` (defaults aligned with App Router + `src/`). Then ensure `src/lib/utils.ts` (`cn`) exists. Skill: `shadcn` (§6) |

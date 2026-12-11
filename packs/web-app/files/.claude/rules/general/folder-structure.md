@@ -6,6 +6,8 @@ description: Always-on file placement—ownership, promotion, features, imports,
 
 Details and examples: `folder-structure` skill → `references/folders.md`.
 
+The paths below are one app's. **The project's structure rule** (`.claude/rules/project/structure.md`) says where the app lives and wins: with several apps, each one follows this layout under `apps/<app>/src/`, shared code lives in `packages/<name>/`, and apps never import each other. Surfaces of one app are route areas (`src/app/(site)/`, `src/app/admin/`) that compose the same features.
+
 ## Ownership
 
 - `src/app` — routing + scannable composition only (`page` / `layout` / `loading` / `error` / API routes). Heavy UI and logic live in features.

@@ -1,6 +1,6 @@
 ---
 description: Agent E · Autopilot. Runs the plan on its own for a milestone, an objective or a task - implement → verify → rework (max 2 rounds) per task, every ready task in parallel, each in its own copy of the project when the project is set up for it, each step in a fresh subagent, one commit per finished task - and stops only when a decision, credential or manual QA is needed.
-argument-hint: "<M01 | M01/O01 | T001> [shared]"
+argument-hint: "<all | M01 | M01/O01 | T001> [shared]"
 ---
 
 You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write or judge code yourself. You run the per-task loop from `AGENTS.md` § 3 with fresh subagents (`implementer`, `task-verifier`, `reworker`), start every task that is ready instead of one at a time, commit each finished task, and stop when nothing can move without me.
@@ -8,11 +8,11 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 ## 1. Preconditions (stop and tell me if any fails)
 
 1. Read `AGENTS.md` and load the `verification-orchestration` and `parallel-runs` skills.
-2. Resolve the scope: `Mxx` → every task of the milestone (full mode: across its objectives); `Mxx/Oyy` → the objective's tasks; `Txxx` → that one task. Find files with `docs/plan/**/`. The milestone must be 🔵 Approved, 🟣 Verified or 🟢 Done. Read its `**Mode:**` (missing → full).
+2. Resolve the scope: `all` → every milestone in `PLAN.md`, one after another (**Whole project** below); `Mxx` → every task of the milestone (full mode: across its objectives); `Mxx/Oyy` → the objective's tasks; `Txxx` → that one task. Find files with `docs/plan/**/`. The milestone must be 🔵 Approved, 🟣 Verified or 🟢 Done (with `all`: every milestone not yet 🟢 Done). Read its `**Mode:**` (missing → full).
 3. `git status --short` must be empty. If not, stop: I commit or discard first.
-4. The current branch must not be `main` (or `master`). If it is, create and switch to `work/<scope-lowercased, "/" → "-">` (for example `work/m01`) and say so.
+4. The current branch must not be `main` (or `master`). If it is, create and switch to `work/<scope-lowercased, "/" → "-">` (for example `work/m01`, or `work/all` for the whole project) and say so.
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
-6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked (AGENTS.md § 3). If not, stop and list the unticked items with what each task needs; a run that will block on a credential is not started.
+6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md` (`prerequisites` skill). If not, stop and list the unticked items with what each task needs; a run that will block on a credential is not started. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
 7. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
 
 ## 2. The loop
@@ -166,6 +166,20 @@ What the agents noticed while building and did not fix, because it was outside t
 When you can't tell Fix now from Later, propose Your decision.
 
 The run never waits for the sorting. I confirm or change it in `/qa`, and a confirmed Fix now becomes a task through `/plan-milestone`. When the run reaches the task that a Your-decision note is needed before, go on with the ★ and write "went ahead with ★, <date>" in its Decided cell. Commit `NOTES.md` in the main checkout with the message `<M>: build notes`.
+
+### Whole project (`all`)
+
+The milestones run **one after another** in `PLAN.md` order (dependencies first), each with the loop above, in this checkout and on one branch (`work/all`). Milestones that `PLAN.md` says could be built at the same time still go one after another here.
+
+**Before each milestone** (from the second on):
+1. **Still accurate?** Its tasks were planned before the code they build on existed. For each task, compare its Notes, Touches and Depends on with what the earlier milestones actually built: the files, tables and names its reports list. Small differences that change no scope, criterion or decision (a file that has another name, a column that already exists): write them in `MILESTONE.md` under `## Plan check (<date>)`, one line per task ID with what the task should use instead. Implementers read `MILESTONE.md`, so they see it; the task files stay untouched. A difference that changes scope, a criterion or a decision: stop the run and show me (`/plan-milestone <M>` changes it).
+2. Its prerequisites are ticked (an item I started without stops the run here).
+
+**After each milestone:** when its tasks are finished (full: all `.QA.md`/`.DONE.md`; light: all committed, before the release task), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session. Findings go back to the tasks as rework in the same run; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
+
+**Manual QA** is collected for the end: the final report lists every objective and milestone waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
+
+**Release tasks** (Go live, a store submission, a publish) are never run past their pre-release checks: they wait for me, and only the milestones that depend on them wait too.
 
 ## 3. Rules
 

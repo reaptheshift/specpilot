@@ -41,12 +41,12 @@
 
 ### Folder structure
 
-The `folder-structure` rule defines it; the `folder-structure` skill has the details.
+The project's structure rule (`.claude/rules/project/structure.md`, written from the approved plan) says where each surface and app lives and wins; the `folder-structure` rule and skill define the layout inside one app.
 
 - `src/app/`: routes and composition only (`page`, `layout`, `loading`, `error`, thin API routes)
 - `src/features/<feature>/{components,hooks,lib,server,types,utils,tests}/`: one business capability each; features never import each other
 - `src/{components,hooks,lib,server,types,utils,styles}/`: shared code, once two or more features need it
-- Already in place: `src/lib/supabase/` (browser, server and proxy clients), `src/proxy.ts` (session refresh), `src/lib/env.ts` (Zod-checked env), `src/lib/logger.ts` (`createLogger`), `src/components/ui/` (shadcn), `src/styles/globals.css`
+- In place once `/plan-project` has built the starter app: `src/lib/supabase/` (browser, server and proxy clients), `src/proxy.ts` (session refresh), `src/lib/env.ts` (Zod-checked env), `src/lib/logger.ts` (`createLogger`), `src/components/ui/` (shadcn), `src/styles/globals.css`
 - `supabase/`: migrations, Edge Functions, local config
 
 ## 3. Coding conventions

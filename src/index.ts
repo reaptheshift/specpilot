@@ -29,6 +29,7 @@ import {
   commitStep,
   extensionsStep,
   manifestStep,
+  mcpStep,
   skillsStep,
   stackDocsStep,
   stackModule,
@@ -46,6 +47,8 @@ ${violet("Usage")}
   ${sky("npx create-specpilot@latest")}                    asks you everything
   ${sky("npx create-specpilot@latest <directory>")} [options]
   ${sky("npx create-specpilot@latest .")}                  add Specpilot to the existing project you're in
+  ${sky("npx create-specpilot@latest setup")} [directory]  build the template's starter app (/plan-project runs it
+                                                 once you approve the plan)
   ${sky("npx create-specpilot@latest update")} [directory] take this version's workflow into a project
   ${sky("npx create-specpilot@latest remove")} [directory] take Specpilot out of a project (your code stays)
 
@@ -63,10 +66,10 @@ ${violet("Options")}
   -v, --version          print the version
   -h, --help             print this help
 
-${violet("Update and remove options")}
-  --dry-run              show what would change, change nothing
-  --force                go ahead with uncommitted changes or without git (update, or adding to
-                         an existing project)
+${violet("Setup, update and remove options")}
+  --dry-run              show what would change, change nothing (update, remove)
+  --force                go ahead with uncommitted changes or without git (setup, update, or
+                         adding to an existing project)
 
 ${violet("Examples, without prompts")}
   ${sky("npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --yes")}
@@ -74,6 +77,7 @@ ${violet("Examples, without prompts")}
   ${sky("npx create-specpilot@latest . --extensions none --yes")}        (in an existing project)
 
 Specpilot sets the project up and stops. It then shows the prompt to paste into Claude Code.
+With a template, the starter app is built after you approve the plan, in the layout the plan chose.
 `;
 
 const IGNORABLE = new Set([".DS_Store", "Thumbs.db", ".git"]);
@@ -409,8 +413,9 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
         `${pc.dim("Agents")}     talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         `${pc.dim("Extensions")} ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
         `${pc.dim("Git")}        ${gitPlan === "init" ? "new repository + first commit" : gitPlan === "commit" ? "first commit" : "no"}`,
+        ...(template ? [`${pc.dim("Starter")}    the app is built after you approve the plan, in the layout it chose`] : []),
       ].join("\n"),
-      template ? "Ready to create your starter project" : "Ready to create your project",
+      "Ready to create your project",
     );
     const go = await ask(p.confirm({ message: "Create it?" }));
     if (!go) fail("Nothing was created.");
@@ -430,16 +435,9 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   // What was in the folder before (nothing, or only .git / .DS_Store), to undo a failed run exactly.
   const before = existsSync(target) ? new Set(readdirSync(target)) : null;
   const ext = extensions.length ? [extensionsStep(code!, extensions)] : [];
+  // With a template the starter app is built later, once the plan is approved (`setup`), in the layout the plan chose.
   const steps: Step[] = template
-    ? [
-        ...stackModule(template.stack.id).scaffold,
-        workflowStep("new"),
-        stackDocsStep(template.stack.id),
-        skillsStep(),
-        ...ext,
-        checksStep(),
-        manifestStep(VERSION),
-      ]
+    ? [workflowStep("new"), skillsStep(), mcpStep(), ...ext, manifestStep(VERSION)]
     : [workflowStep("new"), ...ext, manifestStep(VERSION)];
   if (gitPlan !== "skip") steps.push(commitStep(gitPlan === "init"));
   if (!interactive) {
@@ -455,9 +453,10 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   printHandoff({
     prompt,
     hasClaude: Boolean(which("claude")),
-    promptHint: idea
-      ? "Claude starts discovery from your idea: it asks you about it, then writes the plan."
-      : "Claude asks you to describe the project, then runs discovery with you and writes the plan.",
+    promptHint: [
+      idea ? "Claude starts from your idea: it talks it through with you, then writes the plan." : "Claude asks you about your project, talks it through with you, then writes the plan.",
+      template ? "Once you approve the plan, it sets up the starter app." : "Once you approve the plan, it sets the project up in the technology you chose.",
+    ].join(" "),
     folder: shown === "." ? null : shown,
     commands: commandGroups(template !== null, false),
     guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
@@ -535,7 +534,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
     ctx,
     [
       workflowStep("existing"),
-      ...(template ? [skillsStep()] : []),
+      ...(template ? [skillsStep(), mcpStep()] : []),
       ...(extensions.length ? [extensionsStep(code!, extensions)] : []),
       manifestStep(VERSION),
     ],
@@ -585,7 +584,9 @@ function commandGroups(template: boolean, existing: boolean): { title: string; i
     {
       title: "In the terminal",
       items: [
-        ...(template ? ([["pnpm dev", "run the app (fill in .env.local first)"]] as [string, string][]) : []),
+        ...(template
+          ? ([["pnpm dev", existing ? "run the app" : "run the app, once /plan-project has set it up and .env.local is filled in"]] as [string, string][])
+          : []),
         ["node .claude/tooling/plan-view/server.mjs", "watch the agents build a milestone, live"],
         ["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"],
       ],
@@ -614,6 +615,74 @@ function dependsOn(dir: string, pkg: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Builds the template's starter app in a project that has the workflow but no app yet. /plan-project runs it
+ * once the owner approves the plan, so nothing exists before the decisions are made.
+ */
+async function setup(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
+  const target = resolve(dirArg ?? ".");
+  const shown = relative(process.cwd(), target) || ".";
+  const manifest = readManifest(target);
+  if (!manifest) fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). Create one first: npx create-specpilot@latest`);
+  if (!manifest.type || !manifest.stack) {
+    fail("This project has no template, so there's no starter app to set up: M01 Foundation sets it up in the technology the plan chose.");
+  }
+  if (existsSync(join(target, "package.json"))) {
+    fail("The app is already set up here (package.json exists). To refresh the stack, run /setup-project in Claude Code.");
+  }
+  if (compareVersions(manifest.specpilot, VERSION) > 0) {
+    fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@${manifest.specpilot} setup`);
+  }
+  if (manifest.specpilot !== VERSION) {
+    p.log.warn(`This project's workflow is Specpilot ${manifest.specpilot}, and this is ${VERSION}: the starter app comes from ${VERSION}.`);
+  }
+  if (!NAME_RE.test(basename(target))) fail(NAME_HINT.replace("for the folder name", "for the project folder's name"));
+  const pack = loadPack(manifest.type);
+  const stack = pack.stacks?.find((s) => s.id === manifest.stack);
+  if (!stack) fail(`Unknown stack "${manifest.stack}" for ${pack.label}.`);
+  await checkTools(true, interactive);
+
+  // A clean tree: the starter app becomes one commit of its own, the project's clean baseline.
+  const status = args["no-git"] ? null : tryRunSync("git", ["status", "--porcelain"], target);
+  if (status && !args.force) fail("You have uncommitted changes. Commit them first (the approved plan, for example), so the starter app is a commit of its own (or pass --force).");
+  if (interactive) {
+    p.note(
+      [
+        `${pc.dim("Builds")}   the ${stack.label} starter app: one plain page, Specpilot's structure, Supabase clients, env check, logger`,
+        `${pc.dim("Then")}     records the installed versions in Tech.md and runs the checks`,
+        `${pc.dim("Git")}      ${status === "" ? 'one commit: "Starter app from Specpilot"' : "no commit"}`,
+      ].join("\n"),
+      "Set up the starter app",
+    );
+    const go = await ask(p.confirm({ message: "Set it up?" }), "Cancelled. Nothing changed.");
+    if (!go) fail("Nothing changed.");
+  }
+
+  const ctx: Ctx = {
+    target,
+    parent: dirname(target),
+    name: basename(target),
+    core: loadPack("core"),
+    pack,
+    stackId: manifest.stack,
+    language: manifest.language ?? "en",
+    installed: [],
+    warnings: [],
+  };
+  const before = new Set(readdirSync(target));
+  // A failed setup leaves the project as it was: new entries removed, the files it edited restored.
+  const undo = () => {
+    undoNewProject(target, before);
+    if (status === "") tryRunSync("git", ["checkout", "--", "."], target);
+  };
+  const steps: Step[] = [...stackModule(manifest.stack).scaffold, stackDocsStep(manifest.stack), checksStep()];
+  if (status === "") steps.push(commitStep(false, "Starter app from Specpilot"));
+  if (!interactive) p.log.info(`Setting up the ${stack.label} starter app in ${target}`);
+  await runSteps(ctx, steps, interactive, undo);
+  for (const w of ctx.warnings) p.log.warn(w);
+  p.outro(`${mint("Done.")} The starter app is set up${status === "" ? " and committed" : ""}. Back in Claude Code, /plan-project goes on with the prerequisites.`);
 }
 
 async function update(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
@@ -775,15 +844,16 @@ async function main(): Promise<void> {
   if (args.questions) return void console.log(JSON.stringify(questionsForAgents(loadProjectTypes(), VERSION), null, 2));
 
   const interactive = !args.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const command = positionals[0] === "update" || positionals[0] === "remove" ? positionals[0] : "create";
+  const command = (["update", "remove", "setup"] as const).find((c) => c === positionals[0]) ?? "create";
   const latest = latestVersion();
   const subtitle = {
     create: "Spec-driven agentic development, set up in a minute",
+    setup: "Build the starter app the plan was approved for",
     update: "Update the Specpilot workflow in a project",
     remove: "Remove the Specpilot workflow from a project",
   }[command];
   console.log(banner(VERSION, subtitle));
-  p.intro(violet({ create: "Set up a project", update: "Update", remove: "Remove" }[command]));
+  p.intro(violet({ create: "Set up a project", setup: "Starter app", update: "Update", remove: "Remove" }[command]));
 
   // An older copy cached by npx: say so, before anything is set up with it.
   const newest = await latest;
@@ -797,6 +867,7 @@ async function main(): Promise<void> {
   // Git first, before any question. --no-git (a new project without a repository) and --force skip it.
   if (!args["no-git"] && !args.force) await ensureGit(interactive);
 
+  if (command === "setup") return setup(args, positionals[1], interactive);
   if (command === "update") return update(args, positionals[1], interactive);
   if (command === "remove") return remove(args, positionals[1], interactive);
   return create(args, positionals[0], interactive);

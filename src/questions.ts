@@ -24,7 +24,7 @@ export const DEFAULT_DIR = "my-app";
 export function templateOptions(mode: "new" | "existing"): QuestionOption[] {
   return mode === "new"
     ? [
-        { value: "template", label: "From a template", hint: "a starter app with its stack set up and decided: Next.js + Supabase today", recommended: true },
+        { value: "template", label: "From a template", hint: "its stack decided: Next.js + Supabase today; the starter app is built once you approve the plan", recommended: true },
         { value: "none", label: "Without a template", hint: "any language or framework: you choose the technology while planning" },
       ]
     : [
@@ -95,7 +95,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: templateOptions("new"),
       default: "template",
-      note: "A template sets up a starter app whose stack is decided. Without one, the project can use any language or framework: /plan-project chooses the technology with the user and sets up its rules and checks. If the user's idea doesn't fit a template (a CLI, a Python script, a mobile app today…), recommend no template.",
+      note: "A template decides the stack and brings its rules and skills; its starter app is built once the plan is approved. Without one, the project can use any language or framework: /plan-project chooses the technology with the user and sets up its rules and checks. If the user's idea doesn't fit a template (a CLI, a Python script, a mobile app today…), recommend no template.",
     },
     {
       id: "type",
@@ -135,8 +135,8 @@ export function questionsForAgents(types: Pack[], version: string) {
       "Then run, from the folder where the project should be created:",
       "  with a template:    npx create-specpilot@latest <directory> --language <en|sr> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
       "  without a template: npx create-specpilot@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --yes",
-      "With a template it takes about 1-3 minutes and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
-      "With a template, the stack is fully set up and recorded as decided (Next.js, Supabase, shadcn/ui, the folder structure, rules and skills), so don't ask the user about technologies here: /plan-project covers the product, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
+      "With a template it takes about a minute and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
+      "With a template, the stack is recorded as decided (Next.js, Supabase, shadcn/ui, Tailwind, Zod, pnpm) and its rules, skills and the Next.js MCP are installed, but the starter app isn't built yet: /plan-project builds it (create-specpilot setup) once the user approves the plan, in the layout the plan chose. So don't ask the user about technologies here: /plan-project covers the product, the surfaces, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
       "It only sets the project up; it never starts Claude Code. When it finishes, relay its warnings and its Next steps: open the project folder in VS Code with Claude Code and run /plan-project (optionally followed by a description of the project).",
     ],
     questions,

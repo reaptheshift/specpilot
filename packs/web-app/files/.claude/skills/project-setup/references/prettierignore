@@ -20,7 +20,7 @@ next-env.d.ts
 # (kept byte-for-byte so updates can tell your edits from ours)
 .agents
 .claude
-docs/agents/specpilot
+docs
 skills-lock.json
 
 AGENTS.md

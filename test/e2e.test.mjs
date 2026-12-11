@@ -19,6 +19,7 @@ describe("a new web app project", { skip }, () => {
   const read = (rel) => readFileSync(join(app, rel), "utf8");
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: app, encoding: "utf8", shell: process.platform === "win32" });
 
+  let created;
   before(() => {
     root = mkdtempSync(join(tmpdir(), "specpilot-e2e-"));
     const res = spawnSync(
@@ -26,15 +27,37 @@ describe("a new web app project", { skip }, () => {
       [CLI, "e2e-app", "--type", "web-app", "--stack", "nextjs-supabase", "--extensions", "none", "--yes"],
       { cwd: root, encoding: "utf8", timeout: 600_000 },
     );
-    output = res.stdout + res.stderr;
-    assert.equal(res.status, 0, output);
+    created = res.stdout + res.stderr;
+    assert.equal(res.status, 0, created);
     app = join(root, "e2e-app");
   });
   after(() => rmSync(root, { recursive: true, force: true }));
 
-  test("every step and every check passes, with no warnings", () => {
+  test("creating it installs the workflow, the skills and the Next.js MCP, but no app before the plan", () => {
+    assert.doesNotMatch(created, /failed|✗|▲/);
+    for (const rel of ["package.json", "src", "node_modules"]) assert.ok(!existsSync(join(app, rel)), `${rel} shouldn't exist yet`);
+    for (const rel of [".claude/skills/supabase/SKILL.md", ".claude/commands/plan-project.md", ".specpilot/manifest.json"]) {
+      assert.ok(existsSync(join(app, rel)), `${rel} is missing`);
+    }
+    const mcp = JSON.parse(read(".mcp.json")).mcpServers["next-devtools"];
+    assert.ok(mcp.args.some((a) => /^next-devtools-mcp@\d/.test(a)), "the Next.js MCP is pinned");
+    assert.match(read("docs/constitution/Tech.md"), /\{\{next\}\}/, "versions are filled in at setup");
+    assert.equal(sh("git", ["rev-list", "--count", "HEAD"]).stdout.trim(), "1");
+  });
+
+  test("setup builds the starter app: every step and every check passes, with no warnings", () => {
+    // What /plan-project commits before it runs setup: the approved plan.
+    writeFileSync(join(app, "docs/plan/PLAN.md"), "# Plan: e2e-app\n\n**Status:** 🔵 Approved\n");
+    for (const args of [["add", "-A"], ["commit", "-qm", "Plan approved"]]) assert.equal(sh("git", args).status, 0);
+    const res = spawnSync(process.execPath, [CLI, "setup", "--yes"], { cwd: app, encoding: "utf8", timeout: 600_000 });
+    output = res.stdout + res.stderr;
+    assert.equal(res.status, 0, output);
     assert.match(output, /lint ✓ · typecheck ✓ · format ✓ · build ✓/);
     assert.doesNotMatch(output, /failed|✗|▲/);
+    assert.ok(!existsSync(join(app, ".specpilot/setup")), "the staging folder is gone");
+    const again = spawnSync(process.execPath, [CLI, "setup", "--yes"], { cwd: app, encoding: "utf8" });
+    assert.equal(again.status, 1);
+    assert.match(again.stdout + again.stderr, /already set up/);
   });
 
   test("the starter code and the workflow are in place", () => {
@@ -57,12 +80,16 @@ describe("a new web app project", { skip }, () => {
       ".claude/skills/supabase/SKILL.md",
       ".vscode/extensions.json",
       ".specpilot/manifest.json",
+      ".mcp.json",
     ]) {
       assert.ok(existsSync(join(app, rel)), `${rel} is missing`);
     }
     assert.ok(!existsSync(join(app, "src/app/globals.css")), "globals.css should live in src/styles/");
     assert.match(read("AGENTS.md"), /^# Spec-driven workflow \(Specpilot\)/);
     assert.match(read("AGENTS.md"), /BEGIN:nextjs-agent-rules/);
+    assert.match(read("CLAUDE.md"), /^# Project guidance/, "the starter's CLAUDE.md doesn't replace ours");
+    assert.match(read(".gitignore"), /node_modules/);
+    assert.match(read(".gitignore"), /\.claude\/worktrees\//);
   });
 
   test("Tech.md records the stack as decided, with real versions", () => {
@@ -82,10 +109,14 @@ describe("a new web app project", { skip }, () => {
     for (const [name, entry] of Object.entries(lock)) assert.match(entry.ref ?? "", /^[0-9a-f]{40}$/, name);
   });
 
-  test("it's a clean git repository with one commit on main", () => {
+  test("it's a clean git repository on main: the workflow, the plan, then the starter app", () => {
     assert.equal(sh("git", ["status", "--porcelain"]).stdout.trim(), "");
     assert.equal(sh("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim(), "main");
-    assert.equal(sh("git", ["rev-list", "--count", "HEAD"]).stdout.trim(), "1");
+    assert.deepEqual(sh("git", ["log", "--format=%s"]).stdout.trim().split("\n"), [
+      "Starter app from Specpilot",
+      "Plan approved",
+      "Initial commit from Specpilot",
+    ]);
   });
 
   test("pnpm dev names the missing env vars, then serves the app once they're set", async () => {

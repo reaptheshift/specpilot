@@ -203,6 +203,27 @@ test("update refuses to go back to an older version, and a half-finished setup i
   assert.match(out(again), /setup didn't finish here/);
 });
 
+test("setup builds a template's starter app only where it belongs: refuses no project, no template, and an app that exists", () => {
+  const empty = scratch();
+  const none = cli(["setup", "--yes"], empty);
+  assert.equal(none.status, 1);
+  assert.match(out(none), /isn't a Specpilot project/);
+
+  const plain = scratch();
+  assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], plain).status, 0);
+  const noTemplate = cli(["setup", "--yes"], plain);
+  assert.equal(noTemplate.status, 1);
+  assert.match(out(noTemplate), /no template/);
+
+  // A template project whose app already exists (as before setup moved after the plan).
+  const file = join(plain, ".specpilot/manifest.json");
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), type: "web-app", stack: "nextjs-supabase" }));
+  writeFileSync(join(plain, "package.json"), "{}");
+  const built = cli(["setup", "--yes"], plain);
+  assert.equal(built.status, 1);
+  assert.match(out(built), /already set up/);
+});
+
 test("Windows: arguments for cmd.exe are quoted, so messages and paths with spaces stay whole", async () => {
   const { quoteForCmd } = await import("../dist/run.js");
   assert.equal(quoteForCmd("create-next-app@16.5.1"), "create-next-app@16.5.1");

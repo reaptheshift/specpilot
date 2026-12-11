@@ -24,7 +24,8 @@
     "server-only": "0.0.1",
     "prettier": "3.10.2",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "eslint-plugin-boundaries": "7.4.5"
+    "eslint-plugin-boundaries": "7.4.5",
+    "next-devtools-mcp": "0.4.2"
   },
   "projectOwned": [
     ".claude/validation-preferences.yaml",

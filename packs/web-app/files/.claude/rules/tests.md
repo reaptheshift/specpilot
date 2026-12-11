@@ -1,8 +1,8 @@
 ---
 description: Testing pyramid—Vitest in features, Playwright under tests/e2e
 paths:
-  - "src/features/**"
-  - "tests/**"
+  - "**/src/features/**"
+  - "**/tests/**"
   - "**/*.test.ts"
   - "**/*.test.tsx"
   - "**/*.spec.ts"

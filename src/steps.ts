@@ -149,15 +149,22 @@ export function manifestStep(version: string): Step {
   };
 }
 
-export function commitStep(init: boolean): Step {
+export function mcpStep(): Step {
   return {
-    title: init ? "Create the git repository and first commit" : "Create the first commit",
+    title: "Connect the Next.js MCP",
+    run: (ctx) => stackModule(ctx.stackId!).mcpServers.run(ctx),
+  };
+}
+
+export function commitStep(init: boolean, message = "Initial commit from Specpilot"): Step {
+  return {
+    title: init ? "Create the git repository and first commit" : message === "Initial commit from Specpilot" ? "Create the first commit" : `Commit: ${message}`,
     async run(ctx) {
       const git = (...args: string[]) => run("git", args, { cwd: ctx.target });
       if (init) await git("init", "-b", "main");
       await git("add", "-A");
       try {
-        await git("commit", "-m", "Initial commit from Specpilot");
+        await git("commit", "-m", message);
       } catch (e: any) {
         ctx.warnings.push(
           "The first commit failed (often because git's user.name / user.email aren't set). " +

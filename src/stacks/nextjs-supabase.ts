@@ -1,7 +1,7 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx, Step } from "../context.js";
-import { fillTemplate, listTree, PACKS_DIR } from "../packs.js";
+import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR } from "../packs.js";
 import { run } from "../run.js";
 
 /** Config files the /setup-project skill also uses, so both stay in step. */
@@ -28,33 +28,72 @@ function editJson(file: string, edit: (json: any) => void): void {
   writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
 }
 
+/** Files the workflow already put in the project, which the Next.js starter's own copies never replace. */
+const KEEP_OURS = new Set(["CLAUDE.md", "README.md"]);
+
+/**
+ * Moves the generated app up into the project, which already holds the workflow: AGENTS.md keeps
+ * ours with Next.js's blocks after it, .gitignore gets both sets of lines, and nothing of ours is replaced.
+ */
+function moveAppInto(from: string, ctx: Ctx): void {
+  for (const entry of readdirSync(from)) {
+    const src = join(from, entry);
+    const to = join(ctx.target, entry);
+    if (entry === "AGENTS.md") {
+      const blocks = frameworkBlocks(readFileSync(src, "utf8"));
+      ctx.frameworkAgentsMd = blocks;
+      if (existsSync(to)) writeFileSync(to, composeAgentsMd(readFileSync(to, "utf8"), blocks));
+      else renameSync(src, to);
+    } else if (entry === ".gitignore" && existsSync(to)) {
+      const ours = readFileSync(to, "utf8").split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
+      writeFileSync(to, readFileSync(src, "utf8"));
+      ensureGitignore(ctx.target, ours);
+    } else if (!existsSync(to)) {
+      renameSync(src, to);
+    } else if (!KEEP_OURS.has(entry)) {
+      ctx.warnings.push(`The Next.js starter's ${entry} wasn't added: the project already has one.`);
+    }
+  }
+}
+
 export const scaffold: Step[] = [
   {
     title: "Create the Next.js app",
     required: true,
     async run(ctx) {
-      await run(
-        "pnpm",
-        [
-          "dlx",
-          pinned(ctx, "create-next-app"),
-          ctx.target,
-          "--typescript",
-          "--tailwind",
-          "--eslint",
-          "--app",
-          "--src-dir",
-          "--import-alias",
-          "@/*",
-          "--use-pnpm",
-          "--disable-git",
-          "--no-agent-feedback",
-          "--yes",
-        ],
-        { cwd: ctx.parent, env: { CI: "1" } },
-      );
-      const agents = join(ctx.target, "AGENTS.md");
-      if (existsSync(agents)) ctx.frameworkAgentsMd = readFileSync(agents, "utf8");
+      // The project folder already holds the workflow, and create-next-app wants an empty one: build the app
+      // in a staging folder inside the project (same disk, and the folder name stays the package name), then move it up.
+      const staging = join(ctx.target, ".specpilot", "setup");
+      const app = join(staging, ctx.name);
+      rmSync(staging, { recursive: true, force: true });
+      mkdirSync(staging, { recursive: true });
+      try {
+        await run(
+          "pnpm",
+          [
+            "dlx",
+            pinned(ctx, "create-next-app"),
+            app,
+            "--typescript",
+            "--tailwind",
+            "--eslint",
+            "--app",
+            "--src-dir",
+            "--import-alias",
+            "@/*",
+            "--use-pnpm",
+            "--disable-git",
+            "--no-agent-feedback",
+            "--skip-install",
+            "--yes",
+          ],
+          { cwd: staging, env: { CI: "1" } },
+        );
+        moveAppInto(app, ctx);
+      } finally {
+        rmSync(staging, { recursive: true, force: true });
+      }
+      await pnpm(ctx, "install");
       return `Next.js ${readJson(join(ctx.target, "package.json")).dependencies?.next ?? ""}`.trim();
     },
   },
@@ -195,6 +234,26 @@ export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<st
   }
   return `${count} skills`;
 }
+
+/**
+ * The Next.js MCP in `.mcp.json`: version-matched docs during planning, and the running app's errors and
+ * routes once it exists. The Supabase MCP needs the project's own Supabase project, so the planner adds it
+ * when the owner provides one (prerequisites). Kept when the file already has a `next-devtools` server.
+ */
+export const mcpServers: Step = {
+  title: "Connect the Next.js MCP",
+  async run(ctx) {
+    const file = join(ctx.target, ".mcp.json");
+    const json = existsSync(file) ? readJson(file) : {};
+    json.mcpServers ??= {};
+    if (json.mcpServers["next-devtools"]) return "already in .mcp.json";
+    const args = ["dlx", pinned(ctx, "next-devtools-mcp")];
+    // On Windows a .cmd shim like pnpm only starts through cmd.
+    json.mcpServers["next-devtools"] = process.platform === "win32" ? { command: "cmd", args: ["/c", "pnpm", ...args] } : { command: "pnpm", args };
+    writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
+    return ".mcp.json";
+  },
+};
 
 /** Vendor skills whose pinned commit differs from the one in the project's skills-lock.json. */
 export function outdatedVendorSkills(ctx: Ctx): string[] {

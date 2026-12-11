@@ -1,9 +1,9 @@
 ---
 description: Environment variables—one name, Zod in env.ts, .env.local secrets, concise .env.example, promote local→staging→production
 paths:
-  - "src/lib/env*"
-  - ".env*"
-  - "next.config.*"
+  - "**/src/lib/env*"
+  - "**/.env*"
+  - "**/next.config.*"
 ---
 
 # Environment variables

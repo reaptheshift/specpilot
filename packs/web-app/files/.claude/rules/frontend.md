@@ -1,7 +1,7 @@
 ---
 description: Frontend UI constraints—RSC, skeletons, optimistic UI, shadcn, Tailwind scale over arbitrary values
 paths:
-  - "src/**/*.tsx"
+  - "**/src/**/*.tsx"
 ---
 
 # Frontend

@@ -23,10 +23,10 @@ Every agent reads the docs relevant to its job before doing anything, and every 
 | [docs/constitution/PRD.md](docs/constitution/PRD.md) | **What** we build and why, in product terms: users, business model, features by status (Live, In progress, Planned), out of scope, success measures. Short and non-technical |
 | [docs/constitution/Tech.md](docs/constitution/Tech.md) | **How** it's built: which technologies we use and what for, how the pieces fit, coding conventions, services, prerequisites, run and deploy, checks. It points at the code instead of listing it |
 | [docs/constitution/DB.md](docs/constitution/DB.md) | Data orientation: what each table, bucket, function and scheduled job is for, the rules that must hold, naming, migrations. Where the stack generates exact structure (types, schema dumps), DB.md points at it instead of repeating it |
-| `docs/discovery/` | The project description and discovery answers (why decisions were made) |
+| `docs/discovery/` | Why decisions were made: your description, the confirmed brief, the discovery answers, and `foundation.md` (what the product is made of, where it runs, the code layout) |
 | `docs/plan/` | The plan: milestones → (objectives →) tasks (see **Plan structure and naming**) |
 | `docs/features/<slug>/` | Feature docs, if the project keeps them (scope, flows, acceptance criteria). Tasks link to them; they are updated when a feature is done (`feature-docs` skill) |
-| `.claude/rules/` | The project's coding rules, if it has them. [docs/constitution/Tech.md § 3](docs/constitution/Tech.md#3-coding-conventions) summarizes them; the rule files win |
+| `.claude/rules/` | The coding rules: general ones, the template's (if any), and the project's own in `.claude/rules/project/`, written from the approved plan. **Project rules win** where they differ. [docs/constitution/Tech.md § 3](docs/constitution/Tech.md#3-coding-conventions) summarizes them; the rule files win |
 
 If a task conflicts with these docs, stop and ask instead of guessing.
 
@@ -37,17 +37,17 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | Agent | Command | Job | Never does |
 |-------|---------|-----|------------|
 | **A0 · Project Adopter** | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
-| **A1 · Project Planner** | `/plan-project` | Discovery rounds with you → fills PRD, Tech, DB → picks the process mode → milestones → prerequisites checklist | Plan tasks, write code |
-| **A2 · Milestone Planner** | `/plan-milestone M02` | Plans one milestone into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
+| **A1 · Project Planner** | `/plan-project` | Intake conversation → shape or template fit check → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
+| **A2 · Milestone Planner** | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
 | **B · Implementer** | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
 | **C · Verifiers** | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier`, `objective-verifier` and `milestone-verifier` agents judge with evidence. Each level is verified once: a task when it is built, then the objective as a whole, then the milestone as a whole | Edit code, criteria or decisions; repeat a check that already passed |
 | **D · Rework** | `/rework T014` | Fixes only the reported findings, with fresh context | Add features, change criteria |
-| **E · Autopilot** | `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
+| **E · Autopilot** | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
 | **Status** | `/plan-status` | Read-only: where the plan stands, what's next, what waits for you | Change anything |
 | **QA** | `/qa M02/O01` · `/qa M02` | Walks you through manual QA in one sitting per objective (or milestone), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, the proof ladder, UI verification, verification orchestration, design quality, parallel runs).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, design quality, parallel runs).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
@@ -61,7 +61,7 @@ Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.c
 
 Every milestone runs in one of two modes, written in its `MILESTONE.md` as `**Mode:** light` or `**Mode:** full` (missing means full). `/plan-project` proposes a default for the project in `PLAN.md`; `/plan-milestone` can change it per milestone.
 
-| | **Light** (★ websites, landing pages, funnels, content sites) | **Full** (★ web apps, SaaS, stores with accounts or payments, anything with a real data model) |
+| | **Light** (★ websites, landing pages, funnels, content sites, command-line tools, scripts, small tools) | **Full** (★ web apps, SaaS, mobile apps, stores with accounts or payments, anything with a real data model) |
 |---|---|---|
 | Structure | Milestone → tasks. Task files sit in the milestone folder | Milestone → objectives → tasks |
 | Task file | **Goal · Build · Done when** (3–8 checks) **· Needs · Notes** | Full spec: Context, Journey, Scope, 10 Decisions, ACs, interaction checklist, DoD, steps |
@@ -77,13 +77,25 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 
 ## 3. Work order
 
+**From idea to build (both modes)**
+
+```
+/plan-project   1. intake: you describe the project, we talk it through → the brief, confirmed by you
+                2. shape (no template: what kind of thing to build) or template fit check
+                3. round 1 (~30 Q) · 4. round 2 (~15 Q): 4 options, one ★ each
+                5. one plan: foundation · PRD · Tech · DB · mode · all milestones · prerequisites
+                6. you: "approved" → commit "Plan approved"
+                7. setup: the starter project in the approved layout + the project's own rules (a check, no approval)
+                8. prepare: every account, key, MCP access and sandbox, for every milestone, provided and checked
+                9. you choose: plan every milestone now (/plan-milestone all → /autopilot all)
+                              or one at a time (/plan-milestone M01 → /autopilot M01 → …)
+```
+
 **Full mode**
 
 ```
-/plan-project          description → discovery round 1 (~30 Q) → round 2 (~15 Q)
-                       → fills PRD/Tech/DB (versions web-verified) → mode → milestones → prerequisites checklist → you: "approved"
 /plan-milestone M01    objectives + tasks, questions per objective (★ + accept) → you: "approved" → 🔵 locked
-   │  you provide the milestone's unticked items in PREREQUISITES.md
+   │  every prerequisite it needs is already ticked (Prepare)
    ▼ for each task                  (or /autopilot M01: all of it, ready tasks in parallel)
 /implement T001        → .REVIEW.md   (or .BLOCKED.md: needs your decision)
 /verify-task T001      → .QA.md       no FAIL          (a task is verified once, here)
@@ -99,7 +111,7 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 
 ```
 /plan-milestone M02    plain tasks + one round of questions for the milestone → you: "approved"
-   │  you provide the milestone's unticked items in PREREQUISITES.md
+   │  every prerequisite it needs is already ticked (Prepare)
    ▼
 /autopilot M02         per task: implement → (Verify: yes → verify → rework ≤ 2) → commit; ready tasks in parallel
   or /implement M02    every task in order, one subagent each, no verification, no commits
@@ -116,10 +128,13 @@ launch task            go live; its Done when holds the phone QA list → /qa M0
 - **Manual QA is one sitting per objective** (`/qa M01/O01`), once all its tasks are `QA`, not one sitting per task. `/qa M01` takes everything in the milestone that waits.
 - **Notes from the build.** What an implementer or a verifier notices outside its task is neither fixed nor lost. `/autopilot` writes it into the milestone's `NOTES.md`, one row per note, and proposes for each: **Fix now**, **Your decision**, **Later** or **No action**. You confirm or change the sorting in the objective's `/qa` sitting. A confirmed Fix now becomes an appended task (`/plan-milestone <M>`). The run never waits for the sorting, and a milestone isn't 🟢 Done while a confirmed Fix now has no `DONE` task.
 - `/verify-milestone` can run at any time. It reports what works, what doesn't, and what isn't according to plan.
+- **The whole project in one run** (`/autopilot all`, after `/plan-milestone all`): milestones one after another in plan order. Before each one, autopilot checks its tasks against what the earlier milestones really built (small differences go into `MILESTONE.md` § Plan check, anything that changes scope stops the run); after each one, the milestone check. Your manual QA is collected for the end, or after each milestone when `PLAN.md` says `**QA:** after each milestone`.
 
 ### Prerequisites before the first task
 
-Every account, credential, CLI login, dashboard or DNS step, content input, test resource and blocking decision the project needs is known once the milestones are drafted. `/plan-project` collects them in **`docs/plan/PREREQUISITES.md`**, the pre-build checklist: one item per thing you do in one sitting, grouped by the milestone that first needs it, each with who provides it, whose account it is and who pays, the plan or cost, the sign-up steps (verified on the web), where the value goes, a command the agent can run to confirm it works, and the tasks that need it. Items with a waiting time (domain verification, payment-provider KYC, app review, certificates) are listed under **Start now** at the top, so they are started on the day the plan is approved. `/plan-milestone` adds what its tasks need and lists the milestone's item IDs under **## Prerequisites (before the first task)** in `MILESTONE.md`.
+Every account, credential, CLI or MCP login, dashboard or DNS step, content input, test resource and blocking decision the project needs is known once the milestones are drafted. `/plan-project` collects them in **`docs/plan/PREREQUISITES.md`**, the pre-build checklist (`prerequisites` skill): one item per thing you do in one sitting, grouped by the milestone that first needs it, each with who provides it, whose account it is and who pays, the plan or cost, the sign-up steps (verified on the web), where the value goes, a command the agent can run to confirm it works, and the tasks that need it. Items with a waiting time (domain verification, payment-provider KYC, app review, certificates) are listed under **Start now** at the top, so they are started on the day the plan is approved. `/plan-milestone` adds what its tasks need and lists the milestone's item IDs under **## Prerequisites (before the first task)** in `MILESTONE.md`.
+
+**Everything before building starts**, as when a client hands a project to an agency: `/plan-project`'s Prepare step walks you through every item of every milestone and checks each one. Building starts when all are ticked, unless you decide to start without an item that only a later milestone needs (it's marked "Started without" and checked again before that milestone).
 
 - **Ticks live in `PREREQUISITES.md` only.** An item counts as provided when it is ticked there. A milestone planned before the checklist existed keeps checkboxes in its own section, and those ticks count.
 - An agent ticks an item only when you confirm it or its **Agent checks it with** command passes, and never writes a secret value into the file.
@@ -233,7 +248,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 - Code outside the current task's scope.
 - Another agent's section of a task file. Append your own instead.
 - `.env` files, secrets, credentials.
-- Git history: no commits, pushes, rebases or resets unless you ask. Running `/autopilot` or `/qa` is asking them to commit on the current branch; nothing ever pushes unless a task file explicitly allows a specific push.
+- Git history: no commits, pushes, rebases or resets unless you ask. Approving a plan (`/plan-project`, `/plan-milestone`) and running `/autopilot` or `/qa` is asking them to commit on the current branch; nothing ever pushes unless a task file explicitly allows a specific push.
 
 ## 10. How agents report
 
@@ -260,7 +275,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 **Rules and placement**
 
-- Every agent follows `.claude/rules/` and loads the project skills a task needs; a subagent without the Skill tool reads the skill's `SKILL.md` file instead. A verifier fails code that breaks a rule.
+- Every agent follows `.claude/rules/` and loads the project skills a task needs; a subagent without the Skill tool reads the skill's `SKILL.md` file instead. A verifier fails code that breaks a rule. The project's own rules in `.claude/rules/project/` (written from the approved plan: structure, surfaces, and without a template the stack's rules) win over the general and template rules where they differ.
 - Package manager or build tool: <for example pnpm, cargo, uv>. Env vars are read only through <the one module that reads them>. Agents never edit `.env`, `.env.local` or any other env file (§ 9): a new name goes into the env example file and into the milestone's prerequisites, and you add the value.
 - Product copy language: <English>. Code, docs, task files and commits are English.
 - Design reference: <the design tokens file and the existing components>. They win over the general rules of the `design-quality` skill.
@@ -288,9 +303,9 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 - **Work branch: one per milestone.** `/autopilot` and batch `/implement` run on `work/mNN` (for example `work/m01`), created from <`main`> the first time and switched to when it exists. Nothing is committed on <`main`> itself.
 - **Merging is yours.** No agent merges. When the milestone is finished, push the work branch (`/push` when the staged workflow is installed) and open a pull request; you merge it.
-- **Commit the plan before building.** `/plan-project` and `/plan-milestone` leave new files in `docs/plan/`, and `/autopilot` needs a clean tree.
+- **The plan is committed on approval.** `/plan-project` and `/plan-milestone` commit what they wrote when you approve it, so `/autopilot` starts from a clean tree.
 - Commit messages follow Conventional Commits with the task ID in the subject: `feat(<scope>): T014 <task title>`, and `docs(plan): M01/O01 QA result` for QA results.
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the five agents and six skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the five agents and eight skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.

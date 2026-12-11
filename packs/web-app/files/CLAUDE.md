@@ -3,13 +3,16 @@
 ## Stack
 
 - Target: Next.js App Router + TypeScript + Tailwind + shadcn/ui + Supabase
-- Created with `npx create-specpilot`, which sets up the app, shadcn, Supabase, Prettier, ESLint boundaries and the vendor skills. `/setup-project` refreshes them, or adds what's missing to an app that was created another way
+- Created with `npx create-specpilot`, which installs the workflow, the vendor skills and the Next.js MCP. The **starter app is built after the plan is approved** (`/plan-project` runs `create-specpilot setup`): Next.js, shadcn, Supabase clients, Prettier, ESLint boundaries, in the layout the plan chose. Until then there is no app to run. `/setup-project` refreshes the stack later, or adds what's missing to an app created another way
+- **MCP servers** (`.mcp.json`): `next-devtools` (version-matched Next.js docs; the running app's errors and routes) from the start; `supabase` (the project's staging Supabase project, read-only) once the owner provides it in the Prepare step. Use them before guessing: the Next.js docs before App Router, caching or Server Action work, Supabase's tools to inspect tables, logs and advisors
 - Package manager: **pnpm** — use `pnpm add`, `pnpm exec`, `pnpm dlx`; never npm, npx, or yarn
 - Next.js changes between versions: before App Router, Server Actions, caching or middleware work, read the guide in `node_modules/next/dist/docs/` (`nextjs-docs` rule)
 
 ## Always-on principles
 
 Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-structure`, `typescript-react`, `workflow`, `backend-placement`, `env-vars` — and the `nextjs-docs` rule.
+
+**The project's own rules win.** `.claude/rules/project/` holds what the approved plan decided for this project: its surfaces, its layout (one app with areas, or several apps sharing packages), where code lives and what may import what. Where they differ from the template's rules (for example the paths in `folder-structure`), follow the project's rules. The stack and its coding rules stay as they are.
 
 ## Two processes
 
@@ -54,7 +57,9 @@ Spec-driven workflow skills:
 
 | Skill                        | Use when                                                             |
 | ---------------------------- | -------------------------------------------------------------------- |
-| `discovery-questions`        | `/plan-project` and `/plan-milestone` question rounds                |
+| `discovery-questions`        | `/plan-project`: the intake, the fit check, the question rounds      |
+| `project-foundation`         | The foundation document, the starter app setup, the project's rules  |
+| `prerequisites`              | The pre-build checklist and the Prepare step                         |
 | `proof-ladder`               | How a change is proven: tests, automated proof, your check           |
 | `ui-verification`            | Verifying UI: breakpoint sets, checks, evidence, the `ui-check` tool |
 | `verification-orchestration` | Running `/verify-*` and `/autopilot` as the orchestrator             |
@@ -93,6 +98,6 @@ Spec-driven workflow agents (run as fresh subagents by its commands):
 
 Staged workflow: `/setup-project` · `/plan-feature` · `/review` · `/security-audit` · `/run-tests` · `/build-e2e-tests` · `/ui-qa` · `/validate` · `/commit` · `/push` · `/deploy-staging`
 
-Spec-driven workflow: `/plan-project` · `/plan-milestone` · `/implement` · `/autopilot` · `/verify-task` · `/verify-objective` · `/verify-milestone` · `/rework` · `/qa` · `/plan-status`
+Spec-driven workflow: `/plan-project` · `/plan-milestone` (`all` for every milestone) · `/implement` · `/autopilot` (`all` for the whole project) · `/verify-task` · `/verify-objective` · `/verify-milestone` · `/rework` · `/qa` · `/plan-status`
 
 Checks: the Checks table in `docs/constitution/Tech.md` § 5 (M01 Foundation fills it; typically `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build`, with `pnpm checks` running them all). Proof of what users see: § 5 **How changes are proven** (`pnpm ui-check` for web pages).
