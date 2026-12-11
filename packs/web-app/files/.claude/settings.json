@@ -1,0 +1,55 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(vercel *)",
+      "Bash(pnpm dlx vercel*)",
+      "Bash(node .claude/tooling/supabase-staging.mjs*)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(supabase db push*)",
+      "Bash(supabase link*)",
+      "Bash(supabase functions deploy*)",
+      "Bash(supabase functions delete*)",
+      "Bash(supabase secrets set*)",
+      "Bash(supabase secrets unset*)",
+      "Bash(pnpm exec supabase db push*)",
+      "Bash(pnpm exec supabase link*)",
+      "Bash(pnpm exec supabase functions deploy*)",
+      "Bash(pnpm exec supabase functions delete*)",
+      "Bash(pnpm exec supabase secrets set*)",
+      "Bash(pnpm exec supabase secrets unset*)",
+      "Bash(pnpm dlx supabase db push*)",
+      "Bash(pnpm dlx supabase link*)",
+      "Bash(pnpm dlx supabase functions deploy*)",
+      "Bash(pnpm dlx supabase functions delete*)",
+      "Bash(pnpm dlx supabase secrets set*)",
+      "Bash(pnpm dlx supabase secrets unset*)",
+      "Bash(npx supabase db push*)",
+      "Bash(npx supabase link*)",
+      "Bash(npx supabase functions deploy*)",
+      "Bash(npx supabase functions delete*)",
+      "Bash(npx supabase secrets set*)",
+      "Bash(npx supabase secrets unset*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(gh pr merge*)",
+      "Bash(vercel*--prod*)",
+      "Bash(vercel*production*)",
+      "Bash(vercel*promote*)",
+      "Bash(vercel*rollback*)",
+      "Bash(vercel*remove*)",
+      "Bash(vercel*domains*)",
+      "Bash(pnpm dlx vercel*--prod*)",
+      "Bash(pnpm dlx vercel*production*)",
+      "Bash(pnpm dlx vercel*promote*)",
+      "Bash(pnpm dlx vercel*rollback*)",
+      "Bash(pnpm dlx vercel*remove*)",
+      "Bash(pnpm dlx vercel*domains*)"
+    ]
+  }
+}

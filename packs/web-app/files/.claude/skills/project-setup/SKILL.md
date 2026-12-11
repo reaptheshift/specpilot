@@ -173,6 +173,8 @@ If `supabase start` fails because another project's local Supabase holds the def
 
 Create two cloud projects (staging + production). Wire distinct URL/anon/service keys per host env. Migrations: local → staging → production—never production first. See `server` + `backend-placement` rules.
 
+**Staging's backend** goes out with `node .claude/tooling/supabase-staging.mjs` (`check`, `push`, `functions <name>…`, `secrets <NAME>…`, `--plan` to see the commands). It targets only the project in `.env.staging.local` and needs the CLI login (`pnpm exec supabase login`), not the database password. `.claude/settings.json` allows this tool and denies the raw `supabase db push`, `link`, `functions deploy` and `secrets set`, so no agent can reach another project.
+
 ## 9. Output
 
 Report: empty vs existing start, Next/pnpm versions, shadcn init status, Supabase packages/`supabase/` folder, Prettier + boundaries, lint + typecheck + format:check, skills installed, env stub, extensions asked/installed, dual-cloud checklist.

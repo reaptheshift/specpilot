@@ -11,6 +11,7 @@ paths:
 ## Files
 
 - **Secrets / local values:** `.env.local` (gitignored)—never commit
+- **Staging's values:** `.env.staging.local` (gitignored). The app and the checks never read it; staging deploys load it into one command (`node .claude/tooling/supabase-staging.mjs` for Supabase), never printing a value
 - **Documented names:** always maintain `.env.example` (no real secrets)
 - Parse only via `src/lib/env.ts` with Zod (`validation` skill)
 

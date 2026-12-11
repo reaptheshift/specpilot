@@ -28,6 +28,8 @@ Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md`
 
 To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs` (a local 3D view of the task graph and the agents at work; `--example` plays a simulated run).
 
+Staging's Supabase backend (migrations, Edge Functions, their secrets): `node .claude/tooling/supabase-staging.mjs`, the only way agents change it (`project-setup` skill, § 8).
+
 ## Database
 
 `docs/constitution/DB.md` is the database orientation: what each table, bucket, RPC and cron job is for, and the rules that must hold. Read it before touching data. Exact structure is generated (Supabase types), never hand-written.

@@ -100,6 +100,9 @@ How the verifiers prove that a change works (`proof-ladder` skill). Rung 1, the 
 
 <How a change reaches staging and production, and who triggers it.>
 
+- **Staging backend (Supabase):** `/verify-milestone` runs it for each verified milestone, before the app deploy: `node .claude/tooling/supabase-staging.mjs push` (migrations, never the seed), `functions <name>…`, `secrets <NAME>…` (values from `.env.staging.local`). `check` shows what's pending and changes nothing.
+- **Standing approval for staging's database changes:** <not given yet | given <date>, in <where>: each verified milestone's migrations and functions go to staging without asking>. Production is never covered by it.
+
 ## Decisions log
 
 | Date | Decision | Why |
