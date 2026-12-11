@@ -1,0 +1,128 @@
+name: Refresh pinned versions
+
+# Every week: looks for newer releases of what the packs pin (packs/*/pack.json → `versions` and
+# `vendorSkills[].ref`, with scripts/refresh-pins.mjs) and tests them with `pnpm test` and
+# `pnpm test:e2e`. Passing → a pull request; the owner merges it and publishes by hand.
+# Failing → an issue (or a comment on the open one): a deliberate upgrade is needed.
+#
+# Needs the repository setting Settings → Actions → General → Workflow permissions →
+# "Allow GitHub Actions to create and approve pull requests". Without it `gh pr create` fails.
+# Run it by hand (workflow_dispatch) from main: the pull request goes to main.
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC, before e2e.yml (06:00)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: refresh-pins
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The test project's first commit and this job's commit need a git identity.
+      - run: |
+          git config --global user.name "Specpilot CI"
+          git config --global user.email "ci@users.noreply.github.com"
+
+      - name: Look for newer versions
+        id: refresh
+        run: |
+          echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          node scripts/refresh-pins.mjs
+
+      - name: Test the newer versions
+        id: tests
+        if: steps.refresh.outputs.changed == 'true'
+        run: |
+          set -o pipefail
+          { pnpm test && pnpm test:e2e; } 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      - name: Open a pull request
+        if: steps.refresh.outputs.changed == 'true' && steps.tests.outcome == 'success'
+        env:
+          DATE: ${{ steps.refresh.outputs.date }}
+          SUMMARY: ${{ steps.refresh.outputs.summary }}
+        run: |
+          base=$(gh repo view "$GITHUB_REPOSITORY" --json defaultBranchRef --jq .defaultBranchRef.name)
+          branch="refresh-pins/$DATE"
+          git checkout -B "$branch"
+          git add packs
+          git commit -m "Refresh pinned versions ($DATE)"
+          git push --force origin "HEAD:refs/heads/$branch"
+
+          body="$RUNNER_TEMP/pr-body.md"
+          {
+            cat "$SUMMARY"
+            echo
+            echo "Tests and the end-to-end run passed in this job ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). PRs opened with GITHUB_TOKEN don't start test.yml: re-run checks by closing and reopening, or trust this job's run."
+            echo
+            echo "Before you publish: add a line under \`## Unreleased\` in CHANGELOG.md, then release as CLAUDE.md → Release says."
+          } > "$body"
+
+          # A re-run on the same day updates its own pull request.
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body-file "$body"
+          else
+            url=$(gh pr create --base "$base" --head "$branch" --title "Refresh pinned versions ($DATE)" --body-file "$body")
+            pr="${url##*/}"
+          fi
+
+          # Older refresh pull requests are superseded: this one has the newest versions.
+          gh pr list --state open --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"refresh-pins/\")) | select(.number != $pr) | .number" |
+            while read -r old; do
+              gh pr close "$old" --delete-branch --comment "Superseded by #$pr."
+            done
+
+      - name: Report newer versions that fail the tests
+        if: failure() && steps.tests.outcome == 'failure'
+        env:
+          DATE: ${{ steps.refresh.outputs.date }}
+          SUMMARY: ${{ steps.refresh.outputs.summary }}
+          MAJOR: ${{ steps.refresh.outputs.major }}
+        run: |
+          prefix="Pinned versions: newer releases fail the tests"
+          body="$RUNNER_TEMP/issue-body.md"
+          {
+            echo "The weekly refresh found newer releases, and the tests fail with them ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)). Nothing was changed on the default branch."
+            echo
+            cat "$SUMMARY"
+            echo
+            if [ "$MAJOR" = "true" ]; then echo "**A major version is involved.**"; else echo "No major version is involved."; fi
+            echo
+            echo "Last lines of the test output:"
+            echo
+            echo "~~~text"
+            tail -n 60 "$RUNNER_TEMP/tests.log"
+            echo "~~~"
+            echo
+            echo "A deliberate upgrade is needed: CLAUDE.md → Refresh the pinned versions."
+          } > "$body"
+
+          # One open issue at a time: later failures comment on it.
+          issue=$(gh issue list --state open --search "\"$prefix\" in:title" --json number,title \
+            --jq "[.[] | select(.title | startswith(\"$prefix\"))][0].number // empty")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file "$body"
+          else
+            gh issue create --title "$prefix ($DATE)" --body-file "$body"
+          fi
