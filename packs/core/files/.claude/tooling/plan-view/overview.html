@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Plan overview · plan-view</title>
+    <link rel="stylesheet" href="/overview.css" />
+    <script type="module" src="/overview.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span class="brand-name">Plan overview</span>
+          <span id="project-name" class="project-name"></span>
+        </div>
+        <nav class="topbar-links" aria-label="Pages">
+          <a href="/overview" aria-current="page">Overview</a>
+          <a href="/">Task graph</a>
+        </nav>
+      </div>
+      <nav id="section-nav" class="section-nav" aria-label="Sections"></nav>
+    </header>
+
+    <main id="content" class="content">
+      <p class="loading">Loading the plan…</p>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Read-only: drawn from the Markdown in <code>docs/</code>, which stays the source. It refreshes on its own when the files change.
+        Icons: <a href="https://simpleicons.org" rel="noreferrer">Simple Icons</a> (CC0).
+      </p>
+      <p id="updated" class="muted"></p>
+    </footer>
+  </body>
+</html>

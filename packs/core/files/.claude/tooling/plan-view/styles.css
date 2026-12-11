@@ -799,3 +799,17 @@ p {
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------- link to the plan overview */
+
+.page-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--edge-out);
+  text-decoration: none;
+}
+
+.page-link:hover {
+  text-decoration: underline;
+}

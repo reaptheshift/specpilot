@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // plan-view: a read-only local server that turns docs/plan/ and git into /state.json
-// and serves the 3D page next to it. Node 20+, built-in modules only.
+// and serves the 3D page next to it, plus the plan overview (/overview, from /docs.json).
+// Node 20+, built-in modules only.
 //
 //   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root>]
 
@@ -35,7 +36,28 @@ const STATIC_FILES = {
   "/figures.js": ["figures.js", "text/javascript; charset=utf-8"],
   "/effects.js": ["effects.js", "text/javascript; charset=utf-8"],
   "/styles.css": ["styles.css", "text/css; charset=utf-8"],
+  "/overview": ["overview.html", "text/html; charset=utf-8"],
+  "/overview.html": ["overview.html", "text/html; charset=utf-8"],
+  "/overview.js": ["overview.js", "text/javascript; charset=utf-8"],
+  "/overview-parse.js": ["overview-parse.js", "text/javascript; charset=utf-8"],
+  "/overview-model.js": ["overview-model.js", "text/javascript; charset=utf-8"],
+  "/overview-dom.js": ["overview-dom.js", "text/javascript; charset=utf-8"],
+  "/overview-product.js": ["overview-product.js", "text/javascript; charset=utf-8"],
+  "/overview-plan.js": ["overview-plan.js", "text/javascript; charset=utf-8"],
+  "/overview-diagrams.js": ["overview-diagrams.js", "text/javascript; charset=utf-8"],
+  "/tech-icons.js": ["tech-icons.js", "text/javascript; charset=utf-8"],
+  "/overview.css": ["overview.css", "text/css; charset=utf-8"],
 };
+
+// The plan docs the overview page renders. Milestone files are added per folder (docs/plan/M*/MILESTONE.md).
+const OVERVIEW_DOCS = [
+  "docs/plan/PLAN.md",
+  "docs/plan/PREREQUISITES.md",
+  "docs/discovery/foundation.md",
+  "docs/constitution/PRD.md",
+  "docs/constitution/Tech.md",
+  "docs/constitution/DB.md",
+];
 const ASSET_TYPES = {
   ".glb": "model/gltf-binary",
   ".gltf": "model/gltf+json",
@@ -327,6 +349,24 @@ async function readPlan(root, warnings) {
   };
 }
 
+// The Markdown the overview page draws: each file's text, or null when it doesn't exist yet.
+async function readOverviewDocs(root) {
+  const warnings = [];
+  const files = {};
+  for (const relativePath of OVERVIEW_DOCS) {
+    files[relativePath] = await readTextOrNull(path.join(root, relativePath));
+  }
+  const planDirectory = path.join(root, "docs", "plan");
+  const entries = (await listDirectory(planDirectory)).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^M\d+/.test(entry.name)) continue;
+    const relativePath = `docs/plan/${entry.name}/MILESTONE.md`;
+    files[relativePath] = await readTextOrNull(path.join(root, relativePath));
+    if (files[relativePath] === null) warnings.push(`${entry.name}: no MILESTONE.md`);
+  }
+  return { generatedAt: new Date().toISOString(), root, files, warnings };
+}
+
 // ---------------------------------------------------------------- git
 
 function parseWorktreeList(porcelain) {
@@ -616,6 +656,10 @@ function createRequestHandler(root, stateOptions) {
         sendJson(response, 200, await buildState(root, stateOptions));
         return;
       }
+      if (pathname === "/docs.json") {
+        sendJson(response, 200, await readOverviewDocs(root));
+        return;
+      }
       if (pathname in STATIC_FILES) {
         const [fileName, contentType] = STATIC_FILES[pathname];
         const body = await readFile(path.join(TOOL_DIR, fileName));
@@ -672,6 +716,7 @@ async function main() {
   const server = http.createServer(createRequestHandler(root, { example: options.example }));
   const port = await listenOnFreePort(server, options.port);
   console.log(`plan-view: http://127.0.0.1:${port}/  (root: ${root}, pid ${process.pid})`);
+  console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview`);
 
   function shutDown() {
     server.close(() => process.exit(0));
