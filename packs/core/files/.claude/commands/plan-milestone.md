@@ -260,4 +260,4 @@ When I type `approved`:
 - list this milestone's items that are still unticked in `docs/plan/PREREQUISITES.md` (new ones its tasks added, or items I started without), Start-now items first, in one message, and say that `/implement` and `/autopilot` wait for them (AGENTS.md § 3),
 - commit the milestone's plan files: `<M>: plan approved` (approving is asking you to commit them; with `all`, one commit `Milestones planned`).
 
-Next step: provide any unticked prerequisites with `/plan-project` (it resumes at Prepare and checks each one), then `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`.
+Next step: provide any unticked prerequisites with `/plan-project` (it resumes at Prepare and checks each one), then `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`. Say that `/autopilot` asks first whether I want to watch the run in the live view, where the agents appear at their tasks.

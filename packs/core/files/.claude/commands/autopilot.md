@@ -14,6 +14,11 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
 6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md` (`prerequisites` skill). If not, stop, list the unticked items with what each task needs, and tell me to provide them with `/plan-project` (it resumes at Prepare); a run that will block on a credential is not started. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
 7. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
+8. **Offer the live view.** Once every check above has passed, and before the first task starts, ask me once with AskUserQuestion whether I want to watch the run:
+   - **With the live view (Recommended):** start `node .claude/tooling/plan-view/server.mjs` in the background yourself and give me the address it prints (it takes the next free port when 4173 is busy). Say in one line what this run will show: with separate copies, a figure at every task in flight (the implementer builds, the verifier scans, the reworker repairs) and each task changing color; in the shared checkout, the waves, each task changing color as it moves and the commits, without figures at the tasks.
+   - **Without:** start the run.
+
+   Skip the question when the viewer already answers on its address, or I said earlier in this session whether I want it. Leave the viewer running at the end of the run, and say how to stop it (Ctrl+C in its terminal, or `kill <pid>`).
 
 ## 2. The loop
 
