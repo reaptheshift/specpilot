@@ -86,7 +86,9 @@ Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom 
 
 ## 4. Write the files
 
-**Both modes:** bring `docs/plan/PREREQUISITES.md` up to date for this milestone (format and rules: the `prerequisites` skill). Add every credential, CLI login, account action, dashboard or DNS step, content input (copy, photos, legal details), external test resource or blocking decision the tasks need that isn't there yet, with the next free P-ID and its steps verified on the web, and fill each item's **Needed by** with the task IDs. Then write **## Prerequisites (before the first task)** in `MILESTONE.md`: one line per item, `P03 <name> — T015, T016`, without checkboxes: the ticks live in `PREREQUISITES.md`. A task that needs one names it by ID under Needs (light) or Decisions (full).
+**Both modes:** bring `docs/plan/PREREQUISITES.md` up to date for this milestone (format and rules: the `prerequisites` skill). Add every credential, CLI login, account action, dashboard or DNS step, content input (copy, photos, legal details), external test resource or blocking decision the tasks need that isn't there yet, with the next free P-ID and its steps verified on the web, and fill each item's **Needed by** with the task IDs. Then write **## QA flows** in `MILESTONE.md`: the flows the QA agent walks when the milestone is finished (`qa-testing` skill), as real users do them, one line each with where it starts and what must be true at the end, plus the test accounts and data they need (those are prerequisites too). Name the combinations worth trying ("sign up with email, then log in with Google on the same address"). A milestone without user flows, such as Foundation, writes `QA flows: none`.
+
+Then write **## Prerequisites (before the first task)** in `MILESTONE.md`: one line per item, `P03 <name> — T015, T016`, without checkboxes: the ticks live in `PREREQUISITES.md`. A task that needs one names it by ID under Needs (light) or Decisions (full).
 
 ### Light mode
 

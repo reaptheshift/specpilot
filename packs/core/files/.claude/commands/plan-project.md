@@ -135,6 +135,9 @@ What this milestone delivers and why (2–4 sentences). What the user can do onc
 - `/verify-milestone` passes, covering these end-to-end flows: <list>
 - Client approval: <required | not needed>
 
+## QA flows
+<The flows real users go through in this milestone, for the QA agent; `/plan-milestone` completes them. `QA flows: none` for a milestone without user flows, such as Foundation.>
+
 ## Prerequisites (before the first task)
 - P01 <name> · P02 <name> (IDs from `docs/plan/PREREQUISITES.md`)
 

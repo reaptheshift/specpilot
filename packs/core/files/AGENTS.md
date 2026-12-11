@@ -42,18 +42,19 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **B · Implementer** | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
 | **C · Verifiers** | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier`, `objective-verifier` and `milestone-verifier` agents judge with evidence. Each level is verified once: a task when it is built, then the objective as a whole, then the milestone as a whole | Edit code, criteria or decisions; repeat a check that already passed |
 | **D · Rework** | `/rework T014` | Fixes only the reported findings, with fresh context | Add features, change criteria |
+| **F · QA agent** | in `/verify-milestone` (and `/autopilot`'s milestone check) | Once per finished milestone, after the milestone verifier: uses the product like real users on phone and desktop, tries to break its QA flows, sorts what it finds (fixed in the run, your decision, later) and writes your short tour | Edit code, pass or fail a task, repeat the verifiers' checks |
 | **E · Autopilot** | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
 | **Status** | `/plan-status` | Read-only: where the plan stands, what's next, what waits for you | Change anything |
 | **QA** | `/qa M02/O01` · `/qa M02` | Walks you through manual QA in one sitting per objective (or milestone), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, design quality, parallel runs).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, parallel runs).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
 | A0, A1, A2 · Adopter and planners | strongest model · extra high | Default (not Plan mode: they must write discovery and plan files) |
 | Orchestrators: E · Autopilot and the `/verify-*` sessions. They launch and coordinate the subagents and never do their work | strongest model (Fable today) · high | Auto |
-| Subagents: `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier` | Opus (5.5 today) · medium, set by `model:` and `effort:` in their definitions | Auto |
+| Subagents: `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`, `qa-tester` | Opus (5.5 today) · medium, set by `model:` and `effort:` in their definitions | Auto |
 
 **Subagents run on Opus at medium effort unless something says otherwise.** The orchestrator gives a single launch a stronger model or a higher effort only when you ask for it, when the task file names one, or when the task is clearly harder than the rest of its milestone: a recovery or concurrency flow, an integration nobody has run before, or a rework that medium effort did not fix. Risk alone is not the reason: in a milestone about money or legal rules every task is risky, and the verifier is the control for that. Its report lists every launch it raised and why. `/implement` and `/rework` run by hand use the session's own model.
 
@@ -69,6 +70,7 @@ Every milestone runs in one of two modes, written in its `MILESTONE.md` as `**Mo
 | Independent verification | Only tasks marked **Verify: yes** (where a silent failure loses money, leads or data), plus one `/verify-milestone` before the launch task | Every task once, when it is built; then each objective as a whole (`/verify-objective`); then the milestone as a whole (`/verify-milestone`). A level never re-runs the one below |
 | Failed check | `## Findings (round n)` is appended; the file stays `REVIEW` until reworked and re-verified | File renamed to `REWORK` |
 | Manual QA | Once per launch, on the preview URL and on real phones, listed in the launch task | One sitting per objective, once all its tasks are `QA`: `/qa M02/O01` walks through every task's `## Manual QA` steps |
+| QA agent | Once per milestone with user flows, after `/verify-milestone`'s verifier; then your short tour | The same |
 | Locking | Editable until its launch task starts; you can change a task by asking | Locked on approval, append-only; `unlock M02` to edit |
 
 Why light exists: on the first project that used this system, the full process on a website (14 tasks, about 20 verifier agents, three verification levels) found two Minor issues. The cheap automated checks (`checks`, `ui-check`) found the real bugs. Full mode pays off when tasks share data and flows; on a website, it mostly costs time.
@@ -128,7 +130,7 @@ launch task            go live; its Done when holds the phone QA list → /qa M0
 - **Manual QA is one sitting per objective** (`/qa M01/O01`), once all its tasks are `QA`, not one sitting per task. `/qa M01` takes everything in the milestone that waits.
 - **Notes from the build.** What an implementer or a verifier notices outside its task is neither fixed nor lost. `/autopilot` writes it into the milestone's `NOTES.md`, one row per note, and proposes for each: **Fix now**, **Your decision**, **Later** or **No action**. You confirm or change the sorting in the objective's `/qa` sitting. A confirmed Fix now becomes an appended task (`/plan-milestone <M>`). The run never waits for the sorting, and a milestone isn't 🟢 Done while a confirmed Fix now has no `DONE` task.
 - `/verify-milestone` can run at any time. It reports what works, what doesn't, and what isn't according to plan.
-- **The whole project in one run** (`/autopilot all`, after `/plan-milestone all`): milestones one after another in plan order. Before each one, autopilot checks its tasks against what the earlier milestones really built (small differences go into `MILESTONE.md` § Plan check, anything that changes scope stops the run); after each one, the milestone check. Your manual QA is collected for the end, or after each milestone when `PLAN.md` says `**QA:** after each milestone`.
+- **The whole project in one run** (`/autopilot all`, after `/plan-milestone all`): independent milestones at the same time, dependent ones after the milestones they use (**Milestones in parallel** below). Before each one, autopilot checks its tasks against what the earlier milestones really built (small differences go into `MILESTONE.md` § Plan check, anything that changes scope stops the run); after each one, the milestone check. Your manual QA is collected for the end, or after each milestone when `PLAN.md` says `**QA:** after each milestone`.
 
 ### Prerequisites before the first task
 
@@ -157,7 +159,7 @@ In both, only one task at a time changes the database schema, tests that use an 
 
 **Tests that use an outside system.** A test that talks to a system every agent shares and nobody can reset (a payment or tax test system, an email provider, any third-party API) is not part of "all checks pass". It runs only behind a switch named in `docs/constitution/Tech.md` § Checks, one run at a time under the `outside-system` lock, and only where a task's criteria need it: once by the implementer for its self-check and once by the verifier for evidence. Planners say which tasks need one.
 
-**Milestones in parallel.** `PLAN.md` names the milestones that don't depend on each other. They can be built at the same time only in separate checkouts, one branch and one session each; this package doesn't set that up. A milestone that uses another one's code waits until that one is merged.
+**Milestones in parallel.** `PLAN.md` names the milestones that don't depend on each other. `/autopilot all` builds them at the same time in one run, with one orchestrator and one pool of tasks: each task in its own copy on its own temporary branch, every finished task landing on the working branch one at a time, and nothing landing while a milestone check runs. A milestone that uses another one's work starts after that one's milestone check. Never several sessions or branches for this: one orchestrator knows what is finished, and every run starts with a tag (`specpilot/run-…`) to go back to.
 
 ## 4. Plan structure and naming
 
@@ -252,7 +254,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 
 ## 10. How agents report
 
-- **Task file:** each agent appends its own section: `## Implementation report` (B) → `## Review findings` / `## Findings` (light) / `## Manual QA` / `## Regression findings` / `## Verification` (task verifier) → `## Objective findings` / `## Milestone findings` (orchestrator) → `## Rework report` (D) → `## QA result` / `## Manual QA findings` (you, through `/qa`).
+- **Task file:** each agent appends its own section: `## Implementation report` (B) → `## Review findings` / `## Findings` (light) / `## Manual QA` / `## Regression findings` / `## Verification` (task verifier) → `## Objective findings` / `## Milestone findings` / `## QA findings` (orchestrator) → `## Rework report` (D) → `## QA result` / `## Manual QA findings` (you, through `/qa`).
 - **Verification reports:** `VERIFICATION.md` in the objective or milestone folder, newest round first: what works, what doesn't, what isn't according to plan.
 - **Docs:** a stack, structure or architecture change → update [docs/constitution/Tech.md](docs/constitution/Tech.md) and its decisions log. A schema change → regenerate the generated types (if the stack has them) and update [docs/constitution/DB.md](docs/constitution/DB.md) in the same change as the migration.
 - **Chat:** end every run with what was done, the checks and their results, the new file names or statuses, and the next command to run.
@@ -311,4 +313,4 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the five agents and eight skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and nine skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.

@@ -7,13 +7,13 @@ You are **Agent D, the Rework agent**. You are not the agent that built this tas
 
 Rework $ARGUMENTS. Find its file with `docs/plan/**/<ID>_*.md`. Read the milestone's `**Mode:**` (missing → full).
 - **Full mode:** the file must end in `.REWORK.md`.
-- **Light mode:** the file must end in `.REVIEW.md` and its last findings section (`## Findings`, `## Milestone findings` or `## Manual QA findings`) must come after its last `## Rework report`.
+- **Light mode:** the file must end in `.REVIEW.md` and its last findings section (`## Findings`, `## Milestone findings`, `## QA findings` or `## Manual QA findings`) must come after its last `## Rework report`.
 
 If it doesn't, stop and tell me its status.
 
 ## 1. Load context
 
-- Read `AGENTS.md` and the whole task file: the spec, the `## Implementation report`, the latest findings section (`## Review findings`, `## Findings`, `## Regression findings`, `## Objective findings`, `## Milestone findings` or `## Manual QA findings`), and any earlier `## Rework report`.
+- Read `AGENTS.md` and the whole task file: the spec, the `## Implementation report`, the latest findings section (`## Review findings`, `## Findings`, `## Regression findings`, `## Objective findings`, `## Milestone findings`, `## QA findings` or `## Manual QA findings`), and any earlier `## Rework report`.
 - Inspect the implementation: `git diff <Base revision>` plus `git status --short`. If the task was already committed, `git log --oneline -- <touched paths>` finds its commit; diff against that commit's parent. In a parallel run the tree also holds other tasks' work: look only at the files this task's reports list under `### Files changed`.
 - Count the rework rounds already in the file. If this would be **round 3**, stop: summarize why the fixes keep failing and ask me how to proceed. The task or the approach may be wrong.
 

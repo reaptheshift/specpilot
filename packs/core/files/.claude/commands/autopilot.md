@@ -8,7 +8,7 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 ## 1. Preconditions (stop and tell me if any fails)
 
 1. Read `AGENTS.md` and load the `verification-orchestration` and `parallel-runs` skills.
-2. Resolve the scope: `all` → every milestone in `PLAN.md`, one after another (**Whole project** below); `Mxx` → every task of the milestone (full mode: across its objectives); `Mxx/Oyy` → the objective's tasks; `Txxx` → that one task. Find files with `docs/plan/**/`. The milestone must be 🔵 Approved, 🟣 Verified or 🟢 Done (with `all`: every milestone not yet 🟢 Done). Read its `**Mode:**` (missing → full).
+2. Resolve the scope: `all` → every milestone in `PLAN.md`, independent ones at the same time (**Whole project** below); `Mxx` → every task of the milestone (full mode: across its objectives); `Mxx/Oyy` → the objective's tasks; `Txxx` → that one task. Find files with `docs/plan/**/`. The milestone must be 🔵 Approved, 🟣 Verified or 🟢 Done (with `all`: every milestone not yet 🟢 Done). Read its `**Mode:**` (missing → full).
 3. `git status --short` must be empty. If not, stop: I commit or discard first.
 4. Run on the **working branch** the Project-specific notes name (Git: `main` until the first public release, then `stage`). If you're on a branch the notes call live-only (`main` after the release), stop and tell me which branch to switch to. Never create a branch for the run.
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
@@ -67,7 +67,7 @@ Then start the next build phase with every task that is ready now and every `.RE
 
 ### Light mode
 
-**Where a task stands** (`.REVIEW.md` files): look at the last of these sections in the file: `## Implementation report`, `## Rework report`, a findings section (`## Findings`, `## Milestone findings`, `## Manual QA findings`), `## Verification`.
+**Where a task stands** (`.REVIEW.md` files): look at the last of these sections in the file: `## Implementation report`, `## Rework report`, a findings section (`## Findings`, `## Milestone findings`, `## QA findings`, `## Manual QA findings`), `## Verification`.
 - `.DONE.md` → finished.
 - `.BLOCKED.md` → as in full mode.
 - `.TODO.md` → needs an implementer once it is **ready** (a dependency counts as satisfied when `.REVIEW.md` or `.DONE.md`).
@@ -169,13 +169,19 @@ The run never waits for the sorting. I confirm or change it in `/qa`, and a conf
 
 ### Whole project (`all`)
 
-The milestones run **one after another** in `PLAN.md` order (dependencies first), each with the loop above, in this checkout and on the working branch. Milestones that `PLAN.md` says could be built at the same time still go one after another here.
+One run builds every milestone in scope, on the working branch, with **one pool of tasks**: you are the only orchestrator, every agent reports back to you, and you decide what starts, what lands and what waits.
 
-**Before each milestone** (from the second on):
+- **Independent milestones build at the same time.** A milestone starts when the milestones in its `Depends on` have passed their milestone check (below); milestones that `PLAN.md` says can be built at the same time start together, and their ready tasks share the pool and the parallel limit. Inside each, tasks start as their own dependencies allow.
+- **Separate copies are required for this.** Each task works in its own copy on its own `task/<ID>` branch, so agents never touch each other's files. Without a **Worktree setup** in the Project-specific notes, the milestones run one after another in the shared checkout instead; say so at the start.
+- **The parallel limit** is the notes' number (8 by default) across all milestones together. It can be raised as far as the machine, the account's usage limit and what the copies share allow (every copy installs, checks and builds on its own); the run's shape in the final report shows whether agents waited on each other.
+- **What stays one at a time:** landing (one task at a time onto the working branch), database schema changes (one task in flight or parked at a time, across all milestones), the `outside-system` lock, and **milestone checks**: while one runs, no task lands, so the verifiers see a tree that doesn't move. Tasks keep working in their copies meanwhile and land after it.
+- **A way back.** Before the first task, tag the start: `git tag specpilot/run-<date>-<time>` (local, never pushed), and name it in the build-order message. Every landed task is one commit of its own, so one bad task is undone with `git revert <sha>` and the whole run with `git reset --hard <tag>`, both by me. You never run either.
+
+**Before each milestone** that depends on another:
 1. **Still accurate?** Its tasks were planned before the code they build on existed. For each task, compare its Notes, Touches and Depends on with what the earlier milestones actually built: the files, tables and names its reports list. Small differences that change no scope, criterion or decision (a file that has another name, a column that already exists): write them in `MILESTONE.md` under `## Plan check (<date>)`, one line per task ID with what the task should use instead. Implementers read `MILESTONE.md`, so they see it; the task files stay untouched. A difference that changes scope, a criterion or a decision: stop the run and show me (`/plan-milestone <M>` changes it).
 2. Its prerequisites are ticked (an item I started without stops the run here).
 
-**After each milestone:** when its tasks are finished (full: all `.QA.md`/`.DONE.md`; light: all committed, before the release task), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session. Findings go back to the tasks as rework in the same run; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
+**After each milestone:** when its tasks are finished (full: all `.QA.md`/`.DONE.md`; light: all committed, before the release task), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session: the milestone verifier, then the QA agent. Their findings to fix go back to the tasks as rework in the same run, and the QA agent's tour joins the manual QA queue; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
 
 **Manual QA** is collected for the end: the final report lists every objective and milestone waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
 

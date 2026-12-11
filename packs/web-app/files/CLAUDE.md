@@ -63,6 +63,7 @@ Spec-driven workflow skills:
 | `proof-ladder`               | How a change is proven: tests, automated proof, your check           |
 | `ui-verification`            | Verifying UI: breakpoint sets, checks, evidence, the `ui-check` tool |
 | `verification-orchestration` | Running `/verify-*` and `/autopilot` as the orchestrator             |
+| `qa-testing`                 | The QA agent: real usage and breaking a finished milestone           |
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |
 | `parallel-runs`              | More than one agent in the same checkout                             |
 
@@ -93,6 +94,7 @@ Spec-driven workflow agents (run as fresh subagents by its commands):
 | `objective-verifier` | full mode: checks that an objective's tasks work together         |
 | `milestone-verifier` | end-to-end flows, PRD coverage, a11y, regressions for a milestone |
 | `reworker`           | fixes only the reported findings; stops after two rounds          |
+| `qa-tester`          | a finished milestone used like real people would, trying to break it; writes your tour |
 
 ## Commands
 

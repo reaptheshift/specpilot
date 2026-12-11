@@ -1,6 +1,6 @@
 ---
 description: Manual QA with you, one sitting per objective (full mode) or per milestone. Lists the steps, records your pass/fail per step, sets DONE or sends findings back, sorts the notes from the build with you, and commits the result.
-argument-hint: "<objective, e.g. M02/O01 | milestone ID, e.g. M02 | task ID, e.g. T014>"
+argument-hint: "<all | objective, e.g. M02/O01 | milestone ID, e.g. M02 | task ID, e.g. T014>"
 ---
 
 You run **manual QA with me** for $ARGUMENTS. I judge; you collect, record and file. Never decide a result for me, and never mark a step passed that I didn't confirm.
@@ -12,6 +12,8 @@ Manual QA is one sitting per objective in full mode, once all of its tasks are `
 Read the milestone's `**Mode:**` (missing → full).
 
 - **An objective** (full mode, `M02/O01`): every task of the objective that is `.QA.md`. The steps are each task's `## Manual QA` section (numbered MANUAL steps, then NOT VERIFIED items), plus the `### Manual QA queue` of the objective's `VERIFICATION.md` if there is one. List tasks in any other status as not ready and leave them out; say that the objective can't be finished in this sitting.
+- **The tour first** (a milestone, or `all`): when the milestone's `VERIFICATION.md` has a `### Your tour` from the QA agent, start with it: the core flows to try by hand, which the QA agent couldn't prove or which need a person. The QA agent already hammered the edge cases, so don't add steps it covered.
+- **`all`** (after a whole-project run with `**QA:** at the end`): every milestone's tour, merged into one walk through the app's most important flows in the order a user meets them, then the steps below for each milestone.
 - **A milestone:** every task of the milestone that waits for manual QA, plus the milestone's own manual list. List the tasks that are not ready and leave them out.
   - Full mode: the `.QA.md` tasks with their `## Manual QA` sections, and the `### Manual QA queue` in the milestone's `VERIFICATION.md`.
   - Light mode: the `.REVIEW.md` tasks with no open findings. The steps are every Done-when item the reports marked `manual` or that no verification covered, plus any manual items in a `## Verification` section, the phone QA list in the launch task's Done when, and the end-to-end flows in `MILESTONE.md` "Done when".

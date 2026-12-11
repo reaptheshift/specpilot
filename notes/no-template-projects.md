@@ -210,5 +210,6 @@ Stress tests, in this order: a simple web app with the template; one or two smal
 ## Later (not planned yet)
 
 - **Autopilot for the whole project:** today `/autopilot` runs one milestone (or objective, or task). A run over every milestone in order would need the milestones planned and approved one after another, and a stop for prerequisites and manual QA between them. Owner: "for later" (2026-12-10).
+- **Adopting safely (owner, 2026-12-11):** before `/adopt-project` changes anything big, git must be in place with a saved reference to go back to (a tag), and the databases backed up (a dump of each, kept outside the repository), as prerequisites checked before the first task.
 - **Adopting an existing project, in depth:** how Specpilot brings an existing codebase into its own shape (features found and named, the folder structure by feature, stack rules and skills, checks) and how far `/adopt-project` changes the project versus only reporting. Plan it after the stress test on an existing project (owner, 2026-12-11).
 - **The CLI's own text in Serbian:** the agents already talk in Serbian (`lang-sr`); the CLI's ~150 messages are English only.

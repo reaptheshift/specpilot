@@ -53,7 +53,7 @@ Under `/autopilot` in a shared checkout this setup is done once per check phase,
 ## 3. Passing findings down
 
 Objective and milestone verifiers don't edit files. For each of their FAILs:
-- **Attributed to a task:** append `## Objective findings (round <n>)` or `## Milestone findings (round <n>)` to that task file, with the finding, evidence and reproduction steps. Full mode: rename the file to `.REWORK.md`, whatever its status was. Light mode: the file stays (or goes back to) `.REVIEW.md`; the findings section marks it for `/rework`.
+- **Attributed to a task:** append `## Objective findings (round <n>)`, `## Milestone findings (round <n>)` or `## QA findings (round <n>)` (the QA agent's fix-in-the-run findings) to that task file, with the finding, evidence and reproduction steps. Full mode: rename the file to `.REWORK.md`, whatever its status was. Light mode: the file stays (or goes back to) `.REVIEW.md`; the findings section marks it for `/rework`.
 - **Attributed to an objective** (no single task): add the finding under **Plan gaps** in the report.
 - **Plan gap:** list the proposed task in the report. Planning it is `/plan-milestone`'s job (append-only on a locked milestone).
 
