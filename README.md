@@ -56,7 +56,7 @@ It asks, in this order:
 
 With the Next.js + Supabase template it takes about a minute.
 
-Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you to describe the project, and discovery covers what's still open: the product, the database, and outside services such as email, payments and webhooks. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
+Specpilot only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Claude asks you about the project and talks it through with you, then asks two rounds of questions about what's still open: the product, its surfaces, the data, and outside services such as email, payments and webhooks. You approve one plan, and then it sets up the starter app and collects every key and account with you. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
 
 **You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git (if it's missing, Specpilot offers to install it: winget on Windows, Homebrew on a Mac), [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Specpilot is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
@@ -64,7 +64,7 @@ Specpilot only sets the project up; it never starts anything by itself. At the e
 
 | | What you get | Planning covers |
 |---|---|---|
-| **From a template** | A starter app with its stack set up and decided: today, Next.js + Supabase. Its rules, skills, folder structure and checks come with it | The product, the data and outside services |
+| **From a template** | A stack that's decided (today, Next.js + Supabase) with its rules, skills and checks. Its starter app is built once you approve the plan, in the layout the plan chose | The product, its surfaces, the data and outside services |
 | **Without a template** | The Specpilot workflow on its own, for any language or framework: a CLI in Rust, a Python tool, a Django site… | The technology too: `/plan-project` chooses it with you, then sets up the project's own rules and checks |
 
 Either way you get the same spec-driven workflow: milestones, objectives and tasks, built by agents and checked by independent verifiers.
@@ -133,7 +133,7 @@ Add Specpilot to this project. Run `npx create-specpilot@latest --questions` and
 
 ## What you get
 
-With the Next.js + Supabase template: a Next.js app that passes lint, typecheck, format and a production build, and has its first commit. Claude Code loads all of this as soon as you open the project:
+With the Next.js + Supabase template: the workflow, the rules and skills, and the Next.js MCP right away; once you approve the plan, a Next.js app that passes lint, typecheck, format and a production build, committed as the project's starting point. Claude Code loads all of this as soon as you open the project:
 
 | | |
 |---|---|
@@ -141,34 +141,35 @@ With the Next.js + Supabase template: a Next.js app that passes lint, typecheck,
 | **Starter code** | Supabase clients for the browser, the server and the session proxy (`src/lib/supabase/`, `src/proxy.ts`), Zod-checked env (`src/lib/env.ts`), the logger (`src/lib/logger.ts`), global styles in `src/styles/`, `.env.example` |
 | **21 slash commands** | `/plan-project`, `/plan-milestone`, `/autopilot`, `/implement`, `/verify-task`, `/rework`, `/qa`, `/plan-status`, plus the single-feature flow: `/plan-feature`, `/review`, `/security-audit`, `/validate`, `/commit`, `/push`, `/deploy-staging` … |
 | **12 agents** | planners, implementer, reworker, task / objective / milestone verifiers, reviewer, security auditor, tests, UI QA, git agent, orchestrator |
-| **21 skills** | 16 Specpilot skills (discovery questions, the proof ladder, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
+| **24 skills** | 18 Specpilot skills (discovery questions, project foundation, prerequisites, the proof ladder, design quality, UI verification, folder structure, validation, testing …) and 6 vendor skills pinned to exact versions: shadcn, Supabase, Postgres best practices, React best practices, web design guidelines, find-skills |
 | **Coding rules** | always-on rules for code style, simplicity, folder structure, backend placement, env vars, frontend, server and tests |
 | **Project docs** | `AGENTS.md` (the workflow rulebook), `CLAUDE.md` (the stack guidance), and PRD, Tech and DB templates that `/plan-project` fills in |
 | **Guard rails** | force pushes and Supabase deploys are blocked; `git push` and PR merges always ask you first |
-| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view, a live 3D view of the agents building your milestone |
+| **Tooling** | a UI check (Playwright + axe, screenshots across viewports) and plan-view: the **Plan overview** page (your plan drawn from the docs, with technology icons and diagrams) and a live 3D view of the agents building your milestone |
+| **MCP** | the Next.js MCP (version-matched docs, the running app's errors) from the start; the Supabase MCP, scoped to your staging project and read-only, once you provide it |
 | **VS Code** | Claude Code for VS Code, Prettier, Tailwind IntelliSense, Material Icon Theme and 7 more extensions installed, format on save |
 
 ## What happens next
 
 ```
-/plan-project <your idea> ── discovery ×2 ── PRD · Tech · DB ── milestones ── "approved"
-  └─ /plan-milestone M01 ── tasks + prerequisites ── "approved"
-       └─ you provide the prerequisites (keys, logins, content)
-            └─ /autopilot M01 ── per task: implement → verify → rework → commit (in parallel)
-                 └─ /verify-milestone M01 ── /qa M01 ── 🟢 Done ── /plan-milestone M02 …
+/plan-project <your idea> ── intake ── fit check ── round 1 ── round 2
+   ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
+   ── setup: the starter app + the project's rules ── prepare: every key and account, checked
+     ├─ one at a time: /plan-milestone M01 ── /autopilot M01 ── /verify-milestone ── /qa ── 🟢 ── M02 …
+     └─ all at once:   /plan-milestone all ── /autopilot all ── /qa ── 🟢
 ```
 
 | Command | What it does |
 |---------|--------------|
 | `/adopt-project` | For an app that existed before Specpilot: scans it, writes the docs as it is today, reports the gaps, lets you choose how far to align |
-| `/plan-project <description>` | Two rounds of discovery questions (four options each, one recommended; answer a whole round in one line), then fills the PRD, Tech and DB docs, splits the work into milestones and lists the prerequisites |
-| `/plan-milestone M01` | Plans one milestone into tasks with a build order, asks the open questions, collects the prerequisites |
-| `/autopilot M01` | Per task: implement → verify → rework → commit, every ready task in parallel; stops only when it needs you |
+| `/plan-project <description>` | A conversation about your idea, then two rounds of questions (four options each, one recommended with its reason; answer a whole round in one line), then one plan to approve: the foundation, PRD, Tech, DB, milestones and prerequisites. Then it sets up the starter app and collects every prerequisite with you |
+| `/plan-milestone M01` · `all` | Plans one milestone (or every one) into tasks with a build order, and asks the open questions |
+| `/autopilot M01` · `all` | Per task: implement → verify → rework → commit, every ready task in parallel; with `all`, the whole project milestone by milestone; stops only when it needs you |
 | `/implement T014` · `/verify-task T014` · `/rework T014` | One step by hand |
 | `/verify-milestone M01` · `/qa M01` | The milestone checked as a whole, then manual QA in one sitting |
 | `/plan-status` | Where the plan stands and the next command |
 
-To watch the agents build: `node .claude/tooling/plan-view/server.mjs`. It's a local 3D view of the build order and the agents at work.
+To see the plan and watch the agents build: `node .claude/tooling/plan-view/server.mjs`. Its **Plan overview** page draws your plan from the docs; the 3D view shows the build order and the agents at work.
 
 Each project also includes the full guide in `docs/agents/specpilot/README.md`.
 
@@ -176,7 +177,8 @@ Each project also includes the full guide in `docs/agents/specpilot/README.md`.
 
 - **Spec-driven.** The PRD (what), Tech (how), DB (data) and the task file are the spec. Agents don't change them silently: conflicts stop and ask.
 - **No agent judges its own work.** Implement, verify and rework are separate agents. Verifiers need evidence; reading code doesn't count.
-- **Prerequisites up front.** Every account, key and login is listed before the build starts, so nothing blocks halfway.
+- **Understand, decide, then build.** A conversation about your idea comes first, one plan is approved, and only then is the starter app built, in the layout that plan chose.
+- **Prerequisites up front, all of them.** Every account, key, MCP access and login is provided and checked before building starts, so nothing is mocked and nothing blocks halfway.
 - **Parallel where the plan allows.** Tasks run as soon as what they depend on is done, each verified the moment it's built.
 - **Weight matches risk.** Light mode for simple sites, full mode for apps, where a silent failure costs money or data.
 
@@ -186,6 +188,7 @@ Each project also includes the full guide in `docs/agents/specpilot/README.md`.
 - [x] `create-specpilot update`: take a newer workflow into a project, keeping your edits
 - [ ] Mobile app
 - [ ] Website
+- [x] The plan as a page: the Plan overview in plan-view
 - [ ] Visual planner: plan milestones and tasks in a local web page instead of the terminal
 
 ## Developing Specpilot

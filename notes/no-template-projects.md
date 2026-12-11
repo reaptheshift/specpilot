@@ -110,7 +110,7 @@ For each: the plan it writes, the Tech.md it fills, whether the checks are set u
 
 1. CLI: template / no template; existing folder = "has files → add Specpilot?"; remove `detect` and the pre-filled Tech.md. ✓ done (commit 6ef2616)
 2. Layers: general rules in core (`code-writing` with the file-size rule, `simplicity`, `folder-structure` by feature); the web assumptions out of core's agents and commands; the `proof-ladder` skill and Tech.md § 5 **How changes are proven** in both. ✓ done (commit 31cb285). Left in the template on purpose: the staged single-feature workflow (planner, reviewer, security auditor, tests, ui-qa, git agent, orchestrator, `/commit`, `/push`): its parts are wired together and to `validation-preferences.yaml`; move it to core as one piece later if no-template projects need it.
-3. Planning: the foundation step and technology discovery for projects without a template (new and adopted). **Not started. Brief below.**
+3. Planning: the foundation step and technology discovery for projects without a template (new and adopted). ✓ written 2026-12-11, not committed yet: the new `/plan-project` (intake → shape → rounds → one plan → setup → prepare), `discovery-questions` split into `references/` (kinds, products, layout, technology), `project-foundation` and `prerequisites` skills. `/adopt-project` without a template (proposal item 5) is still open. The brief below is kept as background.
 4. Stress tests on the reference projects, then release 0.3.0 (CHANGELOG "Unreleased" already describes 1 and 2).
 
 ## Step 3 brief (for a fresh session)
@@ -178,6 +178,25 @@ Hash safety (`src/update.ts`): Specpilot's files are tracked by hash, so a proje
 - Can the foundation step install vendor skills for the chosen technology (with `npx skills`, as the template does for its own), or is that left to the owner?
 - File size: 300 lines as the soft limit (now in core `code-writing`). Confirm after the stress tests.
 
+### Owner's direction (2026-12-11)
+
+Agreed:
+- Three questions, kept apart: **what kind of thing** (web, mobile, CLI…), **which technology**, **what product**. A template answers the first two; the third is always asked.
+- `/plan-project` stays one command. Ask the kind before round 1 when it isn't known, and split the question bank into files per kind.
+- Design questions: a separate session (`notes/design.md`).
+
+The owner's picture of discovery, to design next (not decided in detail):
+- **Understand first, like an agency with a client.** One description isn't enough: follow-up questions about the idea (what it does, who for, business model, paid / free / open source…) until the picture is complete, and only then the detailed rounds (services, integrations).
+- **Don't ask a non-technical owner "what is it?" cold.** Without a template, the agent proposes the kind from what it understood, with realistic options and a ★ (e.g. "an installable web app does what you need; a native app only if…"). The owner picks; it's locked in.
+- **The foundation is shown, not only written into Tech.md:** one readable document with every technology, why it's there and what it does, where the app runs and is hosted, and the environments (local, staging, production). The owner approves it.
+
+Decided after that:
+- **Intake: open questions**, a conversation. **Rounds 1 and 2 stay** as they are: 4 options with a ★ each. The question bank is a floor, not a ceiling: the agent keeps adding the deep, project-specific questions the bank doesn't cover.
+- **Template fit check: yes.** With a template, the agent says before round 1 when a need doesn't fit the template.
+- **Foundation document:** `docs/discovery/foundation.md` on both paths, approved by the owner, then written into Tech.md. A mock example was reviewed on 2026-12-11 (salon booking app).
+
+Stress tests, in this order: a simple web app with the template; one or two small apps without a template; one existing project (`/adopt-project`).
+
 ### How to test step 3
 
 - Fast tests (`pnpm test`) don't cover workflow text. Per `CLAUDE.md`: run it on a reference idea in a scratch project and compare the output before and after.
@@ -191,4 +210,5 @@ Hash safety (`src/update.ts`): Specpilot's files are tracked by hash, so a proje
 ## Later (not planned yet)
 
 - **Autopilot for the whole project:** today `/autopilot` runs one milestone (or objective, or task). A run over every milestone in order would need the milestones planned and approved one after another, and a stop for prerequisites and manual QA between them. Owner: "for later" (2026-12-10).
+- **Adopting an existing project, in depth:** how Specpilot brings an existing codebase into its own shape (features found and named, the folder structure by feature, stack rules and skills, checks) and how far `/adopt-project` changes the project versus only reporting. Plan it after the stress test on an existing project (owner, 2026-12-11).
 - **The CLI's own text in Serbian:** the agents already talk in Serbian (`lang-sr`); the CLI's ~150 messages are English only.

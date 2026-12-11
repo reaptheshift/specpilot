@@ -1,0 +1,48 @@
+# Notes: project layout, setup timing and the template's limits
+
+Working notes (2026-12-11), from a discussion with the owner. Not shipped (`notes/` isn't in `package.json` → `files`). Related: `notes/no-template-projects.md` (the `/plan-project` shape), `notes/design.md`.
+
+## Agreed with the owner
+
+- **No default layout.** One app with areas, several apps in one repository, or anything else: the planner recommends from the project's needs, never from habit. A ★ quotes the discovery answers it rests on; "it's already scaffolded" is never a reason. The owner sees the options by their consequences (releases, cost, what breaks what) in the foundation document.
+- **Three separate decisions:** the surfaces (website, user dashboard, organizer dashboard, admin…), the address of each (path, subdomain, app store), and the code layout. A subdomain doesn't require a separate app.
+- **Three layers of rules:** core (any project) → template (the stack's know-how, written so it works in any layout) → **project layer** (`.claude/rules/project/` + Tech.md § 2, written by planning after the foundation is approved; project-owned, never touched by `update`, wins on conflict).
+- **What stays fixed with the web template:** the stack (Next.js + Supabase, shadcn/ui, Tailwind, Zod, pnpm); the Next.js code rules (components broken down and readable, organized by feature); Supabase best practices; **the Supabase MCP (a must)**; the newest, version-matched Next.js docs. Everything about structure is flexible.
+- Several apps are fine: each app is a small project following the general rules, with shared folders (UI, data, config) beside them.
+
+## Found in the packs (2026-12-11)
+
+- Template rules hard-code the single-app layout: about 180 `src/…` mentions in rules and skills; `frontend.md` (`src/**/*.tsx`) and `server.md` (`src/server/**`…) are path-scoped, so in `apps/<app>/src/…` they silently stop loading. Fix: patterns like `**/src/features/**/server/**`; layout variants as skill references (`single-app.md`, `workspace.md`).
+- `/plan-project` step 0: "code that exists in the repo counts as decided", so the starter app the CLI builds today makes the single-app layout look decided.
+- **No Supabase MCP configuration anywhere.** Only `security-auditor.md` mentions "Supabase advisors MCP/CLI when available".
+- Next.js docs: bundled docs in `node_modules/next/dist/docs/` (exist only after install) and an optional next-devtools MCP (`nextjs-docs` skill names the server `user-next-devtools`; check that name).
+- `project-setup` skill says `create next-app@latest` and "do not pin stale deps", against the decision **exact versions, never `@latest`**.
+
+## The order (agreed and built 2026-12-11, not committed yet)
+
+1. **Install** (CLI): workflow, rules, skills, MCP configuration, language. No app. Commit "Add Specpilot".
+2. **Understand** (`/plan-project`): intake → shape or template fit check → round 1 → round 2.
+3. **Decide:** `docs/discovery/foundation.md` → owner approves.
+4. **Plan:** PRD, Tech, DB, the milestone map (all milestones, no tasks), prerequisites → owner approves. Commit "Plan approved".
+5. **Set up**, right after that approval (needs no credentials): Specpilot's own tested setup builds the starter in the approved layout (pinned `create-next-app` + Specpilot's overlay: one plain page per surface, nothing to delete), writes the project layer, runs the checks. Commit "Starter app": the clean baseline. Not a milestone: no tasks, no QA. Without a template: the technology's own starter command, the rest in M01.
+6. **Prepare** (owner): M01's prerequisites, first the Supabase account, dev project and MCP sign-in; Start-now items (KYC, DNS) started the same day.
+7. **M01 Foundation**, then each milestone: `/plan-milestone` (tasks just in time) → `/autopilot` → verify → QA.
+
+### Owner's answers (2026-12-11)
+
+- The order is right. Setup is a **check**, not a milestone. Build on the official `create-next-app`, not our own copy.
+- **Every credential before any building**, like a real client handing a project to an agency: accounts, API keys, MCP access, sandboxes (e.g. Resend), local Supabase. Nothing is mocked that the owner could simply provide.
+- **Detailed planning: ask the owner.** Milestone by milestone, or every milestone in detail right after the plan, then one autopilot run over the whole project (the owner would do that for small projects). This moves "Autopilot for the whole project" (`no-template-projects.md` → Later) into scope.
+- **A visual plan:** a page (HTML and CSS) presenting the technologies, every milestone, how the work runs, and the database (at least the core tables).
+- **One approval for the whole plan.** The foundation choices (hosting, layout, providers) are ★ questions in the rounds; the owner reviews foundation, PRD, Tech, DB, milestones and prerequisites together.
+- **Versions: D**, exact pins refreshed automatically. A weekly GitHub job checks the newest versions and vendor-skill commits, runs `pnpm test` and `pnpm test:e2e`, and opens a pull request when they pass; the owner merges and publishes. Size: one script and one workflow beside `e2e.yml`. A new major that fails the tests opens an issue instead of a PR. Needs the repo setting "Allow GitHub Actions to create pull requests" (owner). The `project-setup` skill's `@latest` goes.
+- **Visual plan = a viewer page** next to plan-view ("Plan overview"), rendering the Markdown; the Markdown stays the single source. Technology icons as SVG (a bundled set, e.g. from Simple Icons, CC0, with a fallback icon per category: database, hosting, email, payments…), matched by name from Tech.md. Diagrams (where it runs, environments, core tables and their links, milestones and dependencies) drawn by the viewer from the docs: Mermaid in the Markdown (it renders on GitHub and in VS Code too), styled by the viewer. Agents don't hand-draw SVG files per project.
+
+Open: run step 5 inside `/plan-project` at approval or as its own command (`/setup-project` exists in the template for refresh and repair); whether setup supports a workspace layout from the start or only after a real project needs it.
+
+## Built (2026-12-11, uncommitted)
+
+- CLI: `create-specpilot setup` builds the template's starter app after approval; create installs the workflow, skills and the Next.js MCP only. Tests updated; `pnpm test` and `pnpm test:e2e` pass.
+- Packs: the new `/plan-project`, `/plan-milestone all`, `/autopilot all`, the project layer (`.claude/rules/project/`), layout-neutral template rule paths, `project-setup/references/layouts.md` (one app with areas; several apps: a written recipe for M01, not code yet) and `mcp.md`.
+- Plan overview page in plan-view; `scripts/refresh-pins.mjs` + `.github/workflows/refresh-pins.yml` (needs the repo setting, untested on GitHub).
+- Not tested yet: the workflow text itself on a reference idea (CLAUDE.md → Test), the Plan overview offline and on narrow screens.
