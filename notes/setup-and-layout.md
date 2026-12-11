@@ -50,3 +50,17 @@ The research's most-cited gap: nobody reads the code itself. Some owners want to
 - Packs: the new `/plan-project`, `/plan-milestone all`, `/autopilot all`, the project layer (`.claude/rules/project/`), layout-neutral template rule paths, `project-setup/references/layouts.md` (one app with areas; several apps: a written recipe for M01, not code yet) and `mcp.md`.
 - Plan overview page in plan-view; `scripts/refresh-pins.mjs` + `.github/workflows/refresh-pins.yml` (needs the repo setting, untested on GitHub).
 - Not tested yet: the workflow text itself on a reference idea (CLAUDE.md → Test), the Plan overview offline and on narrow screens.
+
+## What's left around planning (2026-12-11)
+
+Before release 0.3.0:
+1. **Stress test the planning text on a real idea** (web app with the template first): the intake stops at the right time, ★ reasons are honest, the foundation reads well to a non-technical owner, setup and prepare run, `/plan-milestone all` and `/autopilot all` behave. No automated test covers the workflow text.
+2. **`/adopt-project` in the new flow:** intake and brief for what comes next, the foundation document, the project layer (`.claude/rules/project/`), the technology proposal when there's no template, and the safety the owner asked for (git with a tag to go back to, database backups) before any big change.
+3. **Release mechanics:** merge `planning-flow`, version 0.3.0, the GitHub setting for the refresh job, publish (owner).
+
+New, to decide:
+- **Sharing the plan with a client:** the Plan overview runs locally; a client can't open it. A static export (one HTML file, or a hosted page) would let a client read and approve the plan.
+- **The plan and the owner's PM tool:** Specpilot plans have no dates or estimates by design; an agency still quotes and schedules. An export of milestones and tasks to Asana or ClickUp (the owner's Miksadev planning conventions) could bridge it.
+- **Language of the docs with the Serbian pack:** the owner's description is kept word for word (Serbian), the brief and docs are English; say so in the intake so the owner isn't surprised.
+
+Already open elsewhere: design in the workflow (`notes/design.md`), code review by a person (above), several apps as code instead of a recipe, technology skills and MCP servers for projects without a template.
