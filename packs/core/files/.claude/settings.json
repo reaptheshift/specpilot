@@ -1,5 +1,9 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(vercel *)",
+      "Bash(pnpm dlx vercel*)"
+    ],
     "deny": [
       "Bash(git push --force*)",
       "Bash(git push -f *)",
@@ -15,8 +19,18 @@
     "ask": [
       "Bash(git push*)",
       "Bash(gh pr merge*)",
-      "Bash(vercel *)",
-      "Bash(pnpm dlx vercel*deploy*)"
+      "Bash(vercel*--prod*)",
+      "Bash(vercel*production*)",
+      "Bash(vercel*promote*)",
+      "Bash(vercel*rollback*)",
+      "Bash(vercel*remove*)",
+      "Bash(vercel*domains*)",
+      "Bash(pnpm dlx vercel*--prod*)",
+      "Bash(pnpm dlx vercel*production*)",
+      "Bash(pnpm dlx vercel*promote*)",
+      "Bash(pnpm dlx vercel*rollback*)",
+      "Bash(pnpm dlx vercel*remove*)",
+      "Bash(pnpm dlx vercel*domains*)"
     ]
   }
 }

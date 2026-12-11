@@ -10,6 +10,7 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 - **Prerequisites in the same session:** after you approve a milestone, `/plan-milestone` provides its new prerequisites right there (it starts local services itself and asks you only for what's yours), instead of sending you to `/plan-project`.
 - **Conflicting answers get a question:** when two of your answers in `/plan-milestone` don't fit together, it asks one short follow-up instead of settling it for you.
 - **Port clashes:** when another project's local Supabase holds the default ports, the project moves to its own ports; the other project is never stopped.
+- **Fewer permission prompts:** staging deploys and other Vercel CLI calls no longer ask for approval; production deploys, promotions, rollbacks, removals and domain changes still do. `.claude/settings.json` belongs to your project, so `update` doesn't change it: copy the `allow` and `ask` lists from a new project if you want this.
 - **One restart, at the end:** a new MCP connection (like Supabase's) is now the last step of Prepare, after every other item is done, with the restart, the sign-in and the next command in a short block of their own.
 
 ## 0.3.0 · 2026-12-11
