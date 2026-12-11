@@ -1,3 +1,4 @@
+import { AGENT_PROFILES, machineEstimate } from "./agents.js";
 import { loadPack, recommendedExtensions, type Pack } from "./packs.js";
 
 export interface QuestionOption {
@@ -126,6 +127,15 @@ export function questionsForAgents(types: Pack[], version: string) {
         (core.editorExtensions ?? []).map((e) => e.label).join(", ") +
         "). They install into VS Code when it's found; the project always gets .vscode/extensions.json, so VS Code suggests them anyway.",
     },
+    {
+      id: "agents",
+      flag: "--agents",
+      message: "How many agents may build at the same time?",
+      kind: "select",
+      options: AGENT_PROFILES.map((p) => ({ value: p.value, label: `${p.label}: ${p.agents}`, recommended: p.value === "normal" })),
+      default: "normal",
+      note: `Recommend normal (10). This computer runs about ${machineEstimate().agents} comfortably; more still works, builds just wait for each other, and more agents use the user's Claude usage faster. A number up to 50 also works. It can be changed later with update --agents <n>.`,
+    },
   ];
   return {
     tool: "create-specpilot",
@@ -133,8 +143,8 @@ export function questionsForAgents(types: Pack[], version: string) {
     instructions: [
       "Ask the user each question below in order, one at a time, showing the options with their hints. Skip type and stack when the user chose no template.",
       "Then run, from the folder where the project should be created:",
-      "  with a template:    npx create-specpilot@latest <directory> --language <en|sr> --type <type> --stack <stack> --extensions <all|none|ids> --yes",
-      "  without a template: npx create-specpilot@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --yes",
+      "  with a template:    npx create-specpilot@latest <directory> --language <en|sr> --type <type> --stack <stack> --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
+      "  without a template: npx create-specpilot@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
       "With a template it takes about a minute and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
       "With a template, the stack is recorded as decided (Next.js, Supabase, shadcn/ui, Tailwind, Zod, pnpm) and its rules, skills and the Next.js MCP are installed, but the starter app isn't built yet: /plan-project builds it (create-specpilot setup) once the user approves the plan, in the layout the plan chose. So don't ask the user about technologies here: /plan-project covers the product, the surfaces, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
       "It only sets the project up; it never starts Claude Code. When it finishes, relay its warnings and its Next steps: open the project folder in VS Code with Claude Code and run /plan-project (optionally followed by a description of the project).",

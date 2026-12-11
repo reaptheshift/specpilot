@@ -49,13 +49,17 @@ Milestones, objectives and task numbers are how people read the plan. `/autopilo
 - **Draw the build order** (§ 4, `## Build order`) as a graph: a box per task, an arrow for every dependency, grouped into waves. It shows how the agents will build the milestone, not how a person reads the plan. Under it, list the tasks that change the schema in the order they will run.
 - **Then shorten it.** Find the longest chain of tasks that must follow one another. When most of the milestone sits on that chain, go through its links again: does the later task really use something from the earlier one, and would a schema task or a plug-in point remove the link? A chain that remains is fine when every link names what is used.
 
+**Verify: yes or no (both modes)**
+- **Verify: yes** gives a task its own verifier right after it's built. Mark it where a silent failure costs money, leads, data, access or security, or lets abuse through: payments, sign-in and permissions, data migrations or anything that deletes, a form that writes to an outside service, email delivery, bot protection, legal or tax rules. Also mark it when **three or more later tasks build on it** (a schema task, a shared component): a mistake there spreads before the milestone check finds it.
+- Everything else is **Verify: no**: the checks, the implementer's self-check with evidence, and the milestone check (the milestone verifier, then the QA agent) cover it.
+- Show it: the Verify column in the task tables, and a marker on those boxes in the build order graph (`T016["T016 Payment ✓"]`).
+
 **Light mode only**
 - No objectives. Task files sit in the milestone folder.
-- Mark **Verify: yes** only where a silent failure loses money, leads or data, or lets abuse through: a form that writes to an external service, payments, auth, bot protection, data migrations, email delivery. Everything else is **Verify: no**: the implementer's self-check and the milestone verification cover it.
 
 **Full mode only**
 - An **objective** is an independent piece of the milestone that can be built and tested on its own, named after a feature. Typically 2–8 per milestone. Avoid dependencies between objectives in the same milestone; if one is unavoidable, state it in both `OBJECTIVE.md` files. That line is a summary for the reader: the build follows the tasks' own "Depends on" lines. Never split by technology. An objective with one task is a task; merge it into a neighbor.
-- For heavy QA (payments, webhooks, complex flows), add a dedicated QA task.
+- For heavy QA (payments, webhooks, complex flows), add a dedicated QA task. The QA agent covers real usage per milestone (`## QA flows`).
 
 ## 3. Ask
 
@@ -175,14 +179,14 @@ What this objective delivers, and why it can be built and tested on its own (2�
 
 ## Done when
 - All tasks are `DONE`
-- `/verify-objective` passes, including: <how the whole objective is seen working together; routes/flows to check>
+- The milestone check covers it: <how the whole objective is seen working together; routes/flows the milestone verifier and the QA agent should include>
 
 ## Definition of Done (applies to all tasks below)
 <the five DoD answers>
 
 ## Tasks
-| ID | Task | Depends on |
-|----|------|------------|
+| ID | Task | Depends on | Verify |
+|----|------|------------|--------|
 ```
 
 `Txxx_<slug>.TODO.md`:
@@ -190,7 +194,7 @@ What this objective delivers, and why it can be built and tested on its own (2�
 ```markdown
 # T014 — <Concrete result>
 
-**Milestone:** M02 — <name> · **Objective:** O01 — <name> · **Depends on:** — | T012 (what this task uses from it)
+**Milestone:** M02 — <name> · **Objective:** O01 — <name> · **Depends on:** — | T012 (what this task uses from it) · **Verify:** yes | no
 **UI task:** yes | no · **Routes:** /products, /products/[slug]
 
 ## Context

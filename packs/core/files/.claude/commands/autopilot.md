@@ -36,15 +36,16 @@ Never start an implementer or a reworker during a check phase, or a verifier dur
 ### Full mode
 
 **Where a task stands**
-- `.DONE.md` or `.QA.md` → finished, note "already verified".
+- `.DONE.md` or `.QA.md` → finished.
 - `.BLOCKED.md` → ask me once with AskUserQuestion (every blocked task in the same question set) whether the blocker in its latest report is resolved (name it). Yes → rename to `.TODO.md` (keep the file content); its implementer is told it is a retry. No → the task stays out of this run, and so does every task that depends on it.
 - `.REWORK.md` → needs a reworker.
-- `.REVIEW.md` → needs a verifier.
+- `.REVIEW.md` with **Verify: yes** (or no Verify line, in plans written before it existed) and no `## Verification … PASS` after its last report → needs a verifier.
+- other `.REVIEW.md` → built: **Commit** if `git status` shows its changes; then it waits for the milestone check.
 - `.TODO.md` → needs an implementer once it is ready.
 
-**Ready.** A `.TODO.md` task is ready when every entry in its "Depends on" is satisfied: a task must be `.DONE.md` or `.QA.md`; an objective, all of its tasks; a milestone, 🟣 Verified or 🟢 Done, or all of its tasks `.DONE.md`/`.QA.md`. Its objective and its number play no part: a task of a later objective starts as soon as its own dependencies are satisfied. A task that isn't ready waits. It never stops the run by itself.
+**Ready.** A `.TODO.md` task is ready when every entry in its "Depends on" is satisfied: a task must be `.DONE.md`, `.QA.md`, or `.REVIEW.md` and committed (a Verify: yes task only once its verifier passed); an objective, all of its tasks; a milestone, 🟣 Verified or 🟢 Done, or all of its tasks `.DONE.md`/`.QA.md`. Its objective and its number play no part: a task of a later objective starts as soon as its own dependencies are satisfied. A task that isn't ready waits. It never stops the run by itself.
 
-**Keeping parallel tasks apart.** Before each build phase, read the "Touches" decision of the tasks about to start. Two tasks don't run in the same phase when they may edit the same file (the docs are the exception, see the skill), or when both change the database schema (a migration, generated schema files). The lower ID goes first and the other waits for the next phase. Run at most as many implementers and reworkers at a time as the project's parallel limit (AGENTS.md § 3, **Running agents in parallel**: 4 unless the Project-specific notes set another number). If several of them need the same new package, install it once before launching them (`parallel-runs` rule 2). Before the first build phase, remove a `.evidence/build-lock` left behind by a stopped run.
+**Keeping parallel tasks apart.** Before each build phase, read the "Touches" decision of the tasks about to start. Two tasks don't run in the same phase when they may edit the same file (the docs are the exception, see the skill), or when both change the database schema (a migration, generated schema files). The lower ID goes first and the other waits for the next phase. Run at most as many implementers and reworkers at a time as the project's parallel limit (at most 4 in a shared checkout, or the agent limit if lower: AGENTS.md § 3, **Running agents in parallel**). If several of them need the same new package, install it once before launching them (`parallel-runs` rule 2). Before the first build phase, remove a `.evidence/build-lock` left behind by a stopped run.
 
 **Build phase.** Launch together, in one message, one `implementer` per ready task and one `reworker` per `.REWORK.md` task.
 - Implementer: give it the task ID, the run start revision, and "retry after a resolved blocker" when it applies.
@@ -58,12 +59,12 @@ Pass nothing else. Wait until every agent of the phase has returned, then read e
 
 **Check phase.**
 1. Do the shared run setup from the skill once for the phase: run ID `<date>T<time>-<lowest task ID in the phase>`, shared checks saved to `.evidence/<run ID>/checks.md`, the app started from the production build if any task to verify is a UI task or says it needs the app.
-2. Launch one `task-verifier` per `.REVIEW.md` task, together, in `review` mode, each with its task ID, the run ID, the base URL (or "none"), the shared check path, and the IDs of the other tasks whose uncommitted work is in the tree. Stop the app when all have returned.
+2. Commit the phase's built tasks that need no verifier of their own (see **Where a task stands**). Then launch one `task-verifier` per Verify: yes `.REVIEW.md` task, together, in `review` mode, each with its task ID, the run ID, the base URL (or "none"), the shared check path, and the IDs of the other tasks whose uncommitted work is in the tree. Stop the app when all have returned.
 3. Read each new name: `.QA.md` → **Commit**. `.REWORK.md` → the next build phase.
 
 Then start the next build phase with every task that is ready now and every `.REWORK.md` task. The run ends when a phase has nothing to start: the scope is finished, or every task left is blocked, escalated, or waits for one that is.
 
-**Objective boundary.** When all tasks of an objective are `.QA.md`/`.DONE.md`, don't run `/verify-objective` (it needs `DONE`, which only my manual QA sets). Note that the objective is ready for `/qa <M/O>` and continue.
+**Milestone check (both modes).** When every task of the milestone is built and committed (nothing left that can still move), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session: the milestone verifier, then the QA agent. Their findings put tasks back into rework: continue with build phases, and when those tasks are committed again, run the milestone check again (it checks what changed, and the QA agent walks again the flows that had findings). The two-rework-rounds limit per task still holds. Objectives get no check of their own.
 
 ### Light mode
 
@@ -81,7 +82,7 @@ Then start the next build phase with every task that is ready now and every `.RE
 
 **Check phase.** Commit the **Verify: no** tasks of the phase first. Then, if a **Verify: yes** task waits, do the shared run setup and launch its verifiers as in full mode (light mode is in the verifier's instructions). Read each verifier's return block: `verdict: PASS` → **Commit**; `FAIL` → the next build phase, as rework. A phase without a task to verify needs no shared run setup.
 
-The launch task (Go live) is never run by autopilot past its pre-launch checks: production deploys, DNS changes and anything outward-facing in it wait for me. Stop before it with the report, and run `/verify-milestone` first if it hasn't passed on this revision.
+The milestone check runs as in full mode, before the launch task. The launch task (Go live) is never run by autopilot past its pre-launch checks: production deploys, DNS changes and anything outward-facing in it wait for me. Stop before it with the report.
 
 ### Commit (both modes)
 
@@ -98,7 +99,7 @@ Each task gets its own copy of the project, so the phases fall away: a task move
 
 **This checkout is the main checkout.** It stays on the working branch for the whole run, and only you write to it: landed tasks and your own notes. After every agent returns, `git status --short` here must show nothing but your own uncommitted notes. Anything else means an agent wrote outside its copy: park that task and show me the files.
 
-**Slots.** A task holds a slot from the moment its copy is created until it has landed or is parked. The number of slots is the parallel limit (AGENTS.md § 3: 8 unless the Project-specific notes set another number). Each slot has the port the notes give it.
+**Slots.** A task holds a slot from the moment its copy is created until it has landed or is parked. The number of slots is the agent limit (`.specpilot/manifest.json` → `agents`, 10 by default; a lower number in the Project-specific notes wins). Each slot has the port the notes give it.
 
 **What may be in flight together.** Any ready tasks, also two that edit the same file: the second to land merges the first. The exception is the database schema. Only one task that changes it is in flight or parked at a time, and it runs alone, starting when every slot is empty and holding every other start until it has landed, unless the notes say a schema task may run beside others.
 
@@ -137,7 +138,7 @@ Each task gets its own copy of the project, so the phases fall away: a task move
 
 **Resuming.** `git worktree list` shows the copies an earlier run left; each `task/<ID>` branch is a task that was in flight. Read the name of the task file in each copy: `.QA.md` → land it. `.REVIEW.md` → step 2. `.REWORK.md` → step 3. `.BLOCKED.md` → ask as described under **Where a task stands**. `.TODO.md` with changes in the copy → its implementer was cut off: ask me once, for all such copies together, whether to go on in the copy or to remove it and start the task again.
 
-The objective boundary and the launch task are handled as described above. The run ends when nothing is in flight and nothing is ready.
+The milestone check and the launch task are handled as described above (with separate copies, no task lands while the milestone check runs). The run ends when nothing is in flight and nothing is ready.
 
 ### Notes from the build (both ways)
 
@@ -156,7 +157,7 @@ What the agents noticed while building and did not fix, because it was outside t
 | N002 | T015 verifier | Not verified: a real email delivery (no live key locally) | Your decision: send one on staging? ★ yes · needed before T030 | |
 ```
 
-**Propose a sorting** for each new row when its objective is complete (light mode: at the end of the run). Work from what the reports say; you don't read code to judge a note.
+**Propose a sorting** for each new row when its milestone check is done. Work from what the reports say; you don't read code to judge a note.
 
 - **Fix now:** it breaks an acceptance criterion or Done-when item of this milestone, a rule written in the constitution, or leaves a security or legal gap in what this milestone ships. Name what it breaks.
 - **Your decision:** it needs a choice that is mine or an outside party's. Give the options, a ★, and the task it is needed before.
@@ -173,7 +174,7 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 
 - **Independent milestones build at the same time.** A milestone starts when the milestones in its `Depends on` have passed their milestone check (below); milestones that `PLAN.md` says can be built at the same time start together, and their ready tasks share the pool and the parallel limit. Inside each, tasks start as their own dependencies allow.
 - **Separate copies are required for this.** Each task works in its own copy on its own `task/<ID>` branch, so agents never touch each other's files. Without a **Worktree setup** in the Project-specific notes, the milestones run one after another in the shared checkout instead; say so at the start.
-- **The parallel limit** is the notes' number (8 by default) across all milestones together. It can be raised as far as the machine, the account's usage limit and what the copies share allow (every copy installs, checks and builds on its own); the run's shape in the final report shows whether agents waited on each other.
+- **The agent limit** (`.specpilot/manifest.json` → `agents`, 10 by default) counts across all milestones together. It can be raised (`npx create-specpilot update --agents <n>`) as far as the machine, the account's usage limit and what the copies share allow (every copy installs, checks and builds on its own); the run's shape in the final report shows whether agents waited on each other.
 - **What stays one at a time:** landing (one task at a time onto the working branch), database schema changes (one task in flight or parked at a time, across all milestones), the `outside-system` lock, and **milestone checks**: while one runs, no task lands, so the verifiers see a tree that doesn't move. Tasks keep working in their copies meanwhile and land after it.
 - **A way back.** Before the first task, tag the start: `git tag specpilot/run-<date>-<time>` (local, never pushed), and name it in the build-order message. Every landed task is one commit of its own, so one bad task is undone with `git revert <sha>` and the whole run with `git reset --hard <tag>`, both by me. You never run either.
 
@@ -183,7 +184,7 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 
 **After each milestone:** when its tasks are finished (full: all `.QA.md`/`.DONE.md`; light: all committed, before the release task), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session: the milestone verifier, then the QA agent. Their findings to fix go back to the tasks as rework in the same run, and the QA agent's tour joins the manual QA queue; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
 
-**Manual QA** is collected for the end: the final report lists every objective and milestone waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
+**Manual QA** is collected for the end: the final report lists every milestone's tour waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
 
 **Release tasks** (Go live, a store submission, a publish) are never run past their pre-release checks: they wait for me, and only the milestones that depend on them wait too.
 
@@ -203,6 +204,6 @@ End every run, stopped or finished, with:
 1. **Verdict:** finished scope · ended with `<n>` tasks open (`<ID>` blocked on `<reason>`, `<ID>` escalated, `<ID>` waiting for `<ID>`) · stopped at `<ID>` because `<reason>`.
 2. **Table:** `ID · title · status before → after · verified (yes/no/n.a.) · rework rounds · commit sha`. Under it, one line on the run's shape: how many build phases it took for how many tasks, the most agents that ran at once, and which tasks waited only because of a shared file or a second schema change. The planner uses that line for the next milestone.
 3. **Needs you:** for a blocked or escalated task, exactly what to provide or do, copied from the report's NEEDED lines, and where to put it. With separate copies, also the path and the branch of every parked task.
-4. **Manual QA queue:** full mode, grouped by objective, every `.QA.md` task with its numbered `## Manual QA` steps, and which objectives are complete and ready for one sitting (`/qa <M/O>`); light mode, the manual items from the reports. Run `/qa <scope>` to go through them.
+4. **Your tour:** for each milestone whose check passed, the tour from its `VERIFICATION.md` (the core flows only a person can judge), and the QA agent's counts (found, fixed in the run, left for you). Run `/qa <M>` (or `/qa all` after a whole-project run) to go through it.
 5. **Notes:** how many rows this run added to `NOTES.md` and how you propose to sort them, and in full every Fix now and every Your decision with the task it is needed before.
-6. **Next command:** `/autopilot <same scope>` to resume after a blocker (finished tasks are skipped), `/qa <M/O>` for an objective whose tasks are all `QA`, `/verify-objective <M/O>` once an objective's tasks are `DONE` (full), or `/verify-milestone <ID>` before the launch task (light).
+6. **Next command:** `/autopilot <same scope>` to resume after a blocker (finished tasks are skipped), `/qa <M>` for a milestone whose check passed, or `/qa all` after a whole-project run.

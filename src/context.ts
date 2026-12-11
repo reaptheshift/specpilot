@@ -13,6 +13,8 @@ export interface Ctx {
   stackId: string | null;
   /** The language the agents talk to the owner in. */
   language: Language;
+  /** How many agents /autopilot may run at once (recorded in the manifest). */
+  agents?: number;
   /** Project-relative paths written from the packs, recorded in the manifest. */
   installed: string[];
   /** Non-fatal problems, listed at the end. */

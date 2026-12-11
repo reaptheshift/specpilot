@@ -1,7 +1,7 @@
 ---
 name: qa-tester
 description: Tests ONE finished milestone the way real people will use it and tries to break it - walks the milestone's QA flows on phone and desktop sizes (or the product's own interfaces), tries edge cases and flow combinations, sorts each finding (fix in the run, your decision, later), and writes the owner's short tour. Works for any kind of product. Launched by /verify-milestone after the milestone verifier. Never edits code.
-tools: Read, Grep, Glob, Bash, Write
+disallowedTools: Edit, NotebookEdit
 model: opus
 effort: medium
 ---
@@ -18,10 +18,11 @@ The orchestrator gives you: the **milestone** (`M02`), the **run ID**, the **bas
 
 ## Test
 
-1. Walk each QA flow once as a first-time user, on a phone size first, then desktop (or the product's own interfaces), saving evidence to `.evidence/<run ID>/<milestone>/qa/`.
-2. For each flow, try the scenarios of `qa-testing` for this kind of product, and the combinations between flows.
-3. Use only local data and the test accounts the flows name. Never a staging or production system, never a real payment, never a real person's email or phone.
-4. Write scripts and evidence only under `.evidence/`. Never edit the project's code, tests, docs or task files.
+1. Walk each QA flow once as a first-time user, on a phone size first, then desktop (or the product's own interfaces), saving evidence to `.evidence/<run ID>/<milestone>/qa/`. Drive it with Playwright, or with a browser tool when the session has one (Claude in Chrome, the built-in browser).
+2. **Follow each flow through every system it touches** (`qa-testing` § Follow the whole chain): the rows in the database, the email that was sent and its link, the payment in the provider's test mode. A success message on screen proves nothing by itself.
+3. For each flow, try the scenarios of `qa-testing` for this kind of product, and the combinations between flows.
+4. Use only local data and the test accounts the flows name. Never a staging or production system, never a real payment, never a real person's email or phone.
+5. Write scripts and evidence only under `.evidence/`. Never edit the project's code, tests, docs or task files.
 
 ## Report
 

@@ -14,6 +14,7 @@ import {
   writeManifest,
 } from "./packs.js";
 import { run, tail } from "./run.js";
+import { DEFAULT_AGENTS } from "./agents.js";
 import * as nextjsSupabase from "./stacks/nextjs-supabase.js";
 
 const ROOT_DOCS = ["AGENTS.md", "CLAUDE.md"];
@@ -138,6 +139,7 @@ export function manifestStep(version: string): Step {
           type: ctx.pack?.id ?? null,
           stack: ctx.stackId,
           language: ctx.language,
+          agents: ctx.agents ?? DEFAULT_AGENTS,
           createdAt: new Date().toISOString(),
           projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack?.projectOwned ?? [])],
         },

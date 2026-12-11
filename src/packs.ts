@@ -170,6 +170,8 @@ export interface Manifest {
   type: string | null;
   /** The language the agents talk to the owner in: "en" (missing in older projects) or "sr". */
   language?: Language;
+  /** How many agents /autopilot may run at once: set at setup, changed with `update --agents`. */
+  agents?: number;
   stack: string | null;
   createdAt: string;
   updatedAt?: string;

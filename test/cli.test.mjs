@@ -42,7 +42,7 @@ test("--questions asks the language and the folder first, then the template, wit
   const res = cli(["--questions"]);
   assert.equal(res.status, 0);
   const q = JSON.parse(res.stdout);
-  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "template", "type", "stack", "extensions"]);
+  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "template", "type", "stack", "extensions", "agents"]);
   assert.deepEqual(byIdOf(q).language.options.map((o) => o.value), ["en", "sr"]);
   const byId = Object.fromEntries(q.questions.map((x) => [x.id, x]));
   assert.deepEqual(byId.template.options.map((o) => o.value), ["template", "none"]);
@@ -222,6 +222,21 @@ test("setup builds a template's starter app only where it belongs: refuses no pr
   const built = cli(["setup", "--yes"], plain);
   assert.equal(built.status, 1);
   assert.match(out(built), /already set up/);
+});
+
+test("the agent limit: 10 by default, chosen with --agents, changed with update --agents, refused when out of range", () => {
+  const dir = scratch();
+  assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], dir).status, 0);
+  const manifest = () => JSON.parse(readFileSync(join(dir, ".specpilot/manifest.json"), "utf8"));
+  assert.equal(manifest().agents, 10);
+  const high = cli(["update", "--agents", "high", "--yes"], dir);
+  assert.equal(high.status, 0, out(high));
+  assert.equal(manifest().agents, 20);
+  assert.equal(cli(["update", "--agents", "7", "--yes", "--force"], dir).status, 0);
+  assert.equal(manifest().agents, 7);
+  const bad = cli(["update", "--agents", "500", "--yes"], dir);
+  assert.equal(bad.status, 1);
+  assert.match(out(bad), /a number from 1 to 50/);
 });
 
 test("Windows: arguments for cmd.exe are quoted, so messages and paths with spaces stay whole", async () => {

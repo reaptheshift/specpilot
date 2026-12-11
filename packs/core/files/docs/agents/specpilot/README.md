@@ -61,7 +61,7 @@ To take Specpilot out again: `npx create-specpilot@latest remove` deletes the wo
 | `/verify-milestone M02` | C Verifier | The milestone as a whole: end-to-end flows, PRD coverage, a11y, performance, regressions. Tasks and objectives that already passed are not verified again |
 | `/rework T014` | D Rework | Fixes only the reported findings, with fresh context |
 | `/plan-status` | — | Read-only: where the plan stands, what waits for you, the next command |
-| `/qa M02/O01` · `/qa M02` | — | Walks you through manual QA in one sitting per objective or milestone, records your answers, sets `DONE` or files findings, commits the result |
+| `/qa M02` · `all` | — | Walks you through your tour of the core flows, one sitting per milestone, records your answers, sets `DONE` or files findings, commits the result |
 
 Stack layer (staged workflow, for one feature at a time): `/setup-project` · `/plan-feature` · `/review` · `/security-audit` · `/run-tests` · `/build-e2e-tests` · `/ui-qa` · `/validate` · `/commit` · `/push` · `/deploy-staging`.
 
@@ -90,7 +90,7 @@ you: description
 - **Spec-driven.** `docs/constitution/PRD.md` (what), `docs/constitution/Tech.md` (how), `docs/constitution/DB.md` (data) and the task file are the spec. Agents don't change them silently; conflicts stop and ask.
 - **No agent judges its own work.** Implement, verify and rework are separate agents with fresh context. Verifiers need evidence; reading code is not evidence.
 - **Then someone tries to break it.** After a milestone's checks, the QA agent uses it like real people (phone and desktop, long names, double clicks, back in the middle of a flow) and the clear problems are fixed in the same run. Your own check is a short tour of the core flows.
-- **Every level is verified once.** A task when it is built, an objective as a whole, a milestone as a whole. No level re-runs the one below, and manual QA is one sitting per objective, not one per task.
+- **Checks where they pay off.** Every task passes the checks and its implementer's self-check; risky tasks, and tasks many others build on, get their own verifier; every milestone gets the milestone verifier and the QA agent, again after their fixes. No layer of verification that only repeats another.
 - **Parallel where the plan allows.** Milestones, objectives and task numbers are for people; the build follows only what each task really uses from another. `/plan-milestone` draws that as a build order of waves, and `/autopilot` starts every task whose dependencies are done. Each task is built in its own copy of the project when the project is set up for it, verified the moment it is built, and landed on the working branch as one commit, so nothing is ever built on unverified code.
 - **Nothing noticed is lost.** What an agent sees outside its task goes into the milestone's `NOTES.md` and is sorted with you: fix now, your decision, later, or no action.
 - **Ask what must be true, not what to build.** Discovery and planning questions have four options and a recommended one, so a whole round answers in one line.

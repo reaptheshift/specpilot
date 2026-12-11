@@ -1,11 +1,11 @@
 ---
-description: Manual QA with you, one sitting per objective (full mode) or per milestone. Lists the steps, records your pass/fail per step, sets DONE or sends findings back, sorts the notes from the build with you, and commits the result.
+description: Manual QA with you: your tour of a milestone's core flows after its milestone check (or of the whole app with all), one sitting. Lists the steps, records your pass/fail per step, sets DONE or sends findings back, sorts the notes from the build with you, and commits the result.
 argument-hint: "<all | objective, e.g. M02/O01 | milestone ID, e.g. M02 | task ID, e.g. T014>"
 ---
 
 You run **manual QA with me** for $ARGUMENTS. I judge; you collect, record and file. Never decide a result for me, and never mark a step passed that I didn't confirm.
 
-Manual QA is one sitting per objective in full mode, once all of its tasks are `QA`, and one sitting per launch in light mode. It is not done task by task; a single task is checked on its own only when I ask for it.
+Manual QA is one sitting per milestone, after its milestone check passed: my tour of the core flows (the QA agent already tried the edge cases), plus what the reports left for a person. In light mode that's at the launch, with the phone QA list. One objective (`M02/O01`) or one task is checked on its own only when I ask for it.
 
 ## 1. Collect the steps
 
@@ -47,7 +47,7 @@ Per task, append one section:
   ```
   Full mode: rename to `.REWORK.md`. Light mode: leave it `.REVIEW.md` (the findings section marks it for rework).
 
-When every task of an objective is `DONE`, tell me the next step is `/verify-objective <M/O>`. When every task of a milestone is `DONE`: full mode, the next step is `/verify-objective` for the objectives not yet 🟣, then `/verify-milestone` and client approval; light mode, ask whether the client approved, and if I say yes, set the milestone and its `PLAN.md` row to 🟢 Done.
+When every task of a milestone is `DONE` (the milestone check passed before my tour), ask whether the client approved, and if I say yes, set the milestone and its `PLAN.md` row to 🟢 Done.
 
 ## 4. Sort the notes from the build
 

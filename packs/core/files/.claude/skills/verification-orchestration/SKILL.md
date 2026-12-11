@@ -11,13 +11,15 @@ Subagents can't reliably start their own subagents, so the orchestrator launches
 
 ```
 orchestrator (/verify-milestone M02)
-├── task-verifier × tasks never verified        (parallel)  → results      light mode: only Verify: yes tasks
-├── objective-verifier × objectives not yet 🟣   (parallel)  → results      full mode only
-└── milestone-verifier                           (gets the results of this run) → result
-    → VERIFICATION.md reports + status updates + summary to you
+├── task-verifier × Verify: yes tasks never verified (parallel) → results
+├── milestone-verifier        (gets the results of this run; the independent check of every other task) → result
+└── qa-tester                 (after the milestone verifier: real usage, trying to break it) → findings + your tour
+    → VERIFICATION.md + status updates + summary to you
+
+objective-verifier: only on request (/verify-objective)
 ```
 
-**Every level is verified once.** A task is verified when it is built (`/verify-task`, or `/autopilot` right after the implementer). `/verify-objective` judges the objective as a whole and `/verify-milestone` the milestone as a whole; neither launches a verifier for a task or an objective that already passed. The level above reads the recorded result instead: the last verdict section of the task file, the objective's `VERIFICATION.md`. A passed task gets a second look only when the user asks for one (`/verify-task <ID>` on a `.QA.md` or `.DONE.md` file, regression mode).
+**Independent checks happen per milestone, in both modes.** Every task passes the shared checks and its implementer's self-check before it is committed. A task gets its own verifier only when its file says **Verify: yes**: where a silent failure costs money, data, access or security, and where several later tasks build on it (AGENTS.md § 2). When the milestone's tasks are built, the milestone verifier is the independent check of every other task and of the milestone as a whole, and then the QA agent uses it like real people. After their findings are reworked, the same two run again on what changed. A task that passed its own verifier isn't verified again: the milestone verifier reads its recorded result. `/verify-objective` runs only when the user asks for it. A passed task gets a second look only on request (`/verify-task <ID>`, regression mode).
 
 Read the milestone's `**Mode:**` first (missing → full); it changes which agents run, how findings are filed and which statuses move (AGENTS.md § 2).
 
@@ -33,22 +35,15 @@ Under `/autopilot` in a shared checkout this setup is done once per check phase,
 
 ## 2. Launching verifiers
 
-- Launch each verifier with the **Agent** tool using its agent type (`task-verifier`, `objective-verifier`, `milestone-verifier`), in **parallel** within a level (at most the project's parallel limit at a time).
+- Launch each verifier with the **Agent** tool using its agent type (`task-verifier`, `milestone-verifier`, `qa-tester`; `objective-verifier` only for `/verify-objective`), in **parallel** within a level (at most the project's parallel limit at a time).
 - Verifiers run on the model and effort in their definitions (Opus, medium). Raise them for a single launch only when the user asks, when the task file names another model, or when the item is clearly harder than the rest of its milestone (AGENTS.md § 1), and say so in the summary.
 - Give each one only: its ID, mode (tasks), run ID, base URL, the shared check path, and for objective/milestone verifiers the results of the verifiers that ran below them in this run. In a parallel `/autopilot` run in a shared checkout, also the IDs of the other tasks whose uncommitted work is in the tree; with separate copies, the copy's path, the evidence folder and the lock folder. Never pass your own reasoning or the implementers' chat.
-- **Which tasks (full process):**
-  - `.REVIEW.md` → `review` (built, never verified)
-  - `.QA.md` / `.DONE.md` → not launched: already verified. `regression` only when the user runs `/verify-task` on that task
-  - `.TODO.md` / `.BLOCKED.md` / `.REWORK.md` → not launched, reported as **not ready**
-- **Which objectives (`/verify-milestone`, full process):**
-  - not 🟣 Verified, and no task left in `.TODO.md`, `.BLOCKED.md` or `.REWORK.md` → launched
-  - 🟣 Verified → not launched: already verified
-  - the rest → reported as **not ready**
-- **Light process:**
+- **Which tasks get their own verifier (both modes):**
   - **Verify: yes** and `.REVIEW.md` without a `## Verification (PASS` section after its last report → `review`
-  - a task you were explicitly asked to verify (`/verify-task`) → `review` (`.REVIEW.md`) or `regression` (`.DONE.md`)
-  - other `.REVIEW.md` / `.DONE.md` tasks → not launched; the milestone verifier checks them
-  - `.TODO.md` / `.BLOCKED.md` → not launched, reported as **not ready**
+  - a task you were explicitly asked to verify (`/verify-task`) → `review` (`.REVIEW.md`) or `regression` (`.QA.md`, `.DONE.md`)
+  - every other built task → not launched: the milestone verifier checks it
+  - `.TODO.md` / `.BLOCKED.md` / `.REWORK.md` → not launched, reported as **not ready**
+- **Objectives** get an `objective-verifier` only in `/verify-objective`, when the user asks for one.
 
 ## 3. Passing findings down
 
@@ -97,8 +92,9 @@ A task or an objective that passed in an earlier run is listed with its recorded
 
 ## 5. Status updates
 
-- **Objective** `**Status:**` → 🟣 **Verified** only if every task is `DONE` and the objective verifier returned PASS with no plan gaps. Otherwise → 🔴 **Needs work**.
-- **Milestone** `**Status:**` (and its row in `PLAN.md`) → 🟣 **Verified** only if every objective is 🟣 (full mode) or every Verify: yes task passed (light mode), and the milestone verifier returned PASS. Otherwise it stays 🔵 Approved.
+- **Tasks after a passed milestone check (full mode):** every `.REVIEW.md` task the milestone verifier covered and found nothing in → `.QA.md` (ready for your tour). Light mode: the files stay `.REVIEW.md` until `/qa`.
+- **Objective** `**Status:**` → 🟣 **Verified** only after `/verify-objective` passed; otherwise it follows its tasks and needs no status change.
+- **Milestone** `**Status:**` (and its row in `PLAN.md`) → 🟣 **Verified** only if every Verify: yes task passed, the milestone verifier returned PASS, and the QA agent left no fix-in-the-run finding open. Otherwise it stays 🔵 Approved.
 - Only you set 🟢 **Done**, after milestone QA and client approval.
 
 ## 6. Summary in chat

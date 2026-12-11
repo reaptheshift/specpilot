@@ -26,6 +26,7 @@ import {
   type Stack,
 } from "./packs.js";
 import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOptions, typeOptions } from "./questions.js";
+import { AGENT_PROFILES, DEFAULT_AGENTS, machineEstimate, MAX_AGENTS, parseAgents } from "./agents.js";
 import { applyRemove, planRemove } from "./remove.js";
 import { commandLine, run, saveTranscript, tail, tryRunSync, which } from "./run.js";
 import { banner, mint, printHandoff, sky, violet } from "./ui.js";
@@ -65,6 +66,8 @@ ${violet("Options")}
   --type <id>            a template: web-app (mobile-app and website are coming soon)
   --stack <id>           the template's stack: nextjs-supabase (the only one for web-app today)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
+  --agents <n>           how many agents may build at once: light (4) | normal (10, default) | high (20)
+                         | max (30) | a number up to 50. With update: change it in a project
   --idea <text>          a sentence about your project, put into the /plan-project prompt it prints
   --no-git               don't create a git repository or the first commit (git isn't needed then)
   -y, --yes              don't ask: use the flags and the defaults (for agents and scripts)
@@ -323,6 +326,31 @@ async function chooseTemplate(args: Args, interactive: boolean, mode: "new" | "e
   return { pack, stack };
 }
 
+/** How many agents /autopilot may run at once: the flag, the prompt, or the default. */
+async function chooseAgents(args: Args, interactive: boolean): Promise<number> {
+  const machine = machineEstimate();
+  if (args.agents) {
+    const n = parseAgents(args.agents);
+    if (n === null) fail(`--agents takes light, normal, high, max or a number from 1 to ${MAX_AGENTS}.`);
+    if (n > machine.agents) p.log.warn(`${n} agents at once is more than this computer runs comfortably (about ${machine.agents}). It still works; builds just wait for each other.`);
+    return n;
+  }
+  if (!interactive) return DEFAULT_AGENTS;
+  const fits = (n: number) => (n <= machine.agents ? "fits this computer" : `more than this computer runs comfortably (about ${machine.agents})`);
+  const choice = await ask(
+    p.select({
+      message: `How many agents may build at the same time? ${pc.dim(`(this computer: ${machine.cores} cores, ${machine.memoryGb} GB memory)`)}`,
+      options: AGENT_PROFILES.map((profile) => ({
+        value: profile.agents,
+        label: `${profile.label}: ${profile.agents}`,
+        hint: `${fits(profile.agents)}${profile.value === "normal" ? " · recommended" : ""}${profile.agents >= 20 ? " · uses your Claude usage much faster" : ""}`,
+      })),
+      initialValue: DEFAULT_AGENTS,
+    }),
+  );
+  return choice;
+}
+
 /** Which VS Code extensions to install: the flag, the prompt, or all by default. */
 async function chooseExtensions(args: Args, template: Template, interactive: boolean): Promise<{ code: string | null; extensions: string[] }> {
   const code = findVSCode();
@@ -348,6 +376,7 @@ async function chooseExtensions(args: Args, template: Template, interactive: boo
 
 type Args = {
   language?: string;
+  agents?: string;
   "no-template"?: boolean;
   type?: string;
   stack?: string;
@@ -407,8 +436,9 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   }
   if (!hasGit && !args["no-git"]) p.log.warn("git wasn't found: the project won't get a repository or a first commit.");
 
-  // 4. VS Code extensions.
+  // 4. VS Code extensions, then how many agents may build at once.
   const { code, extensions } = await chooseExtensions(args, template, interactive);
+  const agents = await chooseAgents(args, interactive);
 
   // Summary and go.
   if (interactive) {
@@ -418,6 +448,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
         `${pc.dim("Folder")}     ${shown === "." ? `this folder (${basename(target)})` : shown}`,
         `${pc.dim("Agents")}     talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         `${pc.dim("Extensions")} ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
+        `${pc.dim("Agents")}     up to ${agents} building at once ${pc.dim("(change later: update --agents <n>)")}`,
         `${pc.dim("Git")}        ${gitPlan === "init" ? "new repository + first commit" : gitPlan === "commit" ? "first commit" : "no"}`,
         ...(template ? [`${pc.dim("Starter")}    the app is built after you approve the plan, in the layout it chose`] : []),
       ].join("\n"),
@@ -435,6 +466,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     pack: template?.pack ?? null,
     stackId: template?.stack.id ?? null,
     language,
+    agents,
     installed: [],
     warnings: [],
   };
@@ -506,6 +538,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
   }
 
   const { code, extensions } = await chooseExtensions(args, template, interactive);
+  const agents = await chooseAgents(args, interactive);
   if (interactive) {
     p.note(
       [
@@ -515,6 +548,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
           : "Template    none: /adopt-project sets up rules and checks that fit your code",
         "Keeps       every file you already have; your code isn't touched",
         `Extensions  ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
+        `Agents      up to ${agents} building at once`,
         `Agents      talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         "Git         nothing is committed: you review the changes first",
       ].join("\n"),
@@ -532,6 +566,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
     pack: template?.pack ?? null,
     stackId: template?.stack.id ?? null,
     language,
+    agents,
     installed: [],
     warnings: [],
   };
@@ -702,6 +737,12 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@latest update`);
   }
   if (args["no-template"]) return dropTemplate(args, target, manifest, interactive);
+  if (args.agents) {
+    const agents = await chooseAgents(args, false);
+    if (!args["dry-run"]) saveManifest(target, { ...manifest, agents });
+    p.log.success(`${args["dry-run"] ? "Would set" : "Set"} the agent limit to ${agents}: /autopilot runs up to ${agents} agents at once.`);
+    manifest.agents = agents;
+  }
   const pack = manifest.type ? loadPack(manifest.type) : null;
   const packs = projectPacks(manifest.type, manifest.language);
   p.log.info(`${shown}: Specpilot ${manifest.specpilot} → ${VERSION} (${pack ? pack.label : "no template"})`);
@@ -900,6 +941,7 @@ async function main(): Promise<void> {
       allowPositionals: true,
       options: {
         language: { type: "string" },
+        agents: { type: "string" },
         "no-template": { type: "boolean" },
         type: { type: "string" },
         stack: { type: "string" },

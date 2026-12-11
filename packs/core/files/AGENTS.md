@@ -45,7 +45,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **F · QA agent** | in `/verify-milestone` (and `/autopilot`'s milestone check) | Once per finished milestone, after the milestone verifier: uses the product like real users on phone and desktop, tries to break its QA flows, sorts what it finds (fixed in the run, your decision, later) and writes your short tour | Edit code, pass or fail a task, repeat the verifiers' checks |
 | **E · Autopilot** | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
 | **Status** | `/plan-status` | Read-only: where the plan stands, what's next, what waits for you | Change anything |
-| **QA** | `/qa M02/O01` · `/qa M02` | Walks you through manual QA in one sitting per objective (or milestone), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
+| **QA** | `/qa M02` · `/qa all` | Walks you through your tour, one sitting per milestone (or one objective when you ask), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
 Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, parallel runs).
@@ -66,11 +66,11 @@ Every milestone runs in one of two modes, written in its `MILESTONE.md` as `**Mo
 |---|---|---|
 | Structure | Milestone → tasks. Task files sit in the milestone folder | Milestone → objectives → tasks |
 | Task file | **Goal · Build · Done when** (3–8 checks) **· Needs · Notes** | Full spec: Context, Journey, Scope, 10 Decisions, ACs, interaction checklist, DoD, steps |
-| Statuses | `TODO` → `REVIEW` → `DONE`, plus `BLOCKED` | `TODO` → `REVIEW` → `QA` or `REWORK` → `DONE`, plus `BLOCKED` |
-| Independent verification | Only tasks marked **Verify: yes** (where a silent failure loses money, leads or data), plus one `/verify-milestone` before the launch task | Every task once, when it is built; then each objective as a whole (`/verify-objective`); then the milestone as a whole (`/verify-milestone`). A level never re-runs the one below |
+| Statuses | `TODO` → `REVIEW` → `DONE`, plus `BLOCKED` | `TODO` → `REVIEW` → `QA` (the milestone check, or its own verifier, passed) or `REWORK` → `DONE`, plus `BLOCKED` |
+| Independent verification | **The same in both modes:** every task passes the checks and its implementer's self-check; tasks marked **Verify: yes** get their own verifier when built; every milestone gets the milestone verifier, then the QA agent, and both again after their findings are fixed (§ 3, **Who verifies what**) | The same |
 | Failed check | `## Findings (round n)` is appended; the file stays `REVIEW` until reworked and re-verified | File renamed to `REWORK` |
-| Manual QA | Once per launch, on the preview URL and on real phones, listed in the launch task | One sitting per objective, once all its tasks are `QA`: `/qa M02/O01` walks through every task's `## Manual QA` steps |
-| QA agent | Once per milestone with user flows, after `/verify-milestone`'s verifier; then your short tour | The same |
+| QA agent | Once per milestone with user flows, after the milestone verifier | The same |
+| Manual QA | Your tour once per milestone (`/qa M02`), plus the phone QA list in the launch task | Your tour once per milestone (`/qa M02`); `/qa M02/O01` for one objective when you want it |
 | Locking | Editable until its launch task starts; you can change a task by asking | Locked on approval, append-only; `unlock M02` to edit |
 
 Why light exists: on the first project that used this system, the full process on a website (14 tasks, about 20 verifier agents, three verification levels) found two Minor issues. The cheap automated checks (`checks`, `ui-check`) found the real bugs. Full mode pays off when tasks share data and flows; on a website, it mostly costs time.
@@ -98,15 +98,16 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 ```
 /plan-milestone M01    objectives + tasks, questions per objective (★ + accept) → you: "approved" → 🔵 locked
    │  every prerequisite it needs is already ticked (Prepare)
-   ▼ for each task                  (or /autopilot M01: all of it, ready tasks in parallel)
-/implement T001        → .REVIEW.md   (or .BLOCKED.md: needs your decision)
-/verify-task T001      → .QA.md       no FAIL          (a task is verified once, here)
-                         .REWORK.md   any FAIL → /rework T001 → .REVIEW.md → /verify-task again
-   ▼ when all tasks of an objective are QA
-/qa M01/O01 (you)      one sitting for the objective → its tasks .DONE.md  ·  .REWORK.md on a failed step
-/verify-objective M01/O01    the objective as a whole → 🟣 Verified, or findings → tasks back to REWORK
-   ▼ when all objectives are 🟣
-/verify-milestone M01        the milestone as a whole → 🟣 Verified → your milestone QA + client approval → 🟢 Done
+   ▼ /autopilot M01: ready tasks in parallel
+per task               implement → checks + self-check → commit (.REVIEW.md)
+                       Verify: yes → /verify-task → .QA.md, or .REWORK.md → rework → verify again
+   ▼ when every task is built
+milestone check        /verify-milestone: the milestone verifier (every task without its own verifier, the
+                       end-to-end flows) → the QA agent (real usage, trying to break it)
+                       findings → rework in the same run → both again on what changed
+                       passed → tasks .QA.md, milestone 🟣 Verified
+   ▼
+/qa M01 (you)          your tour of the core flows → tasks .DONE.md → client approval → 🟢 Done
 ```
 
 **Light mode**
@@ -124,10 +125,14 @@ launch task            go live; its Done when holds the phone QA list → /qa M0
 ```
 
 - After two failed rework rounds, the rework agent stops and escalates to you.
-- **Autopilot** needs a clean working tree and runs on the working branch (**Project-specific notes** → Git: <`main`> until the first public release, then <`stage`>). It starts every task whose dependencies are done, in parallel: each in its own copy of the project when the project has a Worktree setup, otherwise in two alternating phases in the shared checkout (**Running agents in parallel** below). In full mode it treats a `QA` dependency as satisfied and commits `T001: <title>` when a task reaches `QA`; in light mode it commits when a task reaches `REVIEW` and, for Verify: yes tasks, passed verification. A blocker (credentials, a browser approval, a dashboard step, a decision) or a third rework round takes that task and the tasks that depend on it out of the run; the rest continues. It ends with the manual QA queue, grouped by objective.
+- **Autopilot** needs a clean working tree and runs on the working branch (**Project-specific notes** → Git: <`main`> until the first public release, then <`stage`>). It starts every task whose dependencies are done, in parallel: each in its own copy of the project when the project has a Worktree setup, otherwise in two alternating phases in the shared checkout (**Running agents in parallel** below). In both modes it commits `T001: <title>` when a task is built and its checks pass (a Verify: yes task once its verifier passed too), and treats a committed task as a satisfied dependency. When every task of a milestone is built, it runs the milestone check itself (`/verify-milestone`: the milestone verifier, then the QA agent) and reworks their findings in the same run. A blocker (credentials, a browser approval, a dashboard step, a decision) or a third rework round takes that task and the tasks that depend on it out of the run; the rest continues. It ends with your tour.
 - **Batch implement** (`/implement M02`) builds every task of the milestone in order, each in a fresh `implementer` subagent, treats `REVIEW` dependencies as satisfied for that run, verifies nothing and commits nothing. Use it when you want to review the whole milestone yourself afterwards.
-- **Every level is verified once.** `/verify-objective` checks the objective as a whole against its "Done when", and `/verify-milestone` checks the milestone as a whole against its own. Neither re-runs a task or an objective that already passed; they verify a level below only when it never was (a `.REVIEW.md` task, an objective not yet 🟣). For a second look at one task, run `/verify-task <ID>`.
-- **Manual QA is one sitting per objective** (`/qa M01/O01`), once all its tasks are `QA`, not one sitting per task. `/qa M01` takes everything in the milestone that waits.
+- **Who verifies what.** Every task passes the project's checks and its implementer's self-check with evidence before it's committed: that's the gate for every task. Independent verifiers cost time, so they go where they pay off:
+  - **A task's own verifier (Verify: yes),** right after it's built, when a silent failure there costs money, data, access or security (payments, sign-in and permissions, migrations, anything that deletes, outside services, legal or tax rules), or when **three or more later tasks build on it** (a schema task, a shared component): a mistake there spreads.
+  - **The milestone check,** when every task is built: the milestone verifier checks every task that had no verifier of its own and the milestone's end-to-end flows; then the QA agent uses it like real people and tries to break it. Their findings go back to the tasks as rework, and both run again on what changed.
+  - **Objectives** are verified only when you ask (`/verify-objective`). A passed task is verified again only when you ask (`/verify-task <ID>`).
+  - **The risk, and how it's held:** a task without its own verifier could be wrong in a way the checks don't catch, and others could build on it before the milestone check. That's why tasks others build on get Verify: yes, every task's criteria still have to pass its implementer's self-check with evidence, and the milestone check comes before any of it reaches you.
+- **Manual QA is your tour, once per milestone** (`/qa M01`): the core flows only a person can judge, after the QA agent has hammered the rest.
 - **Notes from the build.** What an implementer or a verifier notices outside its task is neither fixed nor lost. `/autopilot` writes it into the milestone's `NOTES.md`, one row per note, and proposes for each: **Fix now**, **Your decision**, **Later** or **No action**. You confirm or change the sorting in the objective's `/qa` sitting. A confirmed Fix now becomes an appended task (`/plan-milestone <M>`). The run never waits for the sorting, and a milestone isn't 🟢 Done while a confirmed Fix now has no `DONE` task.
 - `/verify-milestone` can run at any time. It reports what works, what doesn't, and what isn't according to plan.
 - **The whole project in one run** (`/autopilot all`, after `/plan-milestone all`): independent milestones at the same time, dependent ones after the milestones they use (**Milestones in parallel** below). Before each one, autopilot checks its tasks against what the earlier milestones really built (small differences go into `MILESTONE.md` § Plan check, anything that changes scope stops the run); after each one, the milestone check. Your manual QA is collected for the end, or after each milestone when `PLAN.md` says `**QA:** after each milestone`.
@@ -146,8 +151,8 @@ Every account, credential, CLI or MCP login, dashboard or DNS step, content inpu
 
 `/autopilot` always runs in parallel: every task whose dependencies are done is started, up to the **parallel limit**. How the agents are kept apart depends on the project (`parallel-runs` skill):
 
-- **Separate copies**, when the Project-specific notes have a **Worktree setup**. Every task is built in its own copy of the project: a git worktree at `.claude/worktrees/<task ID>/` on the branch `task/<task ID>`, created from the working branch. The task is checked and verified in its copy the moment it is built. A task that passed **lands**: its copy is brought up to date with the working branch, checked again if code came in, and added to the working branch as one commit; then the copy and its branch are removed. Tasks land one at a time, so the working branch only ever holds verified work and no task is built on unverified code. A blocked or escalated task keeps its copy and its branch, and `git worktree list` shows what is in flight. Parallel limit: 8 tasks in flight.
-- **Shared checkout**, when there is no Worktree setup. All agents work in the one tree, in alternating phases: implementers and reworkers build together, then the shared checks run once on the quiet tree and the verifiers run together. Two tasks stay out of the same phase when they may edit the same file, and each task is committed from the files its reports list. Parallel limit: 4 implementers and reworkers.
+- **Separate copies**, when the Project-specific notes have a **Worktree setup**. Every task is built in its own copy of the project: a git worktree at `.claude/worktrees/<task ID>/` on the branch `task/<task ID>`, created from the working branch. The task is checked and verified in its copy the moment it is built. A task that passed **lands**: its copy is brought up to date with the working branch, checked again if code came in, and added to the working branch as one commit; then the copy and its branch are removed. Tasks land one at a time, so the working branch only ever holds verified work and no task is built on unverified code. A blocked or escalated task keeps its copy and its branch, and `git worktree list` shows what is in flight. Parallel limit: the project's agent limit (`.specpilot/manifest.json` → `agents`, chosen when the project was set up; change it with `npx create-specpilot update --agents <n>`), 10 by default.
+- **Shared checkout**, when there is no Worktree setup. All agents work in the one tree, in alternating phases: implementers and reworkers build together, then the shared checks run once on the quiet tree and the verifiers run together. Two tasks stay out of the same phase when they may edit the same file, and each task is committed from the files its reports list. Parallel limit: at most 4 implementers and reworkers, or the agent limit if it is lower.
 
 In both, only one task at a time changes the database schema, tests that use an outside system stay out of the checks (below), and the Project-specific notes can set another parallel limit. By hand and in batch `/implement`, one task at a time stays the default unless you ask for more.
 
@@ -200,7 +205,7 @@ docs/plan/
 |-------|----------|--------|
 | Plan (`PLAN.md`) | 🟡 Draft → 🔵 Approved | A1; you type `approved` |
 | Milestone | 🟡 Draft → 🔵 Approved (locked in full mode) → 🟣 Verified → 🟢 Done | A2 on your `approved` · `/verify-milestone` · you |
-| Objective | ⚪ Planned → 🟣 Verified / 🔴 Needs work | A2 · `/verify-objective` / `/verify-milestone` |
+| Objective | ⚪ Planned (→ 🟣 Verified / 🔴 Needs work only when you run `/verify-objective`) | A2 · `/verify-objective` |
 | Task (file suffix) | See **Process modes** | The agent or person who did the step |
 
 **Locked milestones (full mode):** once 🔵 Approved, a milestone's tasks, criteria and decisions are never edited, only appended (new tasks, new AC IDs). Only your `unlock M02` returns it to 🟡 Draft. Light milestones stay editable until their launch task starts.
@@ -292,7 +297,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 **Parallel work** (fill in once M01 has made the project runnable; until then `/autopilot` uses the shared checkout)
 
 - **Worktree setup**, run inside a new copy: <install command; link the env files from the main checkout without reading them; any code generation the type check needs>.
-- **Parallel limit:** <8> tasks in flight with separate copies, <4> implementers and reworkers in a shared checkout.
+- **Parallel limit:** the agent limit in `.specpilot/manifest.json` (`npx create-specpilot update --agents <n>` changes it); a lower number here wins, for example while the machine is shared.
 - **Ports:** the main checkout keeps <3000>. Slot `n` runs its app on <3000 + n>.
 - **What every copy shares:** <the local database, test users, sandbox accounts>.
 

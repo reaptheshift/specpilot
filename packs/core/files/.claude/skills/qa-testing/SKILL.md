@@ -17,6 +17,20 @@ Its goal is to take load off the owner: everything a machine can try, it tries f
 - **Evidence, not opinion.** Every finding has steps to reproduce, what happened, what should happen, and a screenshot, output or recording.
 - **Never fix anything.** Report; the run fixes.
 
+## Follow the whole chain
+
+A message on screen saying "done" proves nothing. For every flow, check what really happened in each system it touches, the way a careful person would, then continue the flow from there. For example, **reset password**:
+
+1. In the browser: open the sign-in page, choose "forgot password", enter a test user's email. A success message appears.
+2. **The email:** find it where the stack catches mail (Supabase's local stack shows every auth email in its own mail page and API; an email provider's test mode and its API or MCP for the app's own emails). Check it was sent once, to the right address, with the right sender, subject and language, and that the link points at this app and this environment.
+3. **The link:** open it. It leads to the reset page; a second use, or a use after it expired, fails with a clear message.
+4. Set a new password, sign out, sign in with the new one; the old one no longer works.
+5. **The database:** the user's row changed as expected, nothing else did, and no session from before the reset is still valid.
+
+The same for every flow that crosses systems: sign-up (the row, the profile, the confirmation email, the welcome email), payments (the provider's test-mode record, the order row, the receipt email, the webhook delivered once), uploads (the stored file and its access rules), invitations, notifications.
+
+Where to look: the **local** database (SQL through the project's own tools, or the Supabase MCP when it points at the local stack), the local mail catcher, and providers' **test modes** behind the outside-system switch (Tech.md § Checks). Never production, never a real inbox or a real card: those are the owner's tour.
+
 ## Scenarios by kind
 
 Use the sections for the product's interfaces (Tech.md § How changes are proven). Adapt them to the flow; skip what can't apply.
