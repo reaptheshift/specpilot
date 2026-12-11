@@ -1,6 +1,6 @@
 {
   "name": "create-specpilot",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Spec-driven agentic development: a team of Claude Code agents that talks your idea through, plans it with you, then builds, checks and tries to break it. Next.js + Supabase template, or any stack.",
   "keywords": [
     "spec-driven-agentic-development",

@@ -2,7 +2,9 @@
 
 What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.4.0 · 2026-12-11
+
+**Smoother from the first question to the first build: readable questions, keys in the right file, the first milestone built in parallel, and agents you can watch at work.**
 
 - **Questions that are easier to read:** during `/plan-project`, each intake question is now a bold line with at most two sub-questions as bullets and the example answer on its own line, instead of a paragraph. Questions in the rounds keep their setup to one sentence, with any longer explanation after the options. The "Here's what I understood" playback uses short bullets instead of tables.
 - **Keys in the right file:** when `/plan-project` asks for keys, it says to copy `.env.example` to `.env.local` and put the values there. If real values end up in `.env.example`, it stops, tells you to move them to `.env.local` and rotate the secrets, and keeps the file out of every commit until it holds names only.
@@ -15,6 +17,7 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 - **The first milestone builds in parallel:** right after the starter app, `/plan-project` installs the UI check and writes how each task gets its own copy of the project. From the first task of M01, tasks run in their own copies, prove their pages with the real UI check (no improvised stand-ins), and appear in the live view.
 - **Staging shows verified work only:** after a milestone passes its check, `/verify-milestone` deploys it to staging itself and puts the address at the top of your tour. Tasks no longer deploy half-built work, and there's no separate "final deploy" task.
 - **Your tour is only for you:** commands like deploys and log checks are run by the agents, and the tour keeps what needs a person: looking, a real phone, a real inbox, a decision.
+- **A staging deploy must show the app:** a deploy now counts only when the deployment lists the app's routes or a page answers with the app's content; "Ready" alone is reported as unproven. Projects on Vercel get a `vercel.json` that sets the framework to Next.js before the first deploy, so a project created from the command line no longer publishes an empty site that answers 404 everywhere.
 - **Shorter build notes:** `NOTES.md` only lists what needs work or your decision; harmless remarks stay in the task reports.
 
 ## 0.3.0 · 2026-12-11

@@ -29,6 +29,7 @@ A change is proven, never assumed. Reading the code is not evidence. Every chang
 | API or service | Integration tests against the running service; recorded requests and responses | Test output |
 | Hardware input (camera, microphone, sensors) | A recorded input as a fixture (a short video, an audio clip, a sensor log) fed in place of the device | Test output on the fixtures. The live device is rung 3 |
 | Email, payments, other outside services | Their test or sandbox mode, behind the outside-system switch (`AGENTS.md` § 3) | The test system's response or log |
+| A deploy (preview, staging) | The deployed app answering with its own content: a page fetched past the host's login (for Vercel, its Protection Bypass for Automation, when the owner has set one up), or at least the deployment's build output listing the app's routes. "Ready" and a redirect to the host's login prove nothing about the app | The fetched page or the output list |
 
 Tools change: check the current tool and how it's used on the web before setting one up (`AGENTS.md` § 8).
 

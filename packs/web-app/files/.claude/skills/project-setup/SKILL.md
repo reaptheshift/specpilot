@@ -169,6 +169,8 @@ Do **not** rely on Supabase Pro branching. Use **three** environments:
 
 If `supabase start` fails because another project's local Supabase holds the default ports (54321–54327), move every port in this project's Supabase config (`supabase/config.toml` or `config.jsonc`) to its own range, for example 55321–55329, and leave the other project running.
 
+**Hosting on Vercel:** when the Vercel project is created from the CLI, commit a `vercel.json` with `{ "framework": "nextjs" }` before the first deploy. A project created without it can get the "Other" preset, which builds the app but publishes only `public/`, so every address answers 404. A deploy counts only when a page answers with the app's content, not when it shows Ready (`proof-ladder` skill, **A deploy**).
+
 Create two cloud projects (staging + production). Wire distinct URL/anon/service keys per host env. Migrations: local → staging → production—never production first. See `server` + `backend-placement` rules.
 
 ## 9. Output
