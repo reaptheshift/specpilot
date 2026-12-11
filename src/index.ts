@@ -468,12 +468,9 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
 async function addToExisting(args: Args, target: string, interactive: boolean, language: Language): Promise<void> {
   await checkTools(false, interactive);
   const shown = relative(process.cwd(), target) || ".";
+  // Said up front, not asked: the one confirmation comes after the summary ("Add it?").
   if (interactive) {
-    const go = await ask(
-      p.confirm({ message: `${shown === "." ? "This folder" : shown} already has files. Add Specpilot to this existing project?` }),
-      "Cancelled. Nothing changed.",
-    );
-    if (!go) fail("Nothing changed. To start a new project, give a new folder name: npx create-specpilot@latest my-app");
+    p.log.info(`${shown === "." ? "This folder" : shown} already has files, so Specpilot is added to it as an existing project. ${pc.dim("(For a new project instead, give a new folder's name.)")}`);
   }
 
   const template = await chooseTemplate(args, interactive, "existing");
