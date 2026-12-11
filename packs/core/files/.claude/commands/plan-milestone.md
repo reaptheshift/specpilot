@@ -76,6 +76,8 @@ Use the `discovery-questions` format: 4 options, one ★, reply `1: a`, `custom 
 
   I can reply `accept` for this objective, or `accept all` to take ★ for every remaining objective. Stop after each message and wait.
 
+**Options that depend on each other.** When an option only works together with a certain answer to another question, say so in the option ("works with 2(a) only"). When my answers still conflict, don't settle it yourself: ask one short follow-up with a ★ that keeps as much of both answers as possible, then write the files.
+
 ### Decision checklist (full mode: every task answers each one, or says n/a; light mode: think them through and write the non-obvious ones under Build or Notes)
 
 1. **Approach:** how it's built within the stack (page / component / island / server endpoint / lib function).
@@ -250,14 +252,14 @@ If a task fails, keep asking or tell me what's missing. Don't save a task that i
 
 ## 6. Present and approve
 
-Present the tasks (ID · title · depends on · Verify, or grouped by objective), the build order (the graph, the widest wave, and the longest chain with what each of its links uses), your assumptions, and any proposed doc changes (applied only after I confirm). Then tell me:
+Present the tasks (ID · title · depends on · Verify, or grouped by objective; in chat, a table of short cells: the title in a few words, dependencies as IDs only, their reasons in the files and the build order), the build order (the graph, the widest wave, and the longest chain with what each of its links uses), your assumptions, and any proposed doc changes (applied only after I confirm). Then tell me:
 
 > Review `docs/plan/<milestone folder>/` (with `all`: every milestone folder; the plan viewer, `node .claude/tooling/plan-view/server.mjs`, draws each milestone's build order). Edit anything, then type `approved`.
 
 When I type `approved`:
 - set `MILESTONE.md` and its row in `PLAN.md` to **🔵 Approved** (full mode: **🔵 Approved (locked)**),
 - record `Approved at: <git rev-parse HEAD>, <date>` in `MILESTONE.md`,
-- list this milestone's items that are still unticked in `docs/plan/PREREQUISITES.md` (new ones its tasks added, or items I started without), Start-now items first, in one message, and say that `/implement` and `/autopilot` wait for them (AGENTS.md § 3),
-- commit the milestone's plan files: `<M>: plan approved` (approving is asking you to commit them; with `all`, one commit `Milestones planned`).
+- commit the milestone's plan files: `<M>: plan approved` (approving is asking you to commit them; with `all`, one commit `Milestones planned`),
+- then provide this milestone's unticked items in `docs/plan/PREREQUISITES.md` (new ones its tasks added, or items I started without) **here, in this session**: follow the `prerequisites` skill's **Prepare step**. Do your part first (start a local service, link a CLI, write MCP configuration), give me only what's left for me, check each item and tick it, and commit the ticks. `/implement` and `/autopilot` wait for them (AGENTS.md § 3). Send me to `/plan-project` only for an item that needs Claude Code restarted.
 
-Next step: provide any unticked prerequisites with `/plan-project` (it resumes at Prepare and checks each one), then `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`. Say that `/autopilot` asks first whether I want to watch the run in the live view, where the agents appear at their tasks.
+Next step: `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`. Say that `/autopilot` asks first whether I want to watch the run in the live view, where the agents appear at their tasks.

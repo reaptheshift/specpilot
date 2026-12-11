@@ -54,6 +54,7 @@ Diagrams are Mermaid (12.4.1), themed to the page in light and dark (`prefers-co
 | `T<3 digits>_<slug>.<STATUS>.md` | tasks: title (first `# ` line), status (file suffix), `**Depends on:**`, whether item 10 `Touches` mentions a migration (`schemaChange`), the task's `kind` (below), and whether it has a `## QA findings` section (`qaFindings`) |
 | `.evidence/*/<milestone>/qa/` | the QA agent's work on a milestone, per milestone as `qa` (see **The QA agent** below) |
 | `git worktree list --porcelain` | tasks in flight: a worktree on `task/<ID>` is that task's copy; its status is the suffix of its task file inside the copy |
+| `.evidence/agents.json` | agents in the shared checkout, written by `/autopilot`: `{ "agents": [{ "task": "T004", "role": "implementer" }] }`, roles `implementer`, `verifier`, `reworker`. Ignored after 3 hours without a change; a task's own copy wins |
 | `git rev-parse`, `git log -15` | current branch and last commits |
 | `assets/*.glb` | figure models (see below) |
 
@@ -163,7 +164,7 @@ The models are made separately: a character image, turned into a textured mesh, 
 
 ## Limits
 
-- Workers are shown only for tasks with their own copy (worktree mode). In the shared-checkout fallback there is no reliable signal of who is working, so tasks only get their status colour.
+- In the shared checkout, workers come from `.evidence/agents.json`, which `/autopilot` keeps up to date. A run by hand (`/implement`) doesn't write it, so its tasks only get their status colour.
 - Plans are expected to be small (tens of tasks per milestone). The rock fragments are instanced per task, chips share one instanced mesh and all sparks and motes one capped point cloud (900); removed figures, rigs and their skeletons are disposed.
 - The first view in Live frames the work but can still be wide when a lane stacks tasks; Follow or zoom in to watch a worker.
 - The follow camera switches to a newly summoned worker only when the current worker's moment ends, so a summon far from the current shot can be reached late.

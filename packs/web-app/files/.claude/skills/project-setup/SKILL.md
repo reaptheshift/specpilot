@@ -167,6 +167,8 @@ Do **not** rely on Supabase Pro branching. Use **three** environments:
 | **Staging**    | Separate **cloud** Supabase project |
 | **Production** | Separate **cloud** Supabase project |
 
+If `supabase start` fails because another project's local Supabase holds the default ports (54321–54327), move every port in this project's Supabase config (`supabase/config.toml` or `config.jsonc`) to its own range, for example 55321–55329, and leave the other project running.
+
 Create two cloud projects (staging + production). Wire distinct URL/anon/service keys per host env. Migrations: local → staging → production—never production first. See `server` + `backend-placement` rules.
 
 ## 9. Output

@@ -6,7 +6,10 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 
 - **Questions that are easier to read:** during `/plan-project`, each intake question is now a bold line with at most two sub-questions as bullets and the example answer on its own line, instead of a paragraph. Questions in the rounds keep their setup to one sentence, with any longer explanation after the options. The "Here's what I understood" playback uses short bullets instead of tables.
 - **Keys in the right file:** when `/plan-project` asks for keys, it says to copy `.env.example` to `.env.local` and put the values there. If real values end up in `.env.example`, it stops, tells you to move them to `.env.local` and rotate the secrets, and keeps the file out of every commit until it holds names only.
-- **Watch the build:** `/autopilot` now asks before the first task whether you want to watch the run in the live view. If you say yes, it starts the viewer itself and gives you the address.
+- **Watch the build:** `/autopilot` now asks before the first task whether you want to watch the run in the live view. If you say yes, it starts the viewer itself and gives you the address. The agents now appear at their tasks in every run, also in the first milestone, which builds without separate copies.
+- **Prerequisites in the same session:** after you approve a milestone, `/plan-milestone` provides its new prerequisites right there (it starts local services itself and asks you only for what's yours), instead of sending you to `/plan-project`.
+- **Conflicting answers get a question:** when two of your answers in `/plan-milestone` don't fit together, it asks one short follow-up instead of settling it for you.
+- **Port clashes:** when another project's local Supabase holds the default ports, the project moves to its own ports; the other project is never stopped.
 - **One restart, at the end:** a new MCP connection (like Supabase's) is now the last step of Prepare, after every other item is done, with the restart, the sign-in and the next command in a short block of their own.
 
 ## 0.3.0 · 2026-12-11

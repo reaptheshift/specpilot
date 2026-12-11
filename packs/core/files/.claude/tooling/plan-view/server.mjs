@@ -27,6 +27,10 @@ const ROLE_BY_COPY_STATUS = {
   DONE: "landing",
   BLOCKED: "blocked",
 };
+// In the shared checkout /autopilot writes who works where to this file (.evidence/ is gitignored).
+const SHARED_AGENTS_FILE = path.join(".evidence", "agents.json");
+const SHARED_AGENT_ROLES = ["implementer", "verifier", "reworker"];
+const SHARED_AGENTS_STALE_MS = 3 * 60 * 60 * 1000;
 
 const STATIC_FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
@@ -443,6 +447,39 @@ async function readTasksInFlight(root, warnings) {
   return inFlight;
 }
 
+// Agents at work in the shared checkout, where tasks have no copy of their own. A file left behind by
+// a run that stopped is ignored once it is stale.
+async function readSharedAgents(root, warnings) {
+  const filePath = path.join(root, SHARED_AGENTS_FILE);
+  const text = await readTextOrNull(filePath);
+  if (text === null) return [];
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch {
+    return [];
+  }
+  if (Date.now() - info.mtimeMs > SHARED_AGENTS_STALE_MS) return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    warnings.push(`${SHARED_AGENTS_FILE}: not valid JSON (${error.message})`);
+    return [];
+  }
+  const agents = Array.isArray(parsed?.agents) ? parsed.agents : [];
+  const inFlight = [];
+  for (const agent of agents) {
+    const taskId = typeof agent?.task === "string" ? agent.task : null;
+    if (!taskId || !/^T\d{3,}$/.test(taskId) || !SHARED_AGENT_ROLES.includes(agent.role)) {
+      warnings.push(`${SHARED_AGENTS_FILE}: skipped an entry without a task ID and a role (${SHARED_AGENT_ROLES.join(", ")})`);
+      continue;
+    }
+    inFlight.push({ taskId, branch: "shared checkout", worktreePath: null, copyStatus: null, role: agent.role });
+  }
+  return inFlight;
+}
+
 async function readGitSummary(root, warnings) {
   const summary = { branch: null, commits: [] };
   try {
@@ -630,6 +667,13 @@ async function listAssets() {
     .map((entry) => entry.name);
 }
 
+// Tasks in their own copies, plus the agents the shared checkout reports; a task's own copy wins.
+async function readAllInFlight(root, warnings) {
+  const [copies, shared] = await Promise.all([readTasksInFlight(root, warnings), readSharedAgents(root, warnings)]);
+  const taken = new Set(copies.map((copy) => copy.taskId));
+  return [...copies, ...shared.filter((agent) => !taken.has(agent.taskId))];
+}
+
 // `example` serves the plan shipped in example/: git is not asked, because that folder sits inside
 // whatever repository the tool was installed in.
 export async function buildState(root, { example = false } = {}) {
@@ -637,7 +681,7 @@ export async function buildState(root, { example = false } = {}) {
   const { plan, milestones } = await readPlan(root, warnings);
   const [gitSummary, inFlight, assets] = await Promise.all([
     example ? { branch: null, commits: [] } : readGitSummary(root, warnings),
-    example ? [] : readTasksInFlight(root, warnings),
+    example ? [] : readAllInFlight(root, warnings),
     listAssets(),
   ]);
 
@@ -659,7 +703,7 @@ export async function buildState(root, { example = false } = {}) {
       continue;
     }
     copy.milestone = task.milestone;
-    task.status = copy.copyStatus;
+    if (copy.copyStatus) task.status = copy.copyStatus;
     task.inFlight = { branch: copy.branch, worktreePath: copy.worktreePath, role: copy.role };
   }
 
