@@ -40,6 +40,10 @@ Working notes (2026-12-11), from a discussion with the owner. Not shipped (`note
 
 Open: run step 5 inside `/plan-project` at approval or as its own command (`/setup-project` exists in the template for refresh and repair); whether setup supports a workspace layout from the start or only after a real project needs it.
 
+## Open: code review by a person (owner, 2026-12-11)
+
+The research's most-cited gap: nobody reads the code itself. Some owners want to (the owner does, sometimes), some can't. Ideas, not decided: when a milestone's check has passed, prepare a code review in the Claude session (the files that changed per task, the riskiest changes first, what each does, with links), or an optional review agent per milestone that writes it. To design later.
+
 ## Built (2026-12-11, uncommitted)
 
 - CLI: `create-specpilot setup` builds the template's starter app after approval; create installs the workflow, skills and the Next.js MCP only. Tests updated; `pnpm test` and `pnpm test:e2e` pass.

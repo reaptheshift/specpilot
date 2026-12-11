@@ -23,6 +23,7 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 
 ## 2. While implementing
 
+- **Tests from the criteria, first.** Before writing the code, write a test for every criterion a test can prove (full: each AC; light: each Done-when item), named after it (`AC3: a card can't be moved to another board`), from the criterion's wording and its negative sibling, not from the code you're about to write. Run them and see them fail. Then write the code until they pass. A test written after the code tends to confirm what the code does instead of what was promised. Criteria only the proof tools or a person can check stay with those.
 - Keep the work scoped to this task. Follow its Decisions (full) or Build and Notes (light), and the coding conventions in `docs/constitution/Tech.md`. In full mode stay inside "Touches".
 - Keep the accepted requirements intact. If implementation reveals a product decision or an architectural conflict, explain it before changing the agreement: stop, describe the conflict and the options, and wait for my answer.
 - **Do all setup yourself:** installs, configuration, wiring, env variables in the env example file. Only ask me for credentials or decisions, never to run a command.
@@ -48,7 +49,7 @@ Append this section to the task file. Don't tick boxes in the spec sections; the
 **Base revision:** <sha> (+ pre-existing uncommitted changes: <none | list>)
 
 ### Criteria self-check
-- AC1 / Done when 1 — done | not done | manual — <how you checked it, with the evidence>
+- AC1 / Done when 1 — done | not done | manual — <how you checked it, with the evidence; the test that covers it, and that it failed before the code>
 
 ### Files changed
 - <every path you created, changed, renamed or deleted, one per line; a parallel run is committed from this list>

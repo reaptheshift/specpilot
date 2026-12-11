@@ -160,6 +160,8 @@ In both, only one task at a time changes the database schema, tests that use an 
 
 **Speed is decided in the plan.** Milestones, objectives and task numbers are how people read the plan; the build follows only the tasks' dependencies. A task starts when its own dependencies are done, also while an earlier objective is still being built. So `/plan-milestone` writes a dependency only for something the task uses and names it (`T021 (the order's closed state)`), points at tasks and not at whole objectives, puts the schema changes several tasks need into one early task, and draws the **build order** in `MILESTONE.md` as a graph: a box per task, an arrow for everything one task uses from another, grouped into the waves that run together. `/autopilot` works the build order out again from the task files at the start of a run, and ends its report with the run's shape (build phases, most agents at once, what waited only because of a shared file or a schema change), so the next milestone can be planned tighter.
 
+**More agents cost more, not proportionally faster.** Every agent in flight uses your Claude usage as a full session does, and a milestone is only as wide as its widest wave: agents beyond that wait. `/autopilot` reports after each run whether the agent limit mattered, so it can be lowered where it only cost usage.
+
 **What limits the number of agents:** the machine (every task in flight runs the type check, the tests and a build of its own), whatever all copies share (one local database, one test account, an outside test system), the landing step (one task at a time) and the account's usage limit. In a shared checkout also the build lock: builds, servers and the UI check take turns. Raise the parallel limit only after a run showed that agents weren't waiting on each other or on the machine.
 
 **Tests that use an outside system.** A test that talks to a system every agent shares and nobody can reset (a payment or tax test system, an email provider, any third-party API) is not part of "all checks pass". It runs only behind a switch named in `docs/constitution/Tech.md` § Checks, one run at a time under the `outside-system` lock, and only where a task's criteria need it: once by the implementer for its self-check and once by the verifier for evidence. Planners say which tasks need one.
@@ -234,7 +236,8 @@ Planners write criteria (full: `AC1…`; light: the **Done when** checks) by the
 
 A task is `DONE` only when all of these hold, plus its objective's DoD (full mode) and its own items:
 
-- Every criterion is PASS with evidence, or manual and confirmed in manual QA.
+- Every criterion is PASS with evidence, or manual and confirmed in manual QA. Each criterion a test can prove has a test named after it, written from the criterion before the code.
+- The docs say what the code does: a change to features, stack, structure, data or a shared contract is written into PRD, Tech, DB or the project rules in the same task (checked again at the milestone check).
 - All checks in [docs/constitution/Tech.md § Checks](docs/constitution/Tech.md#checks) pass.
 - **What a user sees or uses** is proven at the highest rung [docs/constitution/Tech.md § How changes are proven](docs/constitution/Tech.md#how-changes-are-proven) gives for it (`proof-ladder` skill): for web pages, the UI check passes at the core breakpoint set with no Blocker/Major findings. The interaction checklist (full) or the Done-when list (light) is walked through, and UI follows the `design-quality` rules.
 - Only in-scope changes, following the coding conventions in [docs/constitution/Tech.md](docs/constitution/Tech.md#3-coding-conventions) and the task's Decisions or Notes.

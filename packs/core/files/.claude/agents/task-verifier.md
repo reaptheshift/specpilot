@@ -35,7 +35,7 @@ Also FAIL:
 - changes outside the task's scope (full mode: its "Touches" list). In a parallel run, a file that another task in the tree lists is that task's, not a scope breach; a changed file that no task lists goes under OUT OF PLAN,
 - a failing shared check caused by this task. A failure that sits only in another task's files belongs to that task: name it under OUT OF PLAN and don't fail this task for it,
 - violations of the coding conventions in `docs/constitution/Tech.md`,
-- tests that only mirror the implementation instead of checking the behavior in the criterion,
+- tests that only mirror the implementation instead of checking the behavior in the criterion (each testable criterion needs a test named after it that checks the criterion's wording and its negative sibling; one that only restates the code's own logic doesn't count),
 - a Decision (full) or Build/Notes instruction (light) that the code doesn't follow,
 - for UI tasks, a clear breach of the `design-quality` rules (Minor unless a criterion covers it).
 
