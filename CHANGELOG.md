@@ -2,9 +2,9 @@
 
 What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.5.0 · 2026-12-11
 
-**Settle everything while planning, then build without questions.**
+**Settle everything while planning, then build without questions: step-by-step guides for your setup steps, staging that gets the database too, and parallel builds that no longer trip over each other.**
 
 - **Step-by-step guides for what only you can do:** a setup step with more than a couple of clicks (a dashboard, DNS, a hook) gets its own guide in `docs/plan/guides/`: what it is and why (and what was not chosen), which project to open, each click with its exact label and what's already selected, the warnings you'll see, and how to tell it worked. The agent walks you through it one part at a time.
 - **No questions once `/autopilot` starts:** it checks everything first (the plan's approval, prerequisites, permissions) and puts whatever needs you into one message. It opens the live view without asking. Run with no scope, it takes the next milestone; a plan that's written but not approved yet is approved there with one question.
