@@ -6,13 +6,25 @@ The first conversation. The owner is the expert on their business, their users a
 
 1. **The description.** Save the owner's first description word for word to `docs/discovery/description.md`, with the date. If there's none yet, ask for one in a single open question ("Tell me about the project in your own words: what is it, who is it for, and why now?") and stop.
 2. **Follow-ups**, a few at a time, until the checklist below is complete:
-   - **3–5 questions per message**, the most important first. Each one in plain words, with an example answer in brackets so nobody faces a blank page: "Who pays for this, and how? (for example: salons pay a monthly fee, clients book for free)".
+   - **3–5 questions per message**, the most important first. Each one in plain words, with an example answer so nobody faces a blank page.
+   - **Easy to scan**, laid out like this, with a blank line between questions:
+
+     ```markdown
+     **1. Who pays for this, and how?**
+     You said salons would use it every day; it's not clear who the customer is.
+     - Do salons pay, clients, or both?
+     - Once, monthly, or per booking?
+
+     _For example: "Salons pay a monthly fee, clients book for free."_
+     ```
+
+     The question in bold on its own line. At most one sentence of context. At most two sub-questions, as bullets; if there are more, it's two questions. The example on its own line, in italics. Never a paragraph with the questions inside it.
    - Build on what they said: quote their words back, ask about what they mentioned first or more than once, follow up on anything surprising.
    - A vague answer gets one more open follow-up on that point. If it stays vague, offer 2–3 short options as a fallback ("is it closer to…?").
    - "I don't know" is a valid answer: note it as open. The rounds bring it back later with a ★.
    - They can paste documents, links, screenshots or an existing site: read them and ask only what they don't answer.
    - Usually 2–4 messages. Stop asking when the checklist is complete, not after a fixed number.
-3. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. When they confirm, save `docs/discovery/brief.md`.
+3. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. In the message, a heading per section and short bullets; no tables (a terminal breaks tables with long cells into stacked blocks). The saved brief keeps its table. When they confirm, save `docs/discovery/brief.md`.
 
 ## The checklist
 

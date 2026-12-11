@@ -53,9 +53,20 @@ After the plan is approved and the starter project is set up, `/plan-project` wa
 
 1. **Start now** items first, the same day: they wait on someone else.
 2. Then in plan order. For each item: say what to do in one or two lines, with the official link, and what to send back ("done", or where the value now is). **The owner puts secret values into env files themselves**; agents never write or read them (AGENTS.md § 9). Agents add the names to the env example file.
+   - **Name the file every time:** "copy `.env.example` to `.env.local` and put the values there; `.env.example` keeps names only, because it's committed" (use the project's file names from Tech.md).
+   - **Values in the example file.** Agents may read the env example file. If it holds a real value (a key, a password, a URL with credentials), stop that item and tell the owner plainly: the example file is committed and is only a list of names; create `.env.local` now and move the values there; and rotate every secret that was in it, because it has been in a tracked file and in this session. Keep the example file out of every commit until it holds names only, then put the empty names back.
 3. **The agent does its part** once the owner has done theirs: writes MCP configuration (`.mcp.json`) for a server the owner signed up for, links a CLI after the owner logs in, starts a local service (the template's `project-setup` skill says how for its stack).
 4. **Check each item** with its **Agent checks it with** command; tick it only when the check passes or the owner confirms (a "you confirm" item). Never print a secret.
-5. An item that needs a restart of Claude Code (a new MCP server) is checked after the restart: `/plan-project` resumes at Prepare.
+5. **One restart, at the end.** An item that needs a restart of Claude Code (a new MCP server) is checked after the restart: `/plan-project` resumes at Prepare. Collect and check every other item first, write the configuration of every new MCP server, and only then ask for the restart, once for all of them. End the message with it as its own short block:
+
+   ```markdown
+   **Last step: restart Claude Code** (it loads the new connection to <server>)
+   1. Quit Claude Code and open it again in this folder.
+   2. Run `/mcp`, choose <server>, and sign in in the browser.
+   3. Run `/plan-project`: it checks the connection, ticks <item> and moves on to how the tasks are planned.
+   ```
+
+   Never ask for the restart in the middle of the list, next to items still to do.
 
 Building starts when every item is ticked. The owner may decide to start without an item that only a later milestone needs (a store review, a production plan): record it on the item as `Started without, <date>: needed before <Mxx>`, and `/autopilot` stops before that milestone if it's still unticked.
 

@@ -57,6 +57,8 @@ A product with several kinds of surfaces (a web dashboard and a mobile app) read
 
 Present all questions of a round in **one message**, as text (not AskUserQuestion, which fits only 4 questions per dialog). Every question has **4 lettered options**, short (≤ 8 words) and mutually exclusive, and **exactly one ★ recommended option** with its reason in a few words.
 
+Keep each question scannable: the question in bold on its own line, one question only, at most one sentence of context before the options. A longer explanation (a trade-off, a cost, what a term means) goes after the options as a short `Why it matters:` line. A blank line between questions.
+
 ```markdown
 # Discovery — Round 1 of 2 (30 questions)
 

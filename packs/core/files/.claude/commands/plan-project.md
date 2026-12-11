@@ -164,7 +164,7 @@ Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**
 
 ## 8. Prepare
 
-Follow the `prerequisites` skill, **The Prepare step**: every item, for every milestone, Start-now items first. I provide, you do your part and check each one, and tick it when the check passes. When an item needs Claude Code restarted (a new MCP server), tell me, and resume here after the restart. Building starts only when everything is ticked, unless I decide to start without an item a later milestone needs. Commit the ticks: `Prerequisites provided`.
+Follow the `prerequisites` skill, **The Prepare step**: every item, for every milestone, Start-now items first. I provide, you do your part and check each one, and tick it when the check passes. When an item needs Claude Code restarted (a new MCP server), finish every other item first and ask for one restart at the end, as the skill shows; resume here after it. Building starts only when everything is ticked, unless I decide to start without an item a later milestone needs. Commit the ticks: `Prerequisites provided`.
 
 ## 9. How to plan the tasks
 
