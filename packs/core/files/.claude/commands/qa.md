@@ -21,7 +21,7 @@ Read the milestone's `**Mode:**` (missing → full).
 
 Group the steps by task, numbered `T015.1, T015.2, …`, in the order a person walks through the feature. A step that two tasks share is listed once, under the first, and counts for both.
 
-If there's nothing to check by hand, say so and ask whether I want to mark the tasks `DONE` anyway.
+**Tasks with nothing for me to check** (every criterion proven by its verifier or the milestone check, no manual step, no open finding) are marked `DONE` in this sitting without asking: list them with what proved them, and record `**Result:** PASS · proven by the checks, no manual step`. If the whole sitting has nothing to check by hand, record that, sort the notes and finish; don't ask me to confirm each task.
 
 ## 2. Walk me through it
 
@@ -55,7 +55,7 @@ If the milestone folder has a `NOTES.md`, show me its rows that have nothing und
 
 I answer `accept` (every proposal as it stands) or row by row: `N004 fix`, `N007 later`, `N009 no action`, `N012: <my decision in my words>`. Write my answer and the date into the row's Decided cell. Never fill a cell I didn't answer.
 
-For the rows I confirmed as **Fix now**, tell me to run `/plan-milestone <M>`: it appends a task for each and writes the task ID into the cell.
+For the rows I confirmed as **Fix now**: one that only changes docs, fix it yourself now and commit it with the QA result (it needs no task and no new milestone check); for the others, tell me to run `/plan-milestone <M>`: it appends a task for each and writes the task ID into the cell.
 
 ## 5. Commit
 

@@ -164,6 +164,8 @@ What the agents noticed while building and did not fix, because it was outside t
 | N002 | T015 verifier | Not verified: a real email delivery (no live key locally) | Your decision: send one on staging? ★ yes · needed before T030 | |
 ```
 
+**Small doc fixes aren't notes.** When a note, or a milestone-check finding, only says that the docs don't match the code (a sentence, a table row, a status, a version), and the fix changes docs alone, not code or any criterion: fix the docs yourself in the main checkout, commit `<M>: docs match the code`, and mention it in the run report. It never becomes a task, and the milestone check doesn't run again for it. Anything bigger, or anything that changes what the product does, stays a note.
+
 **Propose a sorting** for each new row when its milestone check is done. Work from what the reports say; you don't read code to judge a note.
 
 - **Fix now:** it breaks an acceptance criterion or Done-when item of this milestone, a rule written in the constitution, or leaves a security or legal gap in what this milestone ships. Name what it breaks.

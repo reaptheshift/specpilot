@@ -2,6 +2,15 @@
 
 What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
 
+## 0.4.1 · 2026-12-11
+
+**Less back-and-forth after a milestone: small doc fixes are made on the spot, and `/qa` only asks what needs you.**
+
+- **Plans say what's planned:** the planner writes anything that doesn't exist yet as planned, with the milestone that builds it ("Planned, M02: …"), so the docs never claim something the code doesn't have.
+- **Doc fixes don't become tasks:** when the docs don't match the code and the fix is a small docs change, the agents fix it in the run (or in `/qa`) and commit it, instead of adding a task, rebuilding and checking the milestone again.
+- **Re-checks match the change:** after a docs-only change, the milestone check runs only the checks and compares the docs; no fresh clone or full UI check.
+- **`/qa` only asks what needs you:** tasks whose checks all passed and that have nothing to try by hand are marked done automatically and listed. You answer the tour steps and the notes.
+
 ## 0.4.0 · 2026-12-11
 
 **Smoother from the first question to the first build: readable questions, keys in the right file, the first milestone built in parallel, and agents you can watch at work.**
