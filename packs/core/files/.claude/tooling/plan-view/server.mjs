@@ -251,6 +251,8 @@ async function readTaskFile(directoryPath, fileName, context, warnings) {
     fileStatus,
     status: fileStatus,
     schemaChange,
+    // The QA agent's findings to fix go into the task file as "## QA findings (round n)".
+    qaFindings: /^##\s+QA findings\b/m.test(markdown),
     kind: taskKind({ schemaChange, markdown, title }),
     dependsOnRaw,
     dependsOn,
@@ -577,6 +579,46 @@ function buildMilestoneGraph(milestone, lookup, warnings) {
 
 // ---------------------------------------------------------------- state
 
+// ---------------------------------------------------------------- the QA agent
+
+// A QA folder that hasn't changed for this long, without its QA.md, is a run that stopped: not shown.
+const QA_STALE_MS = 3 * 60 * 60 * 1000;
+
+// The fix-in-the-run findings in QA.md: the finding IDs (Q01…) on lines that say "fix in the run".
+function countFixInRunFindings(report) {
+  const ids = new Set();
+  for (const line of report.split("\n")) {
+    if (!/fix[ -]in[ -](the[ -])?run/i.test(line)) continue;
+    for (const match of line.matchAll(/\bQ\d{2,}\b/g)) ids.add(match[0]);
+  }
+  return ids.size;
+}
+
+// The QA agent works on a milestone in .evidence/<run ID>/<milestone>/qa/: the folder fills with its
+// scripts and evidence while it walks the milestone's QA flows, and QA.md is the last thing it writes.
+// The newest such folder of a milestone says whether it is working now or done.
+async function readQaRun(root, milestoneId) {
+  const evidenceDirectory = path.join(root, ".evidence");
+  let latest = null;
+  for (const run of await listDirectory(evidenceDirectory)) {
+    if (!run.isDirectory()) continue;
+    const qaDirectory = path.join(evidenceDirectory, run.name, milestoneId, "qa");
+    let info;
+    try {
+      info = await stat(qaDirectory);
+    } catch {
+      continue;
+    }
+    if (!info.isDirectory()) continue;
+    if (!latest || info.mtimeMs > latest.mtimeMs) latest = { directory: qaDirectory, mtimeMs: info.mtimeMs, runId: run.name };
+  }
+  if (!latest) return null;
+  const report = await readTextOrNull(path.join(latest.directory, "QA.md"));
+  if (report !== null) return { state: "done", runId: latest.runId, findings: countFixInRunFindings(report) };
+  if (Date.now() - latest.mtimeMs > QA_STALE_MS) return null;
+  return { state: "working", runId: latest.runId };
+}
+
 async function listAssets() {
   const entries = await listDirectory(ASSETS_DIR);
   return entries
@@ -616,6 +658,11 @@ export async function buildState(root, { example = false } = {}) {
     task.status = copy.copyStatus;
     task.inFlight = { branch: copy.branch, worktreePath: copy.worktreePath, role: copy.role };
   }
+
+  const qaRuns = example ? [] : await Promise.all(milestones.map((milestone) => readQaRun(root, milestone.id)));
+  milestones.forEach((milestone, index) => {
+    milestone.qa = qaRuns[index] ?? null;
+  });
 
   for (const milestone of milestones) {
     Object.assign(milestone, buildMilestoneGraph(milestone, lookup, warnings));

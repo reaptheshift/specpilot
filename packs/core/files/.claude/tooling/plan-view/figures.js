@@ -1,4 +1,4 @@
-// plan-view figures: the orchestrator and the three workers, from assets/<role>.glb when present,
+// plan-view figures: the orchestrator, the three workers and the QA agent, from assets/<role>.glb when present,
 // otherwise a primitive robot. Every figure gets an animator that plays the model's clips when it has
 // them and a procedural stand-in for each action it lacks.
 
@@ -12,6 +12,8 @@ export const ROLES = {
   implementer: { body: "#F59E0B", accent: "#FDE7B0", label: "Implementer", emblemSides: 4, doing: "building", height: 1.9 },
   verifier: { body: "#2DD4BF", accent: "#C9F7EF", label: "Verifier", emblemSides: 0, doing: "checking", height: 2.1 },
   reworker: { body: "#F87171", accent: "#FDE0E0", label: "Reworker", emblemSides: 3, doing: "fixing", height: 1.5 },
+  // Walks a finished milestone like its real users would, task by task, and tries to break it.
+  qa: { body: "#8E4FC4", accent: "#C6F36B", label: "QA agent", emblemSides: 5, doing: "testing the milestone like a real user", height: 2.05 },
 };
 
 // Clip names are matched without regard to case or separators ("Armature|Run" reads as "run").
@@ -23,27 +25,32 @@ export const CLIP_ALIASES = {
   work: ["work", "working", "hammer", "hammering", "punch", "attack", "strike", "scan", "fix"],
   summon: ["summon", "cast", "conjure", "spell"],
   approve: ["approve", "thumbsup", "yes", "nod"],
+  // The QA agent found something that breaks, and sends it back ("no", a finger wag).
+  alert: ["alert", "alarm", "surprised", "found", "shocked"],
+  refuse: ["reject", "refuse", "no", "wag", "fingerwag", "shake", "headshake"],
 };
 
 // When a worker's work cycle lands its blow, as a fraction of one cycle. `clipHitAt` applies while the
-// model's own `work` clip plays (found by eye from rendered frames: the hammer of the 1.87 s swing
-// lands at 1.60 s), `hitAt` to the procedural stand-in. `cycleSeconds` is the length of one procedural
+// model's own `work` clip plays (the motion-captured hammer swing of 1.79 s lands at 0.84 of it), `hitAt` to the procedural stand-in. `cycleSeconds` is the length of one procedural
 // cycle; `clipSpeed` plays the work clip faster or slower. `clipBeats` is how many cycles one pass of
 // the clip holds: the reworker kneels and works with its hands for 6.9 s, which is eight taps.
 // Tune these after replacing a model.
 export const HIT_TIMING = {
-  implementer: { cycleSeconds: 0.8, hitAt: 0.42, clipHitAt: 0.86, clipSpeed: 1, clipBeats: 1 },
+  implementer: { cycleSeconds: 0.8, hitAt: 0.42, clipHitAt: 0.84, clipSpeed: 1, clipBeats: 1 },
   reworker: { cycleSeconds: 0.46, hitAt: 0.5, clipHitAt: 0.5, clipSpeed: 1, clipBeats: 8 },
   verifier: { cycleSeconds: 2.6, hitAt: 0.5, clipHitAt: 0.5, clipSpeed: 1, clipBeats: 1 },
   orchestrator: { cycleSeconds: 2, hitAt: 0.5, clipHitAt: 0.5, clipSpeed: 1, clipBeats: 1 },
+  // A slow, close look through the magnifier. Its own clip crouches and looks around for 5.83 s; the
+  // glint fires at the lowest, closest point (0.79 of the clip), and at the middle of a procedural sweep.
+  qa: { cycleSeconds: 2.8, hitAt: 0.5, clipHitAt: 0.79, clipSpeed: 1, clipBeats: 1 },
 };
 
 // The point of the summon clip where the hands are highest; the light column peaks there.
-export const SUMMON_PEAK = 0.66;
+export const SUMMON_PEAK = 0.72;
 
 const CROSSFADE_SECONDS = 0.18;
 // Actions that play once and hold their last pose; the page gives each the time it should take.
-const ONE_SHOT_ACTIONS = ["crouch", "jump", "land", "summon", "approve"];
+const ONE_SHOT_ACTIONS = ["crouch", "jump", "land", "summon", "approve", "alert", "refuse"];
 // A jump clip's lead-in counts as a crouch only when it is long enough to see.
 const MIN_CROUCH_SECONDS = 0.12;
 const templates = {};
@@ -201,9 +208,9 @@ export async function loadFigureTemplates(assetNames) {
           const template = { scene: gltf.scene, animations: gltf.animations, skinned, timing: {} };
           if (skinned) template.timing = prepareClips(gltf.animations, restHips);
           template.measure = measureTemplate(template);
-          // The verifier's work clip looks around; its average gaze is turned back onto the task.
+          // The verifier's and the QA agent's work clips look around; the average gaze is turned back onto the task.
           const workClip = gltf.animations.find((clip) => CLIP_ALIASES.work.includes(normalizedClipName(clip.name)));
-          if (skinned && role === "verifier" && workClip) template.timing.workLookYaw = measureLookYaw(template, workClip);
+          if (skinned && (role === "verifier" || role === "qa") && workClip) template.timing.workLookYaw = measureLookYaw(template, workClip);
           markShared(gltf.scene);
           templates[role] = template;
         } catch (error) {
@@ -253,6 +260,17 @@ function makeTool(roleKey) {
     jaw.position.y = -0.24;
     tool.add(shaft, jaw);
     tool.userData.tip = new THREE.Vector3(0, -0.26, 0);
+  } else if (roleKey === "qa") {
+    // A magnifying glass: brass handle and ring, a lens that glints.
+    const brass = new THREE.MeshStandardMaterial({ color: "#C8963A", roughness: 0.35, metalness: 0.7 });
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.18, 8), grip);
+    handle.position.y = -0.07;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 8, 24), brass);
+    ring.position.y = -0.24;
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24), new THREE.MeshStandardMaterial({ color: "#BDF5EE", emissive: "#7FE7DA", emissiveIntensity: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    lens.position.y = -0.24;
+    tool.add(handle, ring, lens);
+    tool.userData.tip = new THREE.Vector3(0, -0.24, 0);
   }
   return tool;
 }
@@ -301,7 +319,7 @@ function makePrimitiveFigure(roleKey) {
   head.add(skull, visor, eyes, antenna, antennaTip);
   group.add(head);
 
-  // The emblem tells the roles apart without relying on colour alone: square, ring, triangle, hexagon.
+  // The emblem tells the roles apart without relying on colour alone: square, ring, triangle, hexagon, pentagon.
   const emblemGeometry = role.emblemSides === 0 ? new THREE.RingGeometry(0.055, 0.09, 24) : new THREE.CircleGeometry(0.09, role.emblemSides);
   const emblem = new THREE.Mesh(emblemGeometry, roleKey === "orchestrator" ? accentMaterial : shellMaterial);
   emblem.position.set(0, 0.66, 0.215);
@@ -366,8 +384,8 @@ export function makeFigure(roleKey, height = ROLES[roleKey].height) {
       // Only the verifier's look-around work clip is turned back: a hammer clip faces forward at the
       // moment of impact, which is what matters for the builder and the reworker.
       if (Math.abs(template.timing.workLookYaw ?? 0) > 0.2) clipYaw.work = template.timing.workLookYaw;
-      // The verifier's light and the workers' tools sit in a hand.
-      emitter = roleKey === "verifier" ? findHand(model, "left") : findHand(model, "right");
+      // The verifier's light, the QA agent's magnifier and the workers' tools sit in a hand.
+      emitter = roleKey === "verifier" || roleKey === "qa" ? findHand(model, "left") : findHand(model, "right");
     }
   } else {
     model = makePrimitiveFigure(roleKey);
@@ -594,7 +612,7 @@ class FigureAnimator {
   applyStillPose() {
     const { parts } = this;
     if (!parts.arms) return;
-    if (this.action === "work") parts.arms[0].rotation.x = this.role === "verifier" ? -1.4 : -1.1;
+    if (this.action === "work") parts.arms[0].rotation.x = this.role === "verifier" || this.role === "qa" ? -1.4 : -1.1;
     if (this.action === "summon") parts.arms.forEach((arm) => (arm.rotation.x = -2.6));
   }
 
@@ -664,6 +682,18 @@ class FigureAnimator {
         else body.rotation.x = 0.12 * nod;
         break;
       }
+      case "alert": {
+        // Startled: a small hop back, head up, the magnifier raised at what it found.
+        const jolt = Math.sin(Math.min(1, progress * 2.2) * Math.PI);
+        const hold = progress < 0.45 ? 1 : 1 - (progress - 0.45) / 0.55;
+        body.position.y = jolt * 0.07 * unit;
+        body.position.z = -jolt * 0.06 * unit;
+        body.rotation.x = -0.12 * jolt;
+        if (arms[0]) arms[0].rotation.x = -2.2 * hold;
+        if (arms[1]) arms[1].rotation.x = -0.9 * hold;
+        if (parts.head) parts.head.rotation.x = -0.22 * jolt;
+        break;
+      }
       case "refuse": {
         const shake = Math.sin(progress * Math.PI * 6) * (1 - progress);
         if (parts.head) parts.head.rotation.y = 0.6 * shake;
@@ -682,6 +712,19 @@ class FigureAnimator {
     const { body, parts, role } = this;
     const arms = parts.arms ?? [];
     const phase = this.cyclePhase();
+    if (role === "qa") {
+      // Leans in with the magnifier at the visor and sweeps slowly across the task, clipboard ready.
+      const sweep = Math.sin(phase * Math.PI * 2);
+      body.rotation.x = 0.16;
+      body.rotation.y = sweep * 0.22;
+      if (arms[0]) arms[0].rotation.x = -1.75 + Math.abs(sweep) * 0.12;
+      if (arms[1]) arms[1].rotation.x = -0.7;
+      if (parts.head) {
+        parts.head.rotation.x = 0.18;
+        parts.head.rotation.y = sweep * 0.25;
+      }
+      return;
+    }
     if (role === "verifier") {
       // Holds the scanner up and follows the sweep with its body.
       const sweep = Math.sin(phase * Math.PI * 2);

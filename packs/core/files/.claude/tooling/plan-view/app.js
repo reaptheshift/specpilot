@@ -78,6 +78,11 @@ const SUMMON_GAP = 0.75;
 // side-on. In front of a task it would stand under the label of the task in the next row.
 const WORK_SPOT = { x: -1.35, z: 0.35 };
 const WAIT_SPOT = { x: 1.4, z: 0.35 };
+// The QA agent looks at a task from the front, out of the other workers' way.
+const QA_SPOT = { x: 1.25, z: 0.8 };
+// How long the QA agent inspects each task (at least one pass of its own work clip), how long it shows
+// what it found, and how long it waves the task back to rework.
+const QA_LOOK = { seconds: 3.6, alertSeconds: 1.8, rejectSeconds: 1.6 };
 // Three running lanes in the corridor: the middle one this far left of the work spots, the others beside it.
 const RUN_LANES = { clearance: 0.9, spacing: 0.3 };
 const FACE_POINT = { x: 0, z: 0.15 };
@@ -263,6 +268,7 @@ const graph = {
   orchestrator: null,
   workers: new Map(),
   landingMarkers: new Map(),
+  qaMarkers: new Map(),
   workerRoot: new THREE.Group(),
 };
 scene.add(graph.workerRoot);
@@ -557,12 +563,23 @@ function viewFromRealState(state, milestone) {
     if (copy.role === "landing") landing.add(copy.taskId);
     inFlightRows.push({ taskId: copy.taskId, role: copy.role, branch: copy.branch, status: statuses.get(copy.taskId) });
   }
-  return { source: "live", statuses, workers, landing, inFlightRows };
+  const qa = qaView(milestone, milestone.qa, (task) => task.qaFindings);
+  if (qa?.state === "working") inFlightRows.push({ taskId: null, milestone: milestone.id, role: "qa", branch: `.evidence/${milestone.qa.runId}/${milestone.id}/qa/`, status: null });
+  return { source: "live", statuses, workers, landing, inFlightRows, qa };
+}
+
+// The QA agent's walk over a milestone: every task in build order (waves), and the tasks where it found
+// something to fix. `run` is { state: "working" | "done", … } or null.
+function qaView(milestone, run, hasFinding) {
+  if (!run) return null;
+  const tour = [...milestone.tasks].sort((a, b) => a.wave - b.wave || a.id.localeCompare(b.id)).map((task) => task.id);
+  const findings = new Set(milestone.tasks.filter(hasFinding).map((task) => task.id));
+  return { state: run.state, tour, findings, count: run.findings ?? null };
 }
 
 function viewKey(view) {
   if (!view) return "";
-  return JSON.stringify([view.source, [...view.statuses], view.workers, [...view.landing], view.inFlightRows]);
+  return JSON.stringify([view.source, [...view.statuses], view.workers, [...view.landing], view.inFlightRows, view.qa?.state ?? null, [...(view.qa?.findings ?? [])]]);
 }
 
 // ---------------------------------------------------------------- demo simulation
@@ -580,6 +597,8 @@ function createDemo(milestone) {
     order: [...milestone.tasks].sort((a, b) => a.wave - b.wave || a.id.localeCompare(b.id)),
     dependencies,
     tasks: new Map(milestone.tasks.map((task) => [task.id, freshDemoTask(task.schemaChange)])),
+    // The milestone check's QA walk, once every task is finished: null, then { state, findings }.
+    qa: null,
   };
 }
 
@@ -652,11 +671,19 @@ function stepDemo(demo, deltaSeconds) {
   }
 
   if (states.every((taskState) => taskState.phase === demo.finalPhase)) {
-    if (demo.restartAt === null) demo.restartAt = demo.clock + 6;
-    if (demo.clock >= demo.restartAt) {
-      for (const [taskId, taskState] of demo.tasks) Object.assign(taskState, freshDemoTask(demo.tasks.get(taskId).schemaChange));
-      demo.restartAt = null;
+    // Every task is finished: the QA agent walks the milestone, finds one thing to fix, and approves.
+    if (!demo.qa) {
+      const pick = demo.order[Math.min(demo.order.length - 1, Math.floor(demo.order.length * between(demo.random, 0.35, 0.7)))];
+      demo.qa = { state: "working", findings: new Set(pick ? [pick.id] : []) };
       changed = true;
+    } else if (demo.qa.state === "done") {
+      if (demo.restartAt === null) demo.restartAt = demo.clock + 6;
+      if (demo.clock >= demo.restartAt) {
+        for (const [taskId, taskState] of demo.tasks) Object.assign(taskState, freshDemoTask(demo.tasks.get(taskId).schemaChange));
+        demo.restartAt = null;
+        demo.qa = null;
+        changed = true;
+      }
     }
   }
   return changed;
@@ -678,7 +705,35 @@ function viewFromDemo(demo) {
     else workers.push({ taskId: task.id, role });
     inFlightRows.push({ taskId: task.id, role, branch: `task/${task.id} (simulated)`, status: statuses.get(task.id) });
   }
-  return { source: "demo", statuses, workers, landing, inFlightRows };
+  const milestone = currentMilestone();
+  const qa = demo.qa && milestone ? qaView(milestone, demo.qa, (task) => demo.qa.findings.has(task.id)) : null;
+  if (qa?.state === "working") inFlightRows.push({ taskId: null, milestone: demo.milestoneId, role: "qa", branch: "milestone check (simulated)", status: null });
+  return { source: "demo", statuses, workers, landing, inFlightRows, qa };
+}
+
+// The QA agent reported a finding: in the demo the task goes back to rework, and is verified again.
+function demoQaFinding(taskId) {
+  if (app.mode !== "demo" || !app.demo?.qa) return;
+  const taskState = app.demo.tasks.get(taskId);
+  if (!taskState) return;
+  taskState.reworked = true;
+  beginDemoPhase(app.demo, taskState, "REWORK");
+  applyView(viewFromDemo(app.demo));
+}
+
+// Whether the QA walk may end: live, when QA.md is written; in the demo, when the finding is fixed.
+function qaFinished() {
+  if (app.mode === "demo") {
+    const demo = app.demo;
+    if (!demo?.qa) return true;
+    const allFinal = [...demo.tasks.values()].every((taskState) => taskState.phase === demo.finalPhase);
+    if (allFinal && demo.qa.state !== "done") {
+      demo.qa.state = "done";
+      applyView(viewFromDemo(demo));
+    }
+    return allFinal;
+  }
+  return app.view?.qa?.state !== "working";
 }
 
 // A worker reached its task: in the demo, that is when the step's clock starts.
@@ -891,7 +946,7 @@ function turnTowards(figure, yaw, deltaSeconds, rate = 10) {
 const TRAVEL_STATES = new Set(["queued", "summoned", "steppingOut", "crouching", "jumping", "landing", "running", "walking"]);
 const GONE_STATES = new Set(["leaving", "dissolving"]);
 
-function createWorker(taskId, role, direct) {
+function createWorker(taskId, role, direct, spotOffset = WORK_SPOT) {
   const figure = makeFigure(role);
   const animator = figure.userData.animator;
   graph.workerRoot.add(figure);
@@ -904,7 +959,7 @@ function createWorker(taskId, role, direct) {
   beam.visible = false;
   graph.workerRoot.add(beam);
 
-  const spot = spotFor(taskId, WORK_SPOT);
+  const spot = spotFor(taskId, spotOffset);
   const worker = { id: nextWorkerId++, taskId, role, figure, animator, beam, rig: null, state: null, stateTime: 0, slot: null, path: null, travelled: 0, spot, yaw: faceYaw(taskId, spot), linger: false, afterWalk: null, from: null, to: null, leap: null, eventAt: app.lifeTime };
   graph.workers.set(worker.id, worker);
   if (direct) placeAtWork(worker);
@@ -985,8 +1040,15 @@ function enterState(worker, state, options = {}) {
       worker.figure.position.copy(worker.spot);
       worker.yaw = faceYaw(worker.taskId, worker.spot);
       animator.play("work");
-      if (worker.role === "verifier") showScanRig(worker, true);
+      if (worker.role === "verifier" || worker.role === "qa") showScanRig(worker, true);
       workerArrived(worker);
+      break;
+    case "alert":
+      // The QA agent found something: a start, and a marker over the task.
+      showScanRig(worker, false);
+      animator.play("alert", { duration: QA_LOOK.alertSeconds });
+      showQaMarker(worker.taskId);
+      if (!reducedMotion) effects.emit({ position: nodeCenter(graph.nodes.get(worker.taskId)).add(new THREE.Vector3(0, 0.7, 0)), count: 14, color: COLORS.cross, speed: 1.1, spread: 1, life: [0.3, 0.6], size: [0.05, 0.08], alpha: 0.9 });
       break;
     case "verdict":
       worker.linger = Boolean(options.linger);
@@ -994,7 +1056,8 @@ function enterState(worker, state, options = {}) {
       animator.play(options.passed ? "approve" : "refuse", { duration: LIFE.verdict });
       break;
     case "walking":
-      worker.path = [worker.figure.position.clone(), options.to.clone()];
+      // The QA agent walks from task to task around the others, along the same lanes as a run.
+      worker.path = options.routed ? runPath(worker.figure.position, worker.taskId, options.to, 0) : [worker.figure.position.clone(), options.to.clone()];
       worker.travelled = 0;
       worker.afterWalk = options.then;
       animator.play("walk");
@@ -1038,6 +1101,7 @@ function removeWorker(worker) {
   disposeObject(worker.figure);
   disposeObject(worker.beam);
   graph.workers.delete(worker.id);
+  if (worker.role === "qa") clearQaMarkers();
 }
 
 function clearWorkers() {
@@ -1047,6 +1111,7 @@ function clearWorkers() {
     disposeObject(marker);
   }
   graph.landingMarkers.clear();
+  clearQaMarkers();
   effects.clear();
 }
 
@@ -1068,7 +1133,7 @@ function syncWorkers(view, instant) {
   const direct = instant || reducedMotion;
 
   for (const worker of [...graph.workers.values()]) {
-    if (GONE_STATES.has(worker.state) || worker.state === "verdict") continue;
+    if (GONE_STATES.has(worker.state) || worker.state === "verdict" || worker.role === "qa") continue;
     const wantedRole = wanted.get(worker.taskId);
     if (wantedRole === worker.role) {
       if (worker.state === "waiting" || (worker.state === "walking" && worker.afterWalk === "waiting")) {
@@ -1092,13 +1157,105 @@ function syncWorkers(view, instant) {
     if (activeWorkersFor(taskId).some((worker) => worker.role === role)) continue;
     createWorker(taskId, role, direct);
   }
+  syncQa(view, direct);
+}
+
+// ---------------------------------------------------------------- the QA agent
+
+function qaWorker() {
+  return [...graph.workers.values()].find((worker) => worker.role === "qa" && !GONE_STATES.has(worker.state)) ?? null;
+}
+
+// One QA agent per milestone check: it appears while the QA run works and walks the tour task by task.
+function syncQa(view, direct) {
+  const worker = qaWorker();
+  if (view.qa?.state === "working") {
+    if (worker) worker.finishing = false;
+    else if (view.qa.tour.length) {
+      const created = createWorker(view.qa.tour[0], "qa", direct, QA_SPOT);
+      Object.assign(created, { tourIndex: 0, alerted: new Set(), finishing: false });
+    }
+  } else if (worker) worker.finishing = true;
+}
+
+function hideScanRig(worker) {
+  if (!worker.rig) return;
+  graph.workerRoot.remove(worker.rig.group, worker.rig.beam);
+  disposeObject(worker.rig.group);
+  disposeObject(worker.rig.beam);
+  worker.rig = null;
+  const node = graph.nodes.get(worker.taskId);
+  if (node) node.scan = null;
+}
+
+// After looking at a task: on to the next one, another lap while the run still works, or the end.
+function qaNext(worker) {
+  hideScanRig(worker);
+  const tour = app.view?.qa?.tour ?? [];
+  let index = worker.tourIndex + 1;
+  if (index >= tour.length || worker.finishing) {
+    if (worker.finishing || qaFinished()) {
+      enterState(worker, "verdict", { passed: true });
+      return;
+    }
+    if (app.mode === "demo") {
+      // The finding is still being fixed: wait beside the last task until it is.
+      worker.awaitingFix = true;
+      enterState(worker, "waiting");
+      return;
+    }
+    index = 0;
+  }
+  worker.tourIndex = index;
+  worker.taskId = tour[index];
+  worker.spot = spotFor(worker.taskId, QA_SPOT);
+  worker.yaw = faceYaw(worker.taskId, worker.spot);
+  if (reducedMotion) placeAtWork(worker);
+  else enterState(worker, "walking", { to: worker.spot, then: "working", routed: true });
+}
+
+function updateQaLook(worker) {
+  if (!reducedMotion && worker.animator.consumeHit()) {
+    // A glint in the lens at the middle of each sweep.
+    effects.emit({ position: worker.animator.emitterPosition(new THREE.Vector3()), count: 6, color: ROLES.qa.accent, speed: 0.5, spread: 1, life: [0.2, 0.45], size: [0.04, 0.07], alpha: 0.95 });
+  }
+  const lookFor = worker.animator.ownClip ? Math.max(QA_LOOK.seconds, worker.animator.cycleSeconds()) : QA_LOOK.seconds;
+  if (worker.stateTime < lookFor) return;
+  const findings = app.view?.qa?.findings ?? new Set();
+  if (findings.has(worker.taskId) && !worker.alerted.has(worker.taskId)) {
+    worker.alerted.add(worker.taskId);
+    enterState(worker, "alert");
+    return;
+  }
+  qaNext(worker);
+}
+
+function showQaMarker(taskId) {
+  if (graph.qaMarkers.has(taskId)) return;
+  const node = graph.nodes.get(taskId);
+  if (!node) return;
+  const marker = new THREE.Mesh(sharedGeometry.marker, new THREE.MeshStandardMaterial({ color: COLORS.cross, emissive: COLORS.cross, emissiveIntensity: 0.5 }));
+  marker.rotation.x = Math.PI;
+  const center = nodeCenter(node);
+  marker.position.set(center.x, node.shape.height + 0.95, center.z);
+  marker.userData.baseY = marker.position.y;
+  graph.workerRoot.add(marker);
+  graph.qaMarkers.set(taskId, marker);
+}
+
+function clearQaMarkers() {
+  for (const marker of graph.qaMarkers.values()) {
+    graph.workerRoot.remove(marker);
+    disposeObject(marker);
+  }
+  graph.qaMarkers.clear();
 }
 
 function showScanRig(worker, visible) {
   const node = graph.nodes.get(worker.taskId);
   if (!node) return;
   if (visible && !worker.rig) {
-    worker.rig = createScanRig(ROLES.verifier.body, node.shape.radius * 2 + 0.36, node.shape.height + 0.12);
+    worker.rig = createScanRig(ROLES[worker.role].body, node.shape.radius * 2 + 0.36, node.shape.height + 0.12);
     worker.rig.group.position.copy(nodeCenter(node));
     graph.workerRoot.add(worker.rig.group, worker.rig.beam);
   }
@@ -1237,7 +1394,11 @@ function updateWorker(worker, deltaSeconds) {
     case "working":
       figure.position.copy(worker.spot);
       turnTowards(figure, worker.yaw - animator.yawOffset(), deltaSeconds, 8);
-      if (worker.role === "verifier") updateScan(worker);
+      if (worker.role === "qa") {
+        updateScan(worker);
+        updateQaLook(worker);
+        break;
+      } else if (worker.role === "verifier") updateScan(worker);
       else if (!reducedMotion && animator.consumeHit()) {
         if (worker.role === "implementer") hammerHit(worker);
         else reworkTap(worker);
@@ -1247,7 +1408,24 @@ function updateWorker(worker, deltaSeconds) {
         if (node) node.liveWork += deltaSeconds;
       }
       break;
+    case "alert":
+      // First the start at what it found, then a "no" that sends the task back to rework.
+      turnTowards(figure, worker.yaw, deltaSeconds, 6);
+      if (time >= QA_LOOK.alertSeconds && !worker.rejecting) {
+        worker.rejecting = true;
+        animator.play("refuse", { duration: QA_LOOK.rejectSeconds });
+        demoQaFinding(worker.taskId);
+      }
+      if (time >= QA_LOOK.alertSeconds + QA_LOOK.rejectSeconds) {
+        worker.rejecting = false;
+        qaNext(worker);
+      }
+      break;
     case "verdict":
+      if (time >= LIFE.verdict && worker.role === "qa") {
+        enterState(worker, "leaving");
+        break;
+      }
       if (time >= LIFE.verdict) {
         const wantedRole = app.view?.workers.find((candidate) => candidate.taskId === worker.taskId)?.role;
         if (wantedRole === "verifier") enterState(worker, "working");
@@ -1257,6 +1435,10 @@ function updateWorker(worker, deltaSeconds) {
       break;
     case "waiting":
       turnTowards(figure, worker.yaw, deltaSeconds, 6);
+      if (worker.role === "qa" && worker.awaitingFix && qaFinished()) {
+        worker.awaitingFix = false;
+        enterState(worker, "verdict", { passed: true });
+      }
       break;
     case "leaving":
       if (moveAlongPath(worker, LIFE.walkSpeed, deltaSeconds)) enterState(worker, "dissolving");
@@ -1632,7 +1814,7 @@ function animateWorkers(deltaSeconds, now) {
     }
   }
 
-  for (const marker of graph.landingMarkers.values()) {
+  for (const marker of [...graph.landingMarkers.values(), ...graph.qaMarkers.values()]) {
     marker.position.y = marker.userData.baseY + (reducedMotion ? 0 : Math.sin(now * 2.4) * 0.08);
     if (!reducedMotion) marker.rotation.y = now * 0.8;
   }
@@ -1720,8 +1902,8 @@ function startFollowFromCamera() {
   director.direction = camera.position.clone().sub(controls.target).normalize();
   director.velocity = [0, 0, 0, 0];
 }
-const STATE_WEIGHT = { verdict: 12, summoned: 10, steppingOut: 9, crouching: 9, jumping: 9, landing: 8, running: 7, walking: 3, waiting: 1 };
-const WORK_WEIGHT = { verifier: 9, reworker: 8, implementer: 6 };
+const STATE_WEIGHT = { verdict: 12, alert: 12, summoned: 10, steppingOut: 9, crouching: 9, jumping: 9, landing: 8, running: 7, walking: 3, waiting: 1 };
+const WORK_WEIGHT = { verifier: 9, qa: 9, reworker: 8, implementer: 6 };
 
 // The platform, where every worker's story starts.
 function platformShot(towards = null) {
@@ -1784,12 +1966,13 @@ function keepFollowing(subject) {
     case "landing":
     case "running":
     case "verdict":
+    case "alert":
       return true;
     case "walking":
       return subject.afterWalk === "working";
     case "working": {
       const watched = Math.min(inShot, subject.stateTime);
-      if (subject.role === "verifier") return subject.stateTime < FOLLOW.scanMax;
+      if (subject.role === "verifier" || subject.role === "qa") return subject.stateTime < FOLLOW.scanMax;
       return watched < (subject.role === "reworker" ? FOLLOW.reworkHold : FOLLOW.workHold);
     }
     default:
@@ -2163,6 +2346,7 @@ function shapeText(node) {
 function roleText(role) {
   if (role === "landing") return "Verified, waiting to land";
   if (role === "blocked") return "Blocked in its copy";
+  if (role === "qa") return `${ROLES.qa.label} ${ROLES.qa.doing}, task by task`;
   return `${ROLES[role].label} ${ROLES[role].doing}`;
 }
 
@@ -2175,7 +2359,8 @@ function renderInFlight(view) {
   ui.inFlight.replaceChildren(
     ...view.inFlightRows.map((row) => {
       const color = ROLES[row.role]?.body ?? (row.role === "landing" ? STATUS.QA.color : STATUS.BLOCKED.color);
-      return createElement("li", {}, [taskButton(row.taskId), createElement("span", { className: "role" }, [swatch(color, true), document.createTextNode(roleText(row.role))]), createElement("span", { className: "branch", text: row.branch })]);
+      const subject = row.role === "qa" ? createElement("span", { className: "qa-ref", text: row.milestone }) : taskButton(row.taskId);
+      return createElement("li", {}, [subject, createElement("span", { className: "role" }, [swatch(color, true), document.createTextNode(roleText(row.role))]), createElement("span", { className: "branch", text: row.branch })]);
     }),
   );
 }
@@ -2313,6 +2498,8 @@ function renderLegend() {
     [createElement("span", { className: "line-sample", style: { background: COLORS.edgeOut } }), "Selected task: what uses it"],
     ...Object.entries(ROLES).map(([, role]) => [swatch(role.body, true), role.label]),
     [swatch(COLORS.landing, true), "Marker above a task: verified in its copy, waiting to land"],
+    [swatch(ROLES.qa.body, true), "QA agent: walks a finished milestone task by task like a real user, a magnifier glint at each look"],
+    [swatch(COLORS.cross, true), "Coral marker above a task: the QA agent found something to fix; it goes back to rework"],
   ];
   ui.legend.replaceChildren(...items.map(([sample, text]) => createElement("li", {}, [sample, createElement("span", { text })])));
 }
