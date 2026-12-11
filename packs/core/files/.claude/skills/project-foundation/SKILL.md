@@ -108,6 +108,14 @@ It needs no credentials. It builds the app in the project root; what the templat
 
 **Without a template:** run the technology's own starter command for the approved layout (for example `cargo init`, `uv init`, `flutter create .`) in the project root, never over Specpilot's files (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.specpilot/`, `.mcp.json`). Check versions on the web first. Make the formatter ignore `.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md` and `.mcp.json` (Specpilot's files must keep their bytes, and agent-written Markdown isn't code). Run what the starter can already run (a build, an empty test run), then commit `Starter project`. Installing the checks and tools is M01's work.
 
+**Ready for parallel building**, right after the starter is committed, so M01's tasks already run each in its own copy and prove their work with the real tools:
+
+1. **The proof tool for each interface** Tech.md § How changes are proven names (`proof-ladder` skill). For web pages, install the UI check this package ships: follow `.claude/tooling/README.md` (copy it into `scripts/`, its dev dependencies at versions checked on npm, the `ui-check` script, Chromium), then run it once against the starter's home page. A tool for another interface that doesn't exist yet stays an M01 task, and the UI tasks that need it depend on that task.
+2. **The Project-specific notes in `AGENTS.md`**: how to run the app and the app for verification, the proof tools, the **Worktree setup** (the install command, linking the env files from the main checkout without reading them, any code generation the type check needs), the ports per copy, and what every copy shares (a local database, test accounts). Keep `.claude/worktrees/` out of the type check, the linter and the test runner. Then try it: create one copy (`git worktree add .claude/worktrees/setup-probe -b task/setup-probe`), run the Worktree setup and the type check there, and remove the copy and its branch.
+3. Commit `Ready for parallel work`.
+
+The all-checks command and the rest of the notes come from M01's tasks, which update the notes as they add them. Without a template, do this after the starter command, as far as the starter can run.
+
 Either way the setup is a **check**: it passes and commits, or it fails and says why. No approval.
 
 ## 3. The project layer

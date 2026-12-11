@@ -298,7 +298,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 - **Proof tools:** <the rung-2 commands from Tech.md § How changes are proven, for example `pnpm ui-check`>. If screens are behind sign-in, say here how the saved login is made and passed (for the UI check: `--storage-state`).
 - Verification runs against local data only. Never point a check at staging or production.
 
-**Parallel work** (fill in once M01 has made the project runnable; until then `/autopilot` uses the shared checkout)
+**Parallel work** (`/plan-project` fills this in at setup, so every milestone runs each task in its own copy; until then `/autopilot` uses the shared checkout)
 
 - **Worktree setup**, run inside a new copy: <install command; link the env files from the main checkout without reading them; any code generation the type check needs>.
 - **Parallel limit:** the agent limit in `.specpilot/manifest.json` (`npx create-specpilot update --agents <n>` changes it); a lower number here wins, for example while the machine is shared.

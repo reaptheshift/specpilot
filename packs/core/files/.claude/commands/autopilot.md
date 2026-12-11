@@ -151,7 +151,7 @@ The milestone check and the launch task are handled as described above (with sep
 
 Agents notice things outside their task and report them instead of fixing them. Keep every one, and never act on one yourself.
 
-**Collect.** After a task is committed or has landed, copy into `NOTES.md` in the milestone folder, one row each: every item under the implementer's and the reworkers' `### Out-of-scope work noticed`, every `OUT OF PLAN` and `NOT VERIFIED` item of the verifier's return block, and anything a report says needs me. Shorten each to one sentence and keep the file path when the report gives one. Give each row the next free ID (`N001`, `N002`, …). When the file is missing, create it from this template:
+**Collect.** After a task is committed or has landed, copy into `NOTES.md` in the milestone folder, one row each: every item under the implementer's and the reworkers' `### Out-of-scope work noticed`, every `OUT OF PLAN` and `NOT VERIFIED` item of the verifier's return block, and anything a report says needs me. Shorten each to one sentence and keep the file path when the report gives one. **Leave out what needs neither work nor a decision:** a harmless warning, something already done or covered by a later task, a duplicate of an earlier row. It stays in the task's report, where it was written. `NOTES.md` is my list to sort, not a log. Give each row the next free ID (`N001`, `N002`, …). When the file is missing, create it from this template:
 
 ```markdown
 # M02 — Notes from the build
@@ -169,7 +169,7 @@ What the agents noticed while building and did not fix, because it was outside t
 - **Fix now:** it breaks an acceptance criterion or Done-when item of this milestone, a rule written in the constitution, or leaves a security or legal gap in what this milestone ships. Name what it breaks.
 - **Your decision:** it needs a choice that is mine or an outside party's. Give the options, a ★, and the task it is needed before.
 - **Later:** true, but outside this milestone's Includes.
-- **No action:** harmless, or already covered; say by what.
+- **No action:** harmless, or already covered; say by what. Rare, because such notes aren't collected; use it for a row that turned out harmless after all.
 
 When you can't tell Fix now from Later, propose Your decision.
 

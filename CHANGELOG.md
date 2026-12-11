@@ -12,6 +12,10 @@ What changed in each version of `create-specpilot`. To take a newer workflow int
 - **Port clashes:** when another project's local Supabase holds the default ports, the project moves to its own ports; the other project is never stopped.
 - **Fewer permission prompts:** staging deploys and other Vercel CLI calls no longer ask for approval; production deploys, promotions, rollbacks, removals and domain changes still do. `.claude/settings.json` belongs to your project, so `update` doesn't change it: copy the `allow` and `ask` lists from a new project if you want this.
 - **One restart, at the end:** a new MCP connection (like Supabase's) is now the last step of Prepare, after every other item is done, with the restart, the sign-in and the next command in a short block of their own.
+- **The first milestone builds in parallel:** right after the starter app, `/plan-project` installs the UI check and writes how each task gets its own copy of the project. From the first task of M01, tasks run in their own copies, prove their pages with the real UI check (no improvised stand-ins), and appear in the live view.
+- **Staging shows verified work only:** after a milestone passes its check, `/verify-milestone` deploys it to staging itself and puts the address at the top of your tour. Tasks no longer deploy half-built work, and there's no separate "final deploy" task.
+- **Your tour is only for you:** commands like deploys and log checks are run by the agents, and the tour keeps what needs a person: looking, a real phone, a real inbox, a decision.
+- **Shorter build notes:** `NOTES.md` only lists what needs work or your decision; harmless remarks stay in the task reports.
 
 ## 0.3.0 · 2026-12-11
 
