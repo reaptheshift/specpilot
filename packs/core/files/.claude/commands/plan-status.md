@@ -1,17 +1,63 @@
 ---
-description: Read-only status of the plan - milestones, task statuses, what waits for you (prerequisites, blockers, manual QA), and the next command to run.
+description: Read-only status of the project, from the first idea to done - where planning or the build stands, what waits for you (answers, approvals, prerequisites, blockers, manual QA), and the one next command to run.
 argument-hint: "[milestone ID, e.g. M02 — optional]"
 ---
 
-Show where the plan stands. **Read-only:** change no file, run no build, start no server.
+Show where the project stands, for someone who comes back after a few days and wants to know what to do next. **Read-only:** change no file, run no build, start no server.
 
-Scope: $ARGUMENTS (empty → the whole plan, with detail for the milestones that aren't 🟢 Done).
+Scope: $ARGUMENTS (empty → the whole project, with detail for the milestones that aren't 🟢 Done).
 
-1. **Where planning stands.** Read `docs/discovery/` and `docs/plan/PLAN.md`, and find the first `/plan-project` step that isn't done, by its table in `.claude/commands/plan-project.md` § 0: intake (no confirmed `brief.md`), shape, round 1, round 2, the plan (`PLAN.md` missing or 🟡 Draft), setup (approved, no `.claude/rules/project/structure.md`), prepare (unticked prerequisites), how to plan the tasks (no `**Build:**` line). Until those are done, that step is the whole answer: say it in one line, what it waits for from me, and **Next command:** `/plan-project`. Otherwise read the rest of `PLAN.md`, including `**Build:**` and `**QA:**`. List task files with `docs/plan/**/T*_*.md` and read each status from the file suffix. For each milestone in scope, read `MILESTONE.md` (status, mode, `## Prerequisites`). Read the ticks in `docs/plan/PREREQUISITES.md`. For light-mode `.REVIEW.md` tasks, look at the last section heading to tell "built, not verified", "verified PASS" and "has open findings" apart.
-2. Run `git status --short` and `git log --oneline -10` to show uncommitted work and the last commits, and `git worktree list`: every `task/<ID>` branch is a task in flight in its own copy, and its status is the suffix of its task file inside that copy. Read each milestone's `NOTES.md` if it has one.
-3. Print:
-   - **Plan:** status, default mode, build (milestone by milestone or whole project) and QA timing, one line per milestone: `ID · name · mode · status · tasks DONE/total`; prerequisites provided `n of m`.
-   - **Per milestone in scope:** a table `ID · task · status · Verify · depends on`, with open findings and blockers called out. Under it, **Ready now:** the `.TODO.md` tasks whose dependencies are done, which `/autopilot` would start together, and **In flight:** the tasks that have a copy, with the copy's path, its branch and the status inside it.
-   - **Waiting for you:** unticked prerequisites (Start-now items first, then the next milestone's, each with its ID, who provides it and the tasks that need it), `BLOCKED` tasks with their NEEDED line, rework escalations, the manual QA queue by objective (which objectives have every task in `QA` and are ready for one sitting), milestones waiting for client approval, and the notes from the build that have no decision yet (how many, and every Fix now and Your decision in full).
-   - **Uncommitted work:** the `git status` summary, if any.
-   - **Next command:** the single most useful next step (for example `/plan-project` while planning isn't finished, `/plan-milestone all` or `/autopilot all` for a whole-project build, `/autopilot M02`, `/qa M02/O01`, `/verify-objective M02/O01`, `/verify-milestone M02`, `/plan-milestone M03`), with one line on why.
+## 1. Read
+
+- `docs/discovery/` (description, brief, rounds, foundation), `docs/plan/PLAN.md` (status, `**Build:**`, `**QA:**`), `docs/plan/PREREQUISITES.md` (ticks), `.claude/rules/project/`.
+- Every milestone's `MILESTONE.md` (status, mode, prerequisites) and `NOTES.md`; every task file `docs/plan/**/T*_*.md`, its status from the file suffix. For light-mode `.REVIEW.md` tasks, the last section heading tells "built, not verified", "verified PASS" and "has open findings" apart.
+- `git status --short`, `git log --oneline -10`, the current branch, and `git worktree list` (a `task/<ID>` branch is a task in flight in its own copy; its status is the suffix of its task file inside that copy).
+
+## 2. Find the stage
+
+The project's journey, in order. The current stage is the first one that isn't done:
+
+| Stage | Done when |
+|-------|-----------|
+| 1. Intake | `docs/discovery/brief.md` exists and is confirmed |
+| 2. Shape / fit check | `brief.md` has `## Shape` |
+| 3. Questions | `round-1.md` and `round-2.md` exist |
+| 4. Plan | `PLAN.md` is 🔵 Approved |
+| 5. Setup | `.claude/rules/project/structure.md` exists |
+| 6. Prerequisites | every item in `PREREQUISITES.md` is ticked or marked "Started without" |
+| 7. Task planning | `PLAN.md` has `**Build:**`, and the milestones to build next are 🔵 Approved |
+| 8. Build | every task of the approved milestones is built (full: `QA`/`DONE`; light: committed) |
+| 9. Checks and QA | every milestone 🟣 Verified and your QA done |
+| 10. Done | every milestone 🟢 Done |
+
+Stages 7–9 repeat per milestone when `**Build:**` is milestone by milestone.
+
+## 3. Print
+
+```markdown
+# <Project> · status
+
+**Journey:** ✓ Intake → ✓ Shape → ✓ Questions → ✓ Plan → ✓ Setup → ▶ Prerequisites (3 of 7) → Task planning → Build → Checks and QA → Done
+
+**Now:** <one sentence: what is happening or waiting, in plain words>
+**Waiting for you:** <what only I can do right now, or "nothing">
+
+## Milestones
+| ID | Milestone | Mode | Status | Tasks done |
+|----|-----------|------|--------|------------|
+| M01 | Foundation | light | 🔵 Approved | 4 / 9 |
+
+<Only from stage 7 on. Then, for each milestone in scope that is being built: its task table `ID · task · status · Verify · depends on` with open findings and blockers called out, **Ready now** (the `.TODO.md` tasks whose dependencies are done, which `/autopilot` would start together) and **In flight** (tasks with a copy: path, branch, status inside it).>
+
+## Waiting for you, in detail
+<Only what applies: discovery questions not answered; the plan to approve; unticked prerequisites (Start-now items first, each with its ID, who provides it and the tasks that need it); `BLOCKED` tasks with their NEEDED line; rework escalations; the manual QA queue (by objective in full mode, by milestone in light mode, and at the end with `**QA:** at the end`); milestones waiting for client approval; notes from the build without a decision (how many, and every Fix now and Your decision in full).>
+
+## Git
+<Branch, uncommitted work if any, the last commits in one line each.>
+
+**Next command:** `<one command>` — <one line on why>
+```
+
+**The next command**, by stage: 1–6 → `/plan-project` (it resumes where it stopped); 7 → `/plan-milestone all` or `/plan-milestone <next>` as `**Build:**` says; 8 → `/autopilot all` or `/autopilot <M>`; 9 → `/verify-milestone <M>`, `/verify-objective <M/O>` or `/qa <scope>`, whichever is due first; 10 → nothing, say the project is done. A blocker that only I can clear comes before any of these: name it instead.
+
+Plain words throughout: I may not be technical. No file paths in **Now** and **Waiting for you**, except the one file I'd open.
