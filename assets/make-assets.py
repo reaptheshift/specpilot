@@ -53,7 +53,14 @@ open(f"{out}/banner.svg","w").write(banner)
 G="#3fb950"; C="#39c5cf"; D="#6e7681"; T="#c9d1d9"; B="#e6edf3"; V="#d9a13a"; S="#7dd3fc"; M="#34d399"; F="#484f58"
 lines = [  # (delay seconds, [(text, color, bold)])
  (0.0, [("$ ", D, 0), ("npx create-specpilot@latest", B, 1)]),
- (1.6, [("   █o o█  █o o█   (^)   █o o█  █o o█  █o o█", "#d9a13a", 0)]),
+ (1.0, [("   ████ ████  █████  ████ ████  ███ █      ███  █████", "#fff1a8", 1)]),
+ (1.0, [("  █     █   █ █     █     █   █  █  █     █   █   █  ", "#ffe07a", 1)]),
+ (1.0, [("   ███  ████  ████  █     ████   █  █     █   █   █  ", "#ffcf4d", 1)]),
+ (1.0, [("      █ █     █     █     █      █  █     █   █   █  ", "#f5b53a", 1)]),
+ (1.0, [("  ████  █     █████  ████ █     ███ █████  ███    █  ", "#e89b2c", 1)]),
+ (1.6, [("     ◦      ▄      )      ◉      ●      ▄", "#b9a7d9", 0)]),
+ (1.6, [("   ", "#d9a13a", 0), ("█o o█", "#d9a13a", 0), ("  ", "#d9a13a", 0), ("█o o█", "#ff9a1a", 0), ("   (^)   ", "#ff9a1a", 0), ("█o o█", "#1f8f80", 0), ("  ", "#d9a13a", 0), ("█o o█", "#8b55c9", 0), ("  ", "#d9a13a", 0), ("█o o█", "#e2443f", 0)]),
+
  (1.6, [("   orchestrator", "#d9a13a", 0), (" · ", D, 0), ("implementer", "#ff9a1a", 0), (" · ", D, 0), ("verifier", "#1f8f80", 0), (" · ", D, 0), ("QA agent", "#8b55c9", 0), (" · ", D, 0), ("reworker", "#e2443f", 0)]),
  (1.6, [("✦ ", V, 0), ("Specpilot v0.3.0", B, 1), (" · Spec-driven agentic development, set up in a minute", "#b9a7d9", 0)]),
  (1.6, [(" ", T, 0)]),
@@ -92,6 +99,12 @@ for i,(t,segs) in enumerate(lines):
         w = ' font-weight="700"' if bold else ''
         spans.append(f'<tspan fill="{col}"{w}>{html.escape(txt)}</tspan>')
     extra = ""
+    # The pixel title is drawn as rectangles, like the campfire SVG: block characters in a font never line up.
+    if len(segs) == 1 and "█" in segs[0][0]:
+        cw = 8.4
+        px = "".join(f'<rect x="{left + c*cw:.1f}" y="{y-14}" width="{cw:.1f}" height="{LH}" fill="{segs[0][1]}"/>' for c, ch in enumerate(segs[0][0]) if ch == "█")
+        rows.append(f'<g class="l{i}" shape-rendering="crispEdges">{px}</g>')
+        continue
     rows.append(f'<g class="l{i}">{extra}<text x="{left}" y="{y}" xml:space="preserve">{"".join(spans)}</text></g>')
 # typing cover over the first line's command
 cmd_x = left + 2*8.4
