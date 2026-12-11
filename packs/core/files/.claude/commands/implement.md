@@ -17,7 +17,8 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 - Read `AGENTS.md`, the task file, its `MILESTONE.md` (mode, prerequisites), its `OBJECTIVE.md` in full mode (including the objective's Definition of Done), and the parts of `docs/constitution/Tech.md` and `docs/constitution/DB.md` the task touches.
 - The milestone must be **🔵 Approved** (or later). If it isn't, stop and tell me.
 - The file must end in `.TODO.md`. If it doesn't, stop and tell me its status.
-- Everything in "Depends on" must be done: tasks `DONE` (in a batch run or under autopilot, see their rules), objectives with all tasks `DONE`, milestones 🟢 Done or 🟣 Verified. If not, stop and tell me.
+- Everything in "Depends on" must be done: a task counts as done when it is `.DONE.md` or `.QA.md`, or `.REVIEW.md` and committed (landed, with separate copies); a **Verify: yes** task only once its own verifier passed; objectives with all their tasks done that way; milestones 🟢 Done or 🟣 Verified. If not, stop and tell me.
+- **A release task** (Go live, a store submission, a publish) runs only by hand, once its milestone is 🟣 Verified (the milestone check passed). Do everything up to the outward step, then show me exactly what goes out (production deploy, DNS, submission) and wait for my yes before each one.
 - Open the milestone's **## Prerequisites** section. Every item this task needs must be ticked (AGENTS.md § 3), its value present where the item says in `docs/plan/PREREQUISITES.md`, and its **Agent checks it with** command passing (an env file, a hosting secret, a config var, a logged-in CLI, a file on disk). If one is missing, stop before writing code and tell me which, instead of discovering it halfway.
 - Record the starting point: run `git rev-parse HEAD` and `git status --short`.
 
@@ -36,7 +37,7 @@ Your job: build exactly what the task says, nothing more, check your own work, a
 Don't hand over obvious defects; the verifier's time is for what you couldn't see.
 - Run the checks in `docs/constitution/Tech.md` § Checks and fix what fails within scope.
 - For anything a user sees or uses, load the `proof-ladder` skill and prove it with the rung-2 tool `docs/constitution/Tech.md` § How changes are proven lists for it. For web pages, load the `ui-verification` skill, run the UI check on the task's routes with the **core** set, look at the screenshots, and fix Blocker/Major issues. Walk through the interaction checklist (full) or each Done-when item (light). If the tool doesn't exist yet, say so in the report.
-- Go through every criterion (ACs and DoD in full mode, Done-when items in light mode). Note how you checked each one. In full mode the verifier decides PASS or FAIL; in light mode with **Verify: no**, your self-check is the check, so be strict and mark anything only a human can confirm as `manual` with exact steps.
+- Go through every criterion (ACs and DoD in full mode, Done-when items in light mode). Note how you checked each one. For a **Verify: yes** task its own verifier decides PASS or FAIL; for any other task (both modes) your self-check is what lands it, and the milestone check comes later, so be strict and mark anything only a human can confirm as `manual` with exact steps.
 
 ## 4. Implementation report
 
@@ -78,9 +79,8 @@ Then rename the file:
 - **BLOCKED** → `.BLOCKED.md`. Tell me what decision or input is needed.
 
 Finish with a short summary: what you built, the checks and their results, the new file name, and the next step:
-- full mode → `/verify-task <ID>` in a new session,
-- light mode, **Verify: yes** → `/verify-task <ID>` in a new session,
-- light mode, **Verify: no** → the next task; the milestone verification and launch QA cover it.
+- **Verify: yes** → `/verify-task <ID>` in a new session,
+- **Verify: no** (both modes) → commit it and go on with the next task; the milestone check (`/verify-milestone <M>` when every task is built) covers it.
 
 ## 5. Batch run: a whole milestone
 
@@ -92,4 +92,4 @@ You are now the **batch orchestrator**. You don't write code yourself.
 4. For each `.TODO.md` task, in ID order, **sequentially**: launch one `implementer` agent with the task ID and this note: "Batch run: a dependency ending in `.REVIEW.md` counts as satisfied. The user is not available: write BLOCKED instead of asking." Wait for it to return before launching the next. Skip `.REVIEW.md`, `.QA.md` and `.DONE.md` tasks. A `.BLOCKED.md` task stays blocked; continue with the tasks that don't depend on it.
 5. Run in parallel only if I asked for it, and then follow the `parallel-runs` skill.
 6. **No verification, no commits** in a batch run.
-7. End with a table `ID · title · status before → after · checks · needs`, every `needs:` line verbatim, and the next step: `/verify-milestone <ID>` (light), or `/verify-task` per task / `/autopilot <ID>` to verify and commit (full).
+7. End with a table `ID · title · status before → after · checks · needs`, every `needs:` line verbatim, and the next step: `/verify-task` for each Verify: yes task, then `/verify-milestone <ID>` once every task is built, or `/autopilot <ID>` to do it all and commit.

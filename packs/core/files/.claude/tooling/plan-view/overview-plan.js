@@ -69,7 +69,7 @@ const WORK_STEPS = [
   { name: "Prepare", text: "Every account, key and access the project needs, checked one by one.", who: "you provide" },
   { name: "Plan tasks", text: "Each milestone split into small tasks with clear checks.", who: "you approve" },
   { name: "Build", text: "Agents build ready tasks in parallel, one commit per task." },
-  { name: "Verify", text: "Independent agents check every result with evidence." },
+  { name: "Verify", text: "Risky tasks get their own check; each finished milestone is checked as a whole, then the QA agent tries to break it." },
   { name: "Your QA", text: "You try what was built, with step-by-step instructions.", who: "you check" },
 ];
 

@@ -14,8 +14,9 @@ Each destructive step needs its **own** explicit user confirmation (stage ≠ co
 ## Branch policy
 
 - **Early work** (`early_work_on_main`): developing on `main` is fine.
-- When the app is about to use real **staging/production** hosting (Vercel, Cloudflare Workers, etc.), if only `main` exists and `ask_to_split_branches_before_prod_hosting` is true: **ask** whether to create/switch to `staging` for active work and keep `main` release-ready. Do not split silently.
-- After split: default active work → `staging_branch`; protect `main` / `master`.
+- Follow `AGENTS.md` → Project-specific notes → Git: everything is built on `main` until the **first public release**. A preview or staging deploy before that is not a reason to branch (environments aren't branches).
+- At the first public release (the release task says so), if `ask_to_split_branches_before_prod_hosting` is true: **ask** whether to start the `stage` branch for the work after it and keep `main` as what's live. Do not split silently. An internal tool stays on `main`.
+- After the split: active work → `stage` (`staging_branch`); protect `main` / `master`.
 
 ## Deploy / promote
 

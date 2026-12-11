@@ -113,7 +113,7 @@ Import feature types from `src/types/` when shared; do not duplicate.
 
 | Location                       | Scope                                                                                                                   | Belongs here |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `src/components/ui/`           | shadcn/ui primitives—`pnpm dlx shadcn@latest add`; no business logic; product UI composes them in feature `components/` |
+| `src/components/ui/`           | shadcn/ui primitives—`pnpm dlx shadcn@<version in Tech.md § 1> add`; no business logic; product UI composes them in feature `components/` |
 | `src/components/composites/`   | Multi-part, domain-agnostic patterns                                                                                    |
 | `src/components/layout/`       | Global nav, footer, shells                                                                                              |
 | `src/features/<f>/components/` | Feature-specific UI (UsersTable, UserCard)                                                                              |

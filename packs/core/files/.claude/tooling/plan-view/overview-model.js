@@ -122,7 +122,8 @@ function readTech(markdown) {
       .map((row) => ({
       piece: cell(row, "piece"),
       choice: cell(row, "choice"),
-      version: cell(row, "version"),
+      // A template's placeholder ({{next}}) is filled at setup, after the plan is approved.
+      version: /\{\{/.test(cell(row, "version")) ? "set at setup" : cell(row, "version"),
       status: cell(row, "status"),
       whatFor: cell(row, "what for"),
     })),

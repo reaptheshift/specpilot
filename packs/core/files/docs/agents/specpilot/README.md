@@ -56,7 +56,7 @@ To take Specpilot out again: `npx create-specpilot@latest remove` deletes the wo
 | `/implement T014` | B Implementer | Builds one task, self-checks, writes the report |
 | `/implement M02` | B, batch | Every task of the milestone in order, one fresh subagent each, no verification, no commits |
 | `/autopilot M02` · `all` | E Autopilot | Per task: implement → verify → rework (max 2 rounds) → commit, in fresh subagents, every ready task in parallel; with `all`, milestone after milestone (a plan check before each, a milestone check after); stops only when you're needed |
-| `/verify-task T014` | C Verifier | One independent verification with evidence. Each task gets it once, when it is built |
+| `/verify-task T014` | C Verifier | One independent verification with evidence: Verify: yes tasks get it when built, any other task when you ask |
 | `/verify-objective M02/O01` | C Verifier | Full mode: the objective as a whole, against its Done when. Tasks that already passed are not verified again |
 | `/verify-milestone M02` | C Verifier | The milestone as a whole: end-to-end flows, PRD coverage, a11y, performance, regressions. Tasks and objectives that already passed are not verified again |
 | `/rework T014` | D Rework | Fixes only the reported findings, with fresh context |
@@ -81,7 +81,7 @@ you: description
   └─ /plan-project ── intake ── shape / fit check ── round 1 ── round 2
        ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
        ── setup: starter project + project rules ── prepare: every key and account, checked
-       ├─ one at a time: /plan-milestone M01 ── "approved" ── /autopilot M01 ── /verify-milestone ── /qa ── 🟢 Done ── M02 …
+       ├─ one at a time: /plan-milestone M01 ── "approved" ── /autopilot M01 (builds, then runs the milestone check) ── /qa ── 🟢 Done ── M02 …
        └─ all at once:   /plan-milestone all ── "approved" ── /autopilot all ── /qa ── 🟢 Done
 ```
 

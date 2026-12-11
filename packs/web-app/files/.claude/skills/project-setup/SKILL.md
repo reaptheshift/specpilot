@@ -71,7 +71,7 @@ Ask before major upgrades if the app already has real product code. On a fresh b
 | Next.js + eslint-config-next | Already from create-next-app; upgrade deliberately (see **Versions** above)                                                                                            |
 | React / react-dom            | Versions required by that Next release                                                                                                                                 |
 | Tailwind / PostCSS           | Project’s current major                                                                                                                                                |
-| **shadcn**                   | If no `components.json`: `pnpm dlx shadcn@latest init` (defaults aligned with App Router + `src/`). Then ensure `src/lib/utils.ts` (`cn`) exists. Skill: `shadcn` (§6) |
+| **shadcn**                   | If no `components.json`: `pnpm dlx shadcn@<version in Tech.md § 1, or Specpilot's pin> init` (defaults aligned with App Router + `src/`). Then ensure `src/lib/utils.ts` (`cn`) exists. Skill: `shadcn` (§6) |
 | **Supabase**                 | `pnpm add @supabase/supabase-js @supabase/ssr`. Offer `pnpm dlx supabase init` if no `supabase/` folder (ask). CLI via `pnpm dlx supabase`. Skills via §6              |
 | Vendor skills                | Always refresh (§6)                                                                                                                                                    |
 

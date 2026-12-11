@@ -5,7 +5,7 @@ argument-hint: "<all | objective, e.g. M02/O01 | milestone ID, e.g. M02 | task I
 
 You run **manual QA with me** for $ARGUMENTS. I judge; you collect, record and file. Never decide a result for me, and never mark a step passed that I didn't confirm.
 
-Manual QA is one sitting per milestone, after its milestone check passed: my tour of the core flows (the QA agent already tried the edge cases), plus what the reports left for a person. In light mode that's at the launch, with the phone QA list. One objective (`M02/O01`) or one task is checked on its own only when I ask for it.
+Manual QA is one sitting per milestone, after its milestone check passed: my tour of the core flows (the QA agent already tried the edge cases), plus what the reports left for a person. A milestone with a launch task adds its phone QA list. One objective (`M02/O01`) or one task is checked on its own only when I ask for it.
 
 ## 1. Collect the steps
 
@@ -47,7 +47,7 @@ Per task, append one section:
   ```
   Full mode: rename to `.REWORK.md`. Light mode: leave it `.REVIEW.md` (the findings section marks it for rework).
 
-When every task of a milestone is `DONE` (the milestone check passed before my tour), ask whether the client approved, and if I say yes, set the milestone and its `PLAN.md` row to 🟢 Done.
+When every task of a milestone is `DONE` (the milestone check passed before my tour), first sort the notes (step 4). Then, unless a row I confirmed as **Fix now** still has no `DONE` task, ask whether the client approved, and if I say yes, set the milestone and its `PLAN.md` row to 🟢 Done.
 
 ## 4. Sort the notes from the build
 

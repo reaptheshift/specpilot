@@ -57,7 +57,7 @@ validation_preferences:
   a11y_severity: advisory
 
   git:
-    # Early work may go to main; split a staging branch off before real production hosting.
+    # Everything is built on main until the first public release; then work moves to the stage branch (AGENTS.md, Git).
     early_work_on_main: true
     ask_to_split_branches_before_prod_hosting: true
     default_working_branch: main

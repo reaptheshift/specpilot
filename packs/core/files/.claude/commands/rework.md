@@ -50,4 +50,4 @@ Append to the task file:
 
 Rename the file: full mode `.REWORK.md` → `.REVIEW.md`; light mode it stays `.REVIEW.md`. **BLOCKED** → `.BLOCKED.md` in both modes.
 
-Finish with a summary of the fixes. Next step: `/verify-task <ID>` in a new session.
+Finish with a summary of the fixes. Next step: a **Verify: yes** task gets `/verify-task <ID>` in a new session; any other task is checked again at the milestone check (`/verify-milestone <M>`, which `/autopilot` runs by itself).

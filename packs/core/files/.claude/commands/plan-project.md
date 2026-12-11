@@ -39,11 +39,11 @@ Follow `discovery-questions` → `references/intake.md`: save my description wor
 
 ## 2. Shape or fit check
 
-Follow `references/shape.md`. **Without a template:** propose what kind of thing to build, with realistic options and a ★, and lock in my choice (`brief.md` § Shape and Tech.md § 1). **With a template:** say in one or two lines whether the idea fits it; if a need doesn't fit, give me the options and let me decide before going on.
+Follow `references/shape.md`. **In an adopted project:** write `## Shape` from the adoption scan (what the product is today, its surfaces) and ask me only to confirm. **Without a template:** propose what kind of thing to build, with realistic options and a ★, and lock in my choice (`brief.md` § Shape and Tech.md § 1). **With a template:** say in one or two lines whether the idea fits it; if a need doesn't fit, give me the options and let me decide before going on.
 
 ## 3. Round 1
 
-Read the question files `SKILL.md` names for this kind, product and surfaces, and list them at the top. Ask about 30 questions in **one message**: 4 options each, one ★ with its reason. Don't ask what the brief already answers. Add the project-specific questions no bank covers. With more than one surface, include `references/layout.md`'s questions; without a template, `references/technology.md`'s. **Stop** and wait. Then save `round-1.md` and continue straight to step 4.
+Read the question files `SKILL.md` names for this kind, product and surfaces, and list them at the top. Ask about 30 questions in **one message**: 4 options each, one ★ with its reason. Don't ask what the brief already answers. Add the project-specific questions no bank covers. With more than one surface, include `references/layout.md`'s questions; without a template (manifest `type` null) and before any technology row is Decided, `references/technology.md`'s (the "Kind of product" row doesn't count). In an adopted project, the stack found in the code is confirmed in round 1 instead (each **Found in code** row as a question: keep it ★, or change it), and nothing is proposed from scratch. **Stop** and wait. Then save `round-1.md` and continue straight to step 4.
 
 ## 4. Round 2
 
@@ -81,7 +81,8 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
   - the env example file and every outside service connected and verified (the values come from the Prepare step),
   - for a project with a UI: base layout per surface, design tokens and shared components,
   - the way a change reaches people: a deploy pipeline to preview or staging (web), a release build (apps, tools), a package publish (libraries), as far as M01 can go without production,
-  - the Checks table in Tech.md updated.
+  - the Checks table in Tech.md updated,
+  - **the Project-specific notes in `AGENTS.md` filled in** (its last M01 task): how to run the app and the app for verification, the all-checks command, the proof tools, the **Worktree setup** (so `/autopilot` can give each task its own copy), the ports, what every copy shares, the working branch; and `.claude/worktrees/` excluded from the type check, the test runner and the linter, so the copies never count as the project's code.
 
   No business features in M01. In light mode, M01 is about 6–10 plain tasks, not a tree of objectives.
   **In an adopted project**, M01 completes only what's missing: the items above that don't exist yet, the **Blocking** gaps, and the **Risk** gaps unless the Decision puts them in the alignment milestone. With the Decision **Align**, M02 is "Bring the project in line" with the gaps it chose; with **Align as you go**, each milestone's Includes names the Drift gaps in the code it touches.
@@ -131,8 +132,9 @@ What this milestone delivers and why (2–4 sentences). What the user can do onc
 - <What is deliberately left to other milestones or out of scope>
 
 ## Done when
-- Every task is `DONE` (full: and every objective 🟣 Verified)
-- `/verify-milestone` passes, covering these end-to-end flows: <list>
+- Every task is built and committed (the release task, if any, comes after the check)
+- The milestone check passes (the milestone verifier, then the QA agent), covering these end-to-end flows: <list>
+- Your tour (`/qa`) is done
 - Client approval: <required | not needed>
 
 ## QA flows
@@ -153,12 +155,12 @@ Present, in this order: the foundation in a few lines (what it's made of, where 
 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
-- commit everything this command wrote: `Plan approved` (approving is asking you to commit it),
+- commit everything this command wrote, and in an adopted project the adoption docs too: `Plan approved` (approving is asking you to commit it),
 - go on with step 7. If this session is already long (the intake, both rounds and the plan), suggest I continue in a new session with `/plan-project`: it resumes at setup.
 
 ## 7. Set up
 
-Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**: with a template, run its setup command (it builds the starter app, fills Tech.md's versions, runs the checks and commits); without one, the technology's starter command and a `Starter project` commit; in an adopted project, nothing to build. Then write `.claude/rules/project/structure.md` (and, without a template, the stack rule), point Tech.md § 2 and § 3 at them, and commit `Project structure rules`. If setup fails, show me what failed and stop: nothing builds on a broken starter.
+Follow the `project-foundation` skill, **2. Setup** and **3. The project layer**. If the starter already exists (a `Starter app from Specpilot` or `Starter project` commit, or with a template a `package.json`), skip straight to the project layer: a resumed session never runs setup twice. Otherwise, with a template, run its setup command (it builds the starter app, fills Tech.md's versions, runs the checks and commits); without one, the technology's starter command and a `Starter project` commit; in an adopted project, nothing to build. Then write `.claude/rules/project/structure.md` (and, without a template, the stack rule), point Tech.md § 2 and § 3 at them, and commit `Project structure rules`. If setup fails, show me what failed and stop: nothing builds on a broken starter.
 
 ## 8. Prepare
 
@@ -168,8 +170,8 @@ Follow the `prerequisites` skill, **The Prepare step**: every item, for every mi
 
 Ask me once, with a ★:
 
-- **(a) Every milestone now, then build the whole project in one run** (★ for light mode or up to about 4 milestones): `/plan-milestone all` plans them one after another with my answers and one approval at the end; then `/autopilot all` builds them in order.
-- **(b) One milestone at a time** (★ for full mode or larger projects): `/plan-milestone M01`, build it, then plan M02 with what M01 taught us.
+- **(a) Every milestone now, then build the whole project in one run** (★ when the default mode is light and there are up to about 5 milestones): `/plan-milestone all` plans them one after another with my answers and one approval at the end; then `/autopilot all` builds them in order.
+- **(b) One milestone at a time** (★ otherwise: full mode or more milestones): `/plan-milestone M01`, build it, then plan M02 with what M01 taught us.
 
 With (a), also ask when I do my manual QA, with a ★:
 - **After each milestone** (★ when there are real users, money or personal data, or later milestones build on what the earlier ones show on screen): the run stops after each milestone's check; what I find is fixed before the next milestone builds on it.

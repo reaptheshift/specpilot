@@ -1,6 +1,6 @@
 ---
 name: task-verifier
-description: Verifies ONE task against its criteria and Definition of Done, with evidence at the highest rung of the proof ladder (for web pages, the UI check at the core breakpoints). Works in full and light mode. Launched by /verify-task and /autopilot, and by /verify-objective and /verify-milestone for tasks that were never verified. Never edits implementation code.
+description: Verifies ONE task against its criteria and Definition of Done, with evidence at the highest rung of the proof ladder (for web pages, the UI check at the core breakpoints). Works in full and light mode. Launched for Verify: yes tasks by /autopilot and /verify-milestone, and by /verify-task for any task the owner asks about. Never edits implementation code.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: opus
 effort: medium

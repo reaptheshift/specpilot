@@ -12,7 +12,7 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 3. `git status --short` must be empty. If not, stop: I commit or discard first.
 4. Run on the **working branch** the Project-specific notes name (Git: `main` until the first public release, then `stage`). If you're on a branch the notes call live-only (`main` after the release), stop and tell me which branch to switch to. Never create a branch for the run.
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
-6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md` (`prerequisites` skill). If not, stop and list the unticked items with what each task needs; a run that will block on a credential is not started. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
+6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md` (`prerequisites` skill). If not, stop, list the unticked items with what each task needs, and tell me to provide them with `/plan-project` (it resumes at Prepare); a run that will block on a credential is not started. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
 7. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
 
 ## 2. The loop
@@ -71,7 +71,7 @@ Then start the next build phase with every task that is ready now and every `.RE
 **Where a task stands** (`.REVIEW.md` files): look at the last of these sections in the file: `## Implementation report`, `## Rework report`, a findings section (`## Findings`, `## Milestone findings`, `## QA findings`, `## Manual QA findings`), `## Verification`.
 - `.DONE.md` → finished.
 - `.BLOCKED.md` → as in full mode.
-- `.TODO.md` → needs an implementer once it is **ready** (a dependency counts as satisfied when `.REVIEW.md` or `.DONE.md`).
+- `.TODO.md` → needs an implementer once it is **ready** (the same rule as full mode: a task counts as done when it is `.DONE.md` or `.QA.md`, or `.REVIEW.md` and committed (landed, with separate copies); a **Verify: yes** task only once its own verifier passed).
 - `.REVIEW.md`, last section a findings section → needs a reworker.
 - `.REVIEW.md`, **Verify: yes**, last section an implementation or rework report → needs a verifier.
 - `.REVIEW.md`, otherwise (Verify: no, or last section `## Verification … PASS`) → **Commit** if `git status` shows its changes, else finished.
@@ -82,7 +82,7 @@ Then start the next build phase with every task that is ready now and every `.RE
 
 **Check phase.** Commit the **Verify: no** tasks of the phase first. Then, if a **Verify: yes** task waits, do the shared run setup and launch its verifiers as in full mode (light mode is in the verifier's instructions). Read each verifier's return block: `verdict: PASS` → **Commit**; `FAIL` → the next build phase, as rework. A phase without a task to verify needs no shared run setup.
 
-The milestone check runs as in full mode, before the launch task. The launch task (Go live) is never run by autopilot past its pre-launch checks: production deploys, DNS changes and anything outward-facing in it wait for me. Stop before it with the report.
+The milestone check runs as in full mode, before the launch task. The launch task (Go live) is never run by autopilot: it waits for me, and runs by hand with `/implement <ID>` once the milestone check passed. Stop before it with the report, and name it as the next command.
 
 ### Commit (both modes)
 
@@ -118,16 +118,16 @@ Each task gets its own copy of the project, so the phases fall away: a task move
    - Launch its `task-verifier` in `review` mode with the task ID, the run ID, the copy's path, the base URL with that port (or "none"), the check file, the evidence folder and the lock folder.
    - When it returns, stop the app by its process ID.
 
-   Light mode: a **Verify: no** task skips this step and waits to land as soon as its implementer returns `COMPLETE`.
+   A **Verify: no** task (both modes) skips the verifier: it waits to land as soon as its implementer or reworker returns `COMPLETE` and the checks in its copy pass.
 
-**3. After the verdict.** `.REWORK.md` → count the rework reports as described for the build phase, then launch a `reworker` in the same copy with the same paths, and go back to step 2. `.QA.md` (light mode: `verdict: PASS`) → the task waits to land.
+**3. After the verdict.** `.REWORK.md` (light mode: a new findings section) → count the rework reports as described for the build phase, then launch a `reworker` in the same copy with the same paths, and go back to step 2. `.QA.md` (light mode: `verdict: PASS`) → the task waits to land.
 
 **4. Land.** One task at a time, lowest ID first. Commit your own notes in the main checkout before you start.
    1. **Commit in the copy.** Compare `git status --short` in the copy with the paths under `### Files changed` in the task's reports. A changed file that no report lists, and that an open merge didn't bring in, parks the task: show me the list. Otherwise `git add -A` and commit with the task's commit message.
    2. **Bring the copy up to date:** `git merge <working branch>` in the copy.
       - Nothing came in, or the merge was clean and brought only files under `docs/` → go on.
-      - The merge was clean and brought code → run the shared checks in the copy again. If they fail, the task has not landed: rename its file in the copy from `.QA.md` to `.REWORK.md` and launch a `reworker` with "Landing rework" and the path of the failing check output.
-      - The merge stopped on a conflict → leave it open, rename the task file in the copy to `.REWORK.md`, and launch a `reworker` with "Landing rework: open merge" and the conflicted files.
+      - The merge was clean and brought code → run the shared checks in the copy again. If they fail, the task has not landed: full mode, rename its file in the copy to `.REWORK.md`; light mode, keep `.REVIEW.md` and append `## Findings (landing)` with the path of the failing check output. Then launch a `reworker` with "Landing rework" and that path.
+      - The merge stopped on a conflict → leave it open, mark the task for rework as above (full: `.REWORK.md`; light: `## Findings (landing)` listing the conflicted files), and launch a `reworker` with "Landing rework: open merge" and the conflicted files.
 
       A landing rework counts as a rework round and goes back to step 2: what changed after verification is verified again.
    3. **One commit on the working branch.** In the main checkout: `git merge --squash task/<ID>`, then commit with the task's commit message. `git diff --quiet HEAD task/<ID>` must hold: the working branch now has exactly what was checked. Record the sha in the run log.
@@ -182,7 +182,7 @@ One run builds every milestone in scope, on the working branch, with **one pool 
 1. **Still accurate?** Its tasks were planned before the code they build on existed. For each task, compare its Notes, Touches and Depends on with what the earlier milestones actually built: the files, tables and names its reports list. Small differences that change no scope, criterion or decision (a file that has another name, a column that already exists): write them in `MILESTONE.md` under `## Plan check (<date>)`, one line per task ID with what the task should use instead. Implementers read `MILESTONE.md`, so they see it; the task files stay untouched. A difference that changes scope, a criterion or a decision: stop the run and show me (`/plan-milestone <M>` changes it).
 2. Its prerequisites are ticked (an item I started without stops the run here).
 
-**After each milestone:** when its tasks are finished (full: all `.QA.md`/`.DONE.md`; light: all committed, before the release task), run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session: the milestone verifier, then the QA agent. Their findings to fix go back to the tasks as rework in the same run, and the QA agent's tour joins the manual QA queue; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
+**After each milestone:** when every task is built and committed (landed), apart from its release task, run the milestone check as `.claude/commands/verify-milestone.md` describes, in this session: the milestone verifier, then the QA agent. Their findings to fix go back to the tasks as rework in the same run, and the QA agent's tour joins the manual QA queue; a milestone that still fails after the rework rounds stops the run before the milestones that depend on it, and the others go on.
 
 **Manual QA** is collected for the end: the final report lists every milestone's tour waiting for `/qa`, in plan order, unless `PLAN.md` says `**QA:** after each milestone`, in which case the run stops after each milestone's check with that milestone's QA queue.
 

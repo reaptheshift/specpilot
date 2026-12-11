@@ -20,7 +20,7 @@ The paths below are one app's. **The project's structure rule** (`.claude/rules/
 src/features/<feature>/{components,hooks,lib,server,types,utils,tests}/
 ```
 
-Ask the user for feature names before creating features. Never invent them.
+Feature names come from the plan (the task names the feature). Never invent one; ask only when the plan has none.
 
 ## Promotion
 
@@ -40,4 +40,4 @@ All files and folders: **kebab-case**. Component exports: **PascalCase** (`compo
 
 ## Primitives
 
-shadcn primitives only in `src/components/ui/` via CLI (`pnpm dlx shadcn@latest add`). No business logic in `ui/`.
+shadcn primitives only in `src/components/ui/` via CLI (`pnpm dlx shadcn@<version in Tech.md § 1> add`). No business logic in `ui/`.

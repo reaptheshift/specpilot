@@ -11,7 +11,7 @@ description: How several agents build one project at the same time without break
 |---|---|---|
 | Where a task is built | in its own copy of the project: a git worktree at `.claude/worktrees/<task ID>/` on the branch `task/<task ID>` | in the one working tree everyone shares |
 | Used when | the Project-specific notes in `AGENTS.md` have a **Worktree setup** | they don't, or the user asks for it |
-| At once | 8 tasks, unless the notes say otherwise | 4 implementers and reworkers, unless the notes say otherwise |
+| At once | the agent limit (`.specpilot/manifest.json` → `agents`, 10 by default; a lower number in the notes wins) | at most 4 implementers and reworkers, or the agent limit if lower |
 | A built task | is checked and verified at once, in its copy | waits until every agent of the phase has stopped: the checks need a quiet tree |
 | Two tasks that edit the same file | may run together; the second to land merges the first | never in the same phase |
 | The working branch | gets one commit per verified task, one task at a time | gets one commit per verified task, staged from the task's file list |

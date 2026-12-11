@@ -13,7 +13,7 @@
 | UI runtime | React | {{react}} | Decided | |
 | Language | TypeScript (strict) | {{typescript}} | Decided | |
 | Styling | Tailwind CSS | {{tailwindcss}} | Decided | Utility classes and design tokens (`src/styles/globals.css`) |
-| UI components | shadcn/ui (Base UI primitives) | {{shadcn}} | Decided | Primitives in `src/components/ui/`, added with `pnpm dlx shadcn@latest add` |
+| UI components | shadcn/ui (Base UI primitives) | {{shadcn}} | Decided | Primitives in `src/components/ui/`, added with `pnpm dlx shadcn@<version in Tech.md § 1> add` |
 | Database / backend | Supabase: Postgres, Auth, Storage, Edge Functions | CLI {{supabase}} | Decided | Data, auth, files; webhooks, cron and background jobs (`backend-placement` rule) |
 | Supabase clients | `@supabase/supabase-js`, `@supabase/ssr` | {{@supabase/supabase-js}} · {{@supabase/ssr}} | Decided | `src/lib/supabase/` (browser, server, proxy) |
 | Validation | Zod | {{zod}} | Decided | Env (`src/lib/env.ts`) and every server input (`validation` skill) |

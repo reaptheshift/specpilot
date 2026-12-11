@@ -618,7 +618,7 @@ function commandGroups(template: boolean, existing: boolean): { title: string; i
     {
       title: "Check",
       items: [
-        ["/verify-milestone M01", "an independent check of the whole milestone"],
+        ["/verify-milestone M01", "check a milestone as a whole, then the QA agent (autopilot runs it by itself)"],
         ["/qa M01", "you try what was built, with step-by-step instructions"],
       ],
     },
@@ -737,11 +737,12 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@latest update`);
   }
   if (args["no-template"]) return dropTemplate(args, target, manifest, interactive);
+  // --agents changes only the limit: no workflow update, no clean-tree check (it's one number in the manifest).
   if (args.agents) {
     const agents = await chooseAgents(args, false);
     if (!args["dry-run"]) saveManifest(target, { ...manifest, agents });
-    p.log.success(`${args["dry-run"] ? "Would set" : "Set"} the agent limit to ${agents}: /autopilot runs up to ${agents} agents at once.`);
-    manifest.agents = agents;
+    p.outro(`${args["dry-run"] ? "Would set" : "Set"} the agent limit to ${agents}: /autopilot runs up to ${agents} agents at once.`);
+    return;
   }
   const pack = manifest.type ? loadPack(manifest.type) : null;
   const packs = projectPacks(manifest.type, manifest.language);

@@ -40,7 +40,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | **A1 · Project Planner** | `/plan-project` | Intake conversation → shape or template fit check → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
 | **A2 · Milestone Planner** | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
 | **B · Implementer** | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
-| **C · Verifiers** | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier`, `objective-verifier` and `milestone-verifier` agents judge with evidence. Each level is verified once: a task when it is built, then the objective as a whole, then the milestone as a whole | Edit code, criteria or decisions; repeat a check that already passed |
+| **C · Verifiers** | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier` (Verify: yes tasks, when built), `milestone-verifier` (the milestone check, covering every other task) and `objective-verifier` (only on request) judge with evidence. A check that passed isn't repeated | Edit code, criteria or decisions; repeat a check that already passed |
 | **D · Rework** | `/rework T014` | Fixes only the reported findings, with fresh context | Add features, change criteria |
 | **F · QA agent** | in `/verify-milestone` (and `/autopilot`'s milestone check) | Once per finished milestone, after the milestone verifier: uses the product like real users on phone and desktop, tries to break its QA flows, sorts what it finds (fixed in the run, your decision, later) and writes your short tour | Edit code, pass or fail a task, repeat the verifiers' checks |
 | **E · Autopilot** | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
@@ -118,8 +118,9 @@ milestone check        /verify-milestone: the milestone verifier (every task wit
    ▼
 /autopilot M02         per task: implement → (Verify: yes → verify → rework ≤ 2) → commit; ready tasks in parallel
   or /implement M02    every task in order, one subagent each, no verification, no commits
-   ▼ before the launch task
-/verify-milestone M02  end-to-end flows on the preview URL, plus the Verify: yes tasks
+   ▼ when every task is built and committed
+milestone check        /verify-milestone (autopilot runs it): the milestone verifier on every task without its
+                       own verifier and the end-to-end flows, locally; then the QA agent
    ▼
 launch task            go live; its Done when holds the phone QA list → /qa M02 → every task DONE
 ```
@@ -133,7 +134,7 @@ launch task            go live; its Done when holds the phone QA list → /qa M0
   - **Objectives** are verified only when you ask (`/verify-objective`). A passed task is verified again only when you ask (`/verify-task <ID>`).
   - **The risk, and how it's held:** a task without its own verifier could be wrong in a way the checks don't catch, and others could build on it before the milestone check. That's why tasks others build on get Verify: yes, every task's criteria still have to pass its implementer's self-check with evidence, and the milestone check comes before any of it reaches you.
 - **Manual QA is your tour, once per milestone** (`/qa M01`): the core flows only a person can judge, after the QA agent has hammered the rest.
-- **Notes from the build.** What an implementer or a verifier notices outside its task is neither fixed nor lost. `/autopilot` writes it into the milestone's `NOTES.md`, one row per note, and proposes for each: **Fix now**, **Your decision**, **Later** or **No action**. You confirm or change the sorting in the objective's `/qa` sitting. A confirmed Fix now becomes an appended task (`/plan-milestone <M>`). The run never waits for the sorting, and a milestone isn't 🟢 Done while a confirmed Fix now has no `DONE` task.
+- **Notes from the build.** What an implementer or a verifier notices outside its task is neither fixed nor lost. `/autopilot` writes it into the milestone's `NOTES.md`, one row per note, and proposes for each: **Fix now**, **Your decision**, **Later** or **No action**. You confirm or change the sorting in the milestone's `/qa` sitting. A confirmed Fix now becomes an appended task (`/plan-milestone <M>`). The run never waits for the sorting, and a milestone isn't 🟢 Done while a confirmed Fix now has no `DONE` task.
 - `/verify-milestone` can run at any time. It reports what works, what doesn't, and what isn't according to plan.
 - **The whole project in one run** (`/autopilot all`, after `/plan-milestone all`): independent milestones at the same time, dependent ones after the milestones they use (**Milestones in parallel** below). Before each one, autopilot checks its tasks against what the earlier milestones really built (small differences go into `MILESTONE.md` § Plan check, anything that changes scope stops the run); after each one, the milestone check. Your manual QA is collected for the end, or after each milestone when `PLAN.md` says `**QA:** after each milestone`.
 
@@ -243,7 +244,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 - Only in-scope changes, following the coding conventions in [docs/constitution/Tech.md](docs/constitution/Tech.md#3-coding-conventions) and the task's Decisions or Notes.
 - The docs are updated if the task changed the stack, structure or schema.
 - The task file contains the implementation report, the verification (where one ran), and the QA result.
-- Committed as `T014: <task title>` (under `/autopilot`, that commit lands before your manual QA, and the QA result follows as a docs-only commit: `M02/O01: QA result` for an objective's sitting).
+- Committed as `T014: <task title>` (under `/autopilot`, that commit lands before your manual QA, and the QA result follows as a docs-only commit: `M02: QA result`).
 
 ## 8. Agents do the work
 
@@ -317,7 +318,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 - **Environments aren't branches.** A staging environment (its own database, a preview deploy) can exist before the release, to show the work; a <`stage`> branch only makes sense once a live <`main`> needs protecting.
 - **Merging and pushing are yours.** No agent merges or pushes.
 - **The plan is committed on approval.** `/plan-project` and `/plan-milestone` commit what they wrote when you approve it, so `/autopilot` starts from a clean tree.
-- Commit messages follow Conventional Commits with the task ID in the subject: `feat(<scope>): T014 <task title>`, and `docs(plan): M01/O01 QA result` for QA results.
+- Commit messages: `T014: <task title>` for a task, `M01: QA result` for a tour, `M01: build notes`, `Plan approved` and the other planning commits as the commands name them.
 
 **Commands and pack updates**
 

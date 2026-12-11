@@ -1,6 +1,6 @@
 # Technology, while it's open
 
-Only when `docs/constitution/Tech.md` § 1 has no **Decided** rows (a project without a template). With a template, the technology is decided: never ask about it.
+Only for a new project without a template (`.specpilot/manifest.json` → `type` is null), while no technology row in `docs/constitution/Tech.md` § 1 is **Decided** (the "Kind of product" row from the shape step doesn't count). With a template, the technology is decided: never ask about it. In an adopted project, the code decides it: round 1 confirms what was found instead.
 
 ## Ask about needs and constraints, not about tools
 

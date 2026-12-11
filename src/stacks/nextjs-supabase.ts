@@ -136,6 +136,9 @@ export const scaffold: Step[] = [
       copyFileSync(join(refs(ctx), "prettierignore"), join(ctx.target, ".prettierignore"));
       copyFileSync(join(refs(ctx), "eslint-boundaries.mjs"), join(ctx.target, "eslint.config.mjs"));
       copyFileSync(join(refs(ctx), "env.example"), join(ctx.target, ".env.example"));
+      // The agents' task copies live in .claude/worktrees/: never part of this project's type check.
+      const tsconfig = join(ctx.target, "tsconfig.json");
+      if (existsSync(tsconfig)) editJson(tsconfig, (ts) => (ts.exclude = [...new Set([...(ts.exclude ?? []), ".claude/worktrees"])]));
       editJson(join(ctx.target, "package.json"), (pkg) => {
         pkg.scripts = {
           ...pkg.scripts,

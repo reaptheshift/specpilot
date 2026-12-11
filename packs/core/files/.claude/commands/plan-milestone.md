@@ -108,7 +108,7 @@ Replace the `## Tasks` section of `MILESTONE.md` with:
 | T016 | <result> | — | yes |
 | T017 | <result> | T015 (the lead table) | yes |
 | T018 | <result> | T016 (the page layout) | — |
-| T025 | Go live | all above | — |
+| T025 | Go live | T015, T016, T017, T018 (everything it releases) | — |
 
 ## Build order
 
@@ -135,7 +135,7 @@ Widest wave: 2 tasks. Longest chain: 3 of 5 tasks (T015 → T017 → T025).
 One at a time: <the tasks that change the database schema, in the order they run; or "none">.
 ````
 
-How to draw it: one box per task, with its ID and a short name. A cylinder, `[( )]`, is a task that changes the database schema. An arrow means "is used by" and carries what is used; leave the label off only for "all above". One `subgraph` per wave: wave 1 is every task with no open dependency, and each next wave is every task whose dependencies sit in earlier waves. The graph is the build as the agents do it, so it follows only the dependencies, never the objectives or the task numbers. It is for the reader and for my approval: `/autopilot` works the build order out again from the task files when a run starts, and the task files win.
+How to draw it: one box per task, with its ID and a short name. A cylinder, `[( )]`, is a task that changes the database schema. An arrow means "is used by" and carries what is used; leave the label off only for a release task that depends on everything above it (still list every ID in its Depends on: only IDs are read). One `subgraph` per wave: wave 1 is every task with no open dependency, and each next wave is every task whose dependencies sit in earlier waves. The graph is the build as the agents do it, so it follows only the dependencies, never the objectives or the task numbers. It is for the reader and for my approval: `/autopilot` works the build order out again from the task files when a run starts, and the task files win.
 
 One `Txxx_<slug>.TODO.md` per task in the milestone folder:
 
@@ -179,7 +179,7 @@ One or two sentences: what is true for the user when this is done, and why it ma
 What this objective delivers, and why it can be built and tested on its own (2–3 sentences).
 
 ## Done when
-- All tasks are `DONE`
+- All its tasks are built and committed
 - The milestone check covers it: <how the whole objective is seen working together; routes/flows the milestone verifier and the QA agent should include>
 
 ## Definition of Done (applies to all tasks below)
@@ -260,4 +260,4 @@ When I type `approved`:
 - list this milestone's items that are still unticked in `docs/plan/PREREQUISITES.md` (new ones its tasks added, or items I started without), Start-now items first, in one message, and say that `/implement` and `/autopilot` wait for them (AGENTS.md § 3),
 - commit the milestone's plan files: `<M>: plan approved` (approving is asking you to commit them; with `all`, one commit `Milestones planned`).
 
-Next step: provide any unticked prerequisites, then `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`.
+Next step: provide any unticked prerequisites with `/plan-project` (it resumes at Prepare and checks each one), then `/autopilot <milestone>` (or `/implement <first task ID>`) in a new session; after `all`, `/autopilot all`.

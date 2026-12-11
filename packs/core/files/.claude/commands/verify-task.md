@@ -15,6 +15,6 @@ You are the **verification orchestrator** for task $ARGUMENTS. You don't judge t
 4. Launch one `task-verifier` agent with the task ID, mode, run ID, base URL and shared check path.
 5. Stop the app. Don't write a VERIFICATION.md; the task file holds the findings.
 6. Show me the verdict table, the file's name, and the next step:
-   - full `.QA.md` → list the manual steps; I walk through them in the objective's sitting, `/qa <M/O>`, once all its tasks are `QA` (or `/qa <ID>` for this task alone),
+   - full `.QA.md` → list the manual steps; they join the milestone's tour (`/qa <M>`) after the milestone check (or `/qa <ID>` for this task alone),
    - full `.REWORK.md` or light FAIL → `/rework <ID>` in a new session,
-   - light PASS → the next task, or `/verify-milestone` before the launch task.
+   - light PASS → the next task, or `/verify-milestone` once every task of the milestone is built.
