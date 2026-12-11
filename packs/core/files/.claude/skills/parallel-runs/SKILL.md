@@ -14,7 +14,7 @@ description: How several agents build one project at the same time without break
 | At once | 8 tasks, unless the notes say otherwise | 4 implementers and reworkers, unless the notes say otherwise |
 | A built task | is checked and verified at once, in its copy | waits until every agent of the phase has stopped: the checks need a quiet tree |
 | Two tasks that edit the same file | may run together; the second to land merges the first | never in the same phase |
-| The milestone branch | gets one commit per verified task, one task at a time | gets one commit per verified task, staged from the task's file list |
+| The working branch | gets one commit per verified task, one task at a time | gets one commit per verified task, staged from the task's file list |
 
 ## What goes wrong without rules
 
@@ -31,7 +31,7 @@ Observed on real projects:
 
 ## Separate copies
 
-The orchestrator creates each copy from the milestone branch, prepares it with the project's Worktree setup, and gives it a port. A task is built, checked, verified and reworked inside its copy. When it passes, the orchestrator **lands** it: commit in the copy, bring the copy up to date with the milestone branch, check again if code came in, then one commit on the milestone branch. Then the copy and its branch are removed. Tasks land one at a time, so the milestone branch only ever holds verified work, and no task is built on unverified code. The steps are in `/autopilot` § 2.
+The orchestrator creates each copy from the working branch, prepares it with the project's Worktree setup, and gives it a port. A task is built, checked, verified and reworked inside its copy. When it passes, the orchestrator **lands** it: commit in the copy, bring the copy up to date with the working branch, check again if code came in, then one commit on the working branch. Then the copy and its branch are removed. Tasks land one at a time, so the working branch only ever holds verified work, and no task is built on unverified code. The steps are in `/autopilot` § 2.
 
 `git worktree list` shows every task in flight with its branch. A task's status is the suffix of its task file **inside its copy**; the main checkout still shows the name it had when the task started.
 

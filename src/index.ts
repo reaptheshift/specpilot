@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import * as p from "@clack/prompts";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -8,15 +8,20 @@ import pc from "picocolors";
 import type { Ctx, Step } from "./context.js";
 import { findVSCode } from "./editors.js";
 import {
+  hashFile,
   LANGUAGES,
   loadPack,
   loadProjectTypes,
   MANIFEST_PATH,
   PACKAGE_ROOT,
+  PACKS_DIR,
   projectPacks,
   readManifest,
   recommendedExtensions,
+  saveManifest,
+  workflowFiles,
   type Language,
+  type Manifest,
   type Pack,
   type Stack,
 } from "./packs.js";
@@ -55,7 +60,8 @@ ${violet("Usage")}
 ${violet("Options")}
   --language <en|sr>     the language the agents talk to you in: en (default) | sr (Serbian)
   --no-template          start without a template: any language or framework, chosen while planning
-                         (the default when adding Specpilot to an existing project)
+                         (the default when adding Specpilot to an existing project). With update:
+                         drop the template from a project whose starter app isn't built yet
   --type <id>            a template: web-app (mobile-app and website are coming soon)
   --stack <id>           the template's stack: nextjs-supabase (the only one for web-app today)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
@@ -695,6 +701,7 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   if (compareVersions(manifest.specpilot, VERSION) > 0) {
     fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@latest update`);
   }
+  if (args["no-template"]) return dropTemplate(args, target, manifest, interactive);
   const pack = manifest.type ? loadPack(manifest.type) : null;
   const packs = projectPacks(manifest.type, manifest.language);
   p.log.info(`${shown}: Specpilot ${manifest.specpilot} → ${VERSION} (${pack ? pack.label : "no template"})`);
@@ -772,6 +779,79 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     "Next steps",
   );
   p.outro(`${pc.green("Done.")} Your code, docs and settings weren't touched.`);
+}
+
+/**
+ * Turns a template project into one without a template, while its starter app doesn't exist yet: when the
+ * plan's fit check shows the idea doesn't fit the template. Template files nobody changed go, Tech.md gets the
+ * blank core template, and planning chooses the technology with the owner.
+ */
+async function dropTemplate(args: Args, target: string, manifest: Manifest, interactive: boolean): Promise<void> {
+  if (!manifest.type) fail("This project has no template already.");
+  if (existsSync(join(target, "package.json"))) {
+    fail("The starter app is already built here, so the template can't be dropped: its rules describe this code. Start a new project without a template instead.");
+  }
+  const template = loadPack(manifest.type);
+  const packs = projectPacks(null, manifest.language);
+  const coreOwned = new Set(packs.flatMap((p) => p.projectOwned ?? []));
+  const plan = planUpdate(target, { ...manifest, projectOwned: [...coreOwned] }, packs);
+  // Project-owned files the template replaced (Tech.md with its decided stack): back to the core's, if untouched.
+  const reset: string[] = [];
+  const edited: string[] = [];
+  for (const rel of coreOwned) {
+    const old = manifest.files[rel];
+    if (!old || !workflowFiles([template.id]).has(rel)) continue;
+    if (hashFile(target, rel) === old) reset.push(rel);
+    else edited.push(rel);
+  }
+  const vendorSkills = (template.vendorSkills ?? []).flatMap((g) => g.skills).filter((s) => existsSync(join(target, ".claude/skills", s)));
+
+  p.note(
+    [
+      `${pc.yellow("Removes")}   the ${template.label} template's files you haven't changed (${plan.remove.length}), its agent skills (${vendorSkills.length}) and its MCP server`,
+      plan.update.length ? `${pc.green("Replaces")}  ${plan.update.length} with the version for projects without a template (CLAUDE.md, rules)` : "",
+      reset.length ? `${pc.green("Resets")}    ${reset.join(", ")} to the blank template: the technology is chosen while planning` : "",
+      [...plan.keep, ...plan.merge, ...edited].length ? `${pc.dim("Keeps")}     what you edited: ${[...plan.keep, ...plan.merge, ...edited].join(", ")}` : "",
+      `${pc.dim("Keeps")}     your discovery notes and plan (docs/discovery/, docs/plan/)`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    args["dry-run"] ? "What dropping the template would do" : "Drop the template",
+  );
+  if (args["dry-run"]) return void p.outro("Dry run: nothing changed.");
+  const status = tryRunSync("git", ["status", "--porcelain"], target);
+  if (status && !args.force) fail("You have uncommitted changes. Commit them first, so `git diff` shows exactly what changed (or pass --force).");
+  if (interactive && !(await ask(p.confirm({ message: "Drop the template?", initialValue: false }), "Cancelled. Nothing changed."))) fail("Nothing changed.");
+
+  // The merge list would put files in incoming/; for a switch, edited files simply stay as they are.
+  applyUpdate(target, { ...manifest, type: null, stack: null, projectOwned: [...coreOwned] }, packs, { ...plan, merge: [] }, manifest.specpilot);
+  for (const rel of reset) copyFileSync(join(PACKS_DIR, "core/files", rel), join(target, rel));
+  const saved = readManifest(target)!;
+  for (const rel of reset) saved.files[rel] = hashFile(target, rel)!;
+  saveManifest(target, saved);
+  // Folders the removed files leave empty (a skill's references/, the skill itself) go too.
+  for (const rel of plan.remove) {
+    for (let dir = dirname(join(target, rel)); dir.startsWith(target + sep) && existsSync(dir) && readdirSync(dir).length === 0; dir = dirname(dir)) {
+      rmSync(dir, { recursive: true });
+    }
+  }
+  for (const s of vendorSkills) rmSync(join(target, ".claude/skills", s), { recursive: true, force: true });
+  rmSync(join(target, "skills-lock.json"), { force: true });
+  const mcpFile = join(target, ".mcp.json");
+  if (existsSync(mcpFile)) {
+    const mcp = JSON.parse(readFileSync(mcpFile, "utf8"));
+    delete mcp.mcpServers?.["next-devtools"];
+    if (Object.keys(mcp.mcpServers ?? {}).length === 0 && Object.keys(mcp).length <= 1) rmSync(mcpFile);
+    else writeFileSync(mcpFile, JSON.stringify(mcp, null, 2) + "\n");
+  }
+  const recs = join(target, ".vscode/extensions.json");
+  if (existsSync(recs)) {
+    const ids = recommendedExtensions(loadPack("core"), null).map((e) => e.id);
+    writeFileSync(recs, JSON.stringify({ recommendations: ids }, null, 2) + "\n");
+  }
+  p.log.success("The template is dropped: this is a project without a template now.");
+  p.note(['git diff                 review what changed', 'git commit -am "Drop the template"', "", "Then, in Claude Code: /plan-project goes on and chooses the technology with you."].join("\n"), "Next steps");
+  p.outro(`${mint("Done.")}`);
 }
 
 /** Takes the Specpilot workflow out of a project: only the files it added that nobody changed. */

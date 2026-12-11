@@ -173,6 +173,33 @@ describe("a new web app project", { skip }, () => {
   });
 });
 
+describe("dropping the template when the idea doesn't fit it", { skip }, () => {
+  let root, app;
+  const read = (rel) => readFileSync(join(app, rel), "utf8");
+  before(() => {
+    root = mkdtempSync(join(tmpdir(), "specpilot-e2e-drop-"));
+    const res = spawnSync(process.execPath, [CLI, "drop-app", "--type", "web-app", "--extensions", "none", "--yes"], { cwd: root, encoding: "utf8", timeout: 600_000 });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    app = join(root, "drop-app");
+  });
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  test("update --no-template turns it into a project without a template, and update then finds nothing to do", () => {
+    const res = spawnSync(process.execPath, [CLI, "update", "--no-template", "--yes"], { cwd: app, encoding: "utf8" });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    const manifest = JSON.parse(read(".specpilot/manifest.json"));
+    assert.equal(manifest.type, null);
+    assert.match(read("CLAUDE.md"), /without a template/);
+    assert.doesNotMatch(read("docs/constitution/Tech.md"), /\| Decided \|/);
+    for (const rel of [".claude/rules/server.md", ".claude/skills/supabase", ".claude/skills/project-setup", ".mcp.json", "skills-lock.json"]) {
+      assert.ok(!existsSync(join(app, rel)), `${rel} should be gone`);
+    }
+    for (const rel of [".claude/commands/plan-project.md", ".claude/rules/general/code-writing.md"]) assert.ok(existsSync(join(app, rel)), rel);
+    const update = spawnSync(process.execPath, [CLI, "update", "--yes", "--force"], { cwd: app, encoding: "utf8" });
+    assert.match(update.stdout + update.stderr, /Already up to date/);
+  });
+});
+
 describe("adding Specpilot to an existing Next.js app", { skip }, () => {
   let root, app;
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: app, encoding: "utf8", timeout: 600_000, shell: process.platform === "win32" });

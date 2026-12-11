@@ -85,7 +85,8 @@ Set the project's default from discovery (AGENTS.md § 2): **light** ★ for web
 
   No business features in M01. In light mode, M01 is about 6–10 plain tasks, not a tree of objectives.
   **In an adopted project**, M01 completes only what's missing: the items above that don't exist yet, the **Blocking** gaps, and the **Risk** gaps unless the Decision puts them in the alignment milestone. With the Decision **Align**, M02 is "Bring the project in line" with the gaps it chose; with **Align as you go**, each milestone's Includes names the Drift gaps in the code it touches.
-- **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole.
+- **Each release is a milestone that ends in a release task**: for the web "Go live" (production deploy, domain and redirects, the phone QA list); for an app the store submission; for a tool or library the published version. The last milestone is **Launch & handoff** when the project ships as a whole. The **first public** release task also starts the `stage` branch for the work after it and updates the Git notes in `AGENTS.md` (an internal tool stays on `main`).
+- **Branches only where they're needed** (AGENTS.md, Project-specific notes → Git): everything before the first public release is built on `main`. Never plan a branch per milestone or feature.
 - No discovery milestone: this command is the discovery.
 - **Exhaustive:** every in-scope PRD feature belongs to exactly one milestone. A feature split across milestones names each part in the coverage table.
 - **No dates, deadlines, estimates or owners.** Those are for people and live in the PM tool.
@@ -150,7 +151,7 @@ Present, in this order: the foundation in a few lines (what it's made of, where 
 Apply every change I ask for and present what changed. When I type `approved`:
 - set `PLAN.md` and `foundation.md` to **🔵 Approved**, with the date; milestones stay 🟡 Draft until `/plan-milestone` plans them,
 - commit everything this command wrote: `Plan approved` (approving is asking you to commit it),
-- go on with step 7 in the same session.
+- go on with step 7. If this session is already long (the intake, both rounds and the plan), suggest I continue in a new session with `/plan-project`: it resumes at setup.
 
 ## 7. Set up
 
@@ -167,7 +168,11 @@ Ask me once, with a ★:
 - **(a) Every milestone now, then build the whole project in one run** (★ for light mode or up to about 4 milestones): `/plan-milestone all` plans them one after another with my answers and one approval at the end; then `/autopilot all` builds them in order.
 - **(b) One milestone at a time** (★ for full mode or larger projects): `/plan-milestone M01`, build it, then plan M02 with what M01 taught us.
 
-Write `**Build:** whole project | milestone by milestone` on the status line of `PLAN.md`, commit, and give me the next command: `/plan-milestone all` or `/plan-milestone M01`, in a new session.
+With (a), also ask when I do my manual QA, with a ★:
+- **After each milestone** (★ when there are real users, money or personal data, or later milestones build on what the earlier ones show on screen): the run stops after each milestone's check; what I find is fixed before the next milestone builds on it.
+- **At the end** (★ for small, light-mode projects): one QA pass over everything when the run is finished.
+
+Write `**Build:** whole project | milestone by milestone` (with (a) also `· **QA:** after each milestone | at the end`) on the status line of `PLAN.md`, commit, and give me the next command: `/plan-milestone all` or `/plan-milestone M01`, in a new session.
 
 ## 10. Change requests (plan already exists)
 

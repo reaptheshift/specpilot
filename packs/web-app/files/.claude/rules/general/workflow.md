@@ -10,7 +10,7 @@ Full validation is never mandatory after every change. Preferences: `.claude/val
 
 - Small fix or one-off change → just do it; Stage B checks.
 - One feature that fits a session or two → the stages below.
-- Large or risky work (many tasks, money, legal rules, the data model) → the spec-driven workflow in `AGENTS.md` § **Spec-driven workflow**: plan in `docs/plan/`, build with `/autopilot` on the milestone's `work/mNN` branch, then verification and manual QA in the order the milestone's mode defines. Run Stage C on the milestone after its manual QA and before its pull request into `stage`; its scope is the changes since the milestone's `Approved at` revision.
+- Large or risky work (many tasks, money, legal rules, the data model) → the spec-driven workflow in `AGENTS.md` § **Spec-driven workflow**: plan in `docs/plan/`, build with `/autopilot` on the working branch (`AGENTS.md` → Project-specific notes → Git: `main` until the first public release, then `stage`), then verification and manual QA in the order the milestone's mode defines. Run Stage C on the milestone after its manual QA; its scope is the changes since the milestone's `Approved at` revision.
 
 ## Stages
 
@@ -30,7 +30,7 @@ Env order: **local → staging → production** (see `env-vars` rule). Never pro
 
 - Missing tool/credential ⇒ `tool_not_available` — never fabricate a pass
 - Destructive git/deploy/migration needs explicit approval (`git-agent` confirms each step)
-- Typing `/autopilot` or `/qa` approves the commits those commands make (on the milestone's `work/mNN` branch, never on `stage`); they never push or merge
+- Typing `/autopilot` or `/qa` approves the commits those commands make (on the working branch; never on `main` once it's live); they never push or merge
 - a11y is advisory in the staged workflow unless preferences say otherwise (the spec-driven UI check has its own rule in `AGENTS.md`)
 - Commands run exactly the named agent/mode
 

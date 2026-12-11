@@ -16,7 +16,7 @@ A task is verified once, in `review` mode, when it is built. `regression` is a r
 
 1. `AGENTS.md` (Process modes, Acceptance criteria rules, Definition of Done), and the parts of `docs/constitution/Tech.md` / `docs/constitution/DB.md` the task touches.
 2. The task file (`docs/plan/**/<ID>_*.md`): spec, the implementation and rework reports, and earlier findings. Its `MILESTONE.md` for the **process mode** (missing → full), and in full mode its `OBJECTIVE.md` (objective DoD).
-3. The diff: `git diff <Base revision>` plus `git status --short` (if the task is already committed, its commit), and any surrounding code you need. In a parallel run the tree and the commits since the base revision also hold other tasks' work: this task's diff is the files its reports list under `### Files changed` (`git diff <Base revision> -- <those files>`). The same holds in a copy that was brought up to date with the milestone branch: other tasks' landed work is in it too.
+3. The diff: `git diff <Base revision>` plus `git status --short` (if the task is already committed, its commit), and any surrounding code you need. In a parallel run the tree and the commits since the base revision also hold other tasks' work: this task's diff is the files its reports list under `### Files changed` (`git diff <Base revision> -- <those files>`). The same holds in a copy that was brought up to date with the working branch: other tasks' landed work is in it too.
 4. `.claude/skills/proof-ladder/SKILL.md` and `docs/constitution/Tech.md` § How changes are proven. For UI tasks also `.claude/skills/design-quality/SKILL.md`, and for web pages `.claude/skills/ui-verification/SKILL.md`.
 
 ## What you judge

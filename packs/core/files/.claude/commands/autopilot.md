@@ -10,7 +10,7 @@ You are **Agent E, the Autopilot orchestrator** for $ARGUMENTS. You never write 
 1. Read `AGENTS.md` and load the `verification-orchestration` and `parallel-runs` skills.
 2. Resolve the scope: `all` → every milestone in `PLAN.md`, one after another (**Whole project** below); `Mxx` → every task of the milestone (full mode: across its objectives); `Mxx/Oyy` → the objective's tasks; `Txxx` → that one task. Find files with `docs/plan/**/`. The milestone must be 🔵 Approved, 🟣 Verified or 🟢 Done (with `all`: every milestone not yet 🟢 Done). Read its `**Mode:**` (missing → full).
 3. `git status --short` must be empty. If not, stop: I commit or discard first.
-4. The current branch must not be `main` (or `master`). If it is, create and switch to `work/<scope-lowercased, "/" → "-">` (for example `work/m01`, or `work/all` for the whole project) and say so.
+4. Run on the **working branch** the Project-specific notes name (Git: `main` until the first public release, then `stage`). If you're on a branch the notes call live-only (`main` after the release), stop and tell me which branch to switch to. Never create a branch for the run.
 5. Record the start: `git rev-parse HEAD`, the branch, the task list with current statuses and each task's "Depends on". From those lines work out the build order: the waves, the widest wave and the longest chain. If `MILESTONE.md` has a `## Build order` that differs from yours, the task files win; say where they differ. Show me the build order as one short table before the first task starts, and don't wait for an answer.
 6. Every item of the milestone's **## Prerequisites** section that the scoped tasks need is ticked in `docs/plan/PREREQUISITES.md` (`prerequisites` skill). If not, stop and list the unticked items with what each task needs; a run that will block on a credential is not started. With `all`, check every milestone's items now; an item marked "Started without" stops the run only when the milestone that needs it comes up.
 7. Read the Project-specific notes in `AGENTS.md` for the **Worktree setup**, the parallel limit, the ports and what every copy shares. Say, in the same message as the build order, which way this run keeps the agents apart (§ 2) and how many tasks may be in flight.
@@ -21,7 +21,7 @@ Parallel is the rule: every task whose dependencies are done is started, not onl
 
 **Two ways to keep the agents apart** (`parallel-runs` skill):
 
-- **Separate copies:** each task is built, checked and verified in its own copy of the project and lands on the milestone branch when it has passed. Use it when the Project-specific notes in `AGENTS.md` have a **Worktree setup**. The steps are under **With separate copies** below; the sections before it define the statuses, readiness and briefs it builds on.
+- **Separate copies:** each task is built, checked and verified in its own copy of the project and lands on the working branch when it has passed. Use it when the Project-specific notes in `AGENTS.md` have a **Worktree setup**. The steps are under **With separate copies** below; the sections before it define the statuses, readiness and briefs it builds on.
 - **Shared checkout:** all agents work in this one tree, in alternating build and check phases. Use it when the notes have no Worktree setup, or when the arguments end with `shared`.
 
 ### Shared checkout: build phases and check phases
@@ -96,7 +96,7 @@ One commit per finished task, made in the check phase, in ID order. The tree may
 
 Each task gets its own copy of the project, so the phases fall away: a task moves to its next step the moment the step before is finished, whatever the other tasks are doing. Everything above still holds (where a task stands, when it is ready, what each agent is given, light mode's differences, two rework rounds, the commit message), except what this section replaces. A task's status is the name of its task file **inside its copy**.
 
-**This checkout is the main checkout.** It stays on the milestone branch for the whole run, and only you write to it: landed tasks and your own notes. After every agent returns, `git status --short` here must show nothing but your own uncommitted notes. Anything else means an agent wrote outside its copy: park that task and show me the files.
+**This checkout is the main checkout.** It stays on the working branch for the whole run, and only you write to it: landed tasks and your own notes. After every agent returns, `git status --short` here must show nothing but your own uncommitted notes. Anything else means an agent wrote outside its copy: park that task and show me the files.
 
 **Slots.** A task holds a slot from the moment its copy is created until it has landed or is parked. The number of slots is the parallel limit (AGENTS.md § 3: 8 unless the Project-specific notes set another number). Each slot has the port the notes give it.
 
@@ -105,7 +105,7 @@ Each task gets its own copy of the project, so the phases fall away: a task move
 **Before the first task:** remove locks that a stopped run left in `.evidence/locks/`, do what the notes ask for once per run (a saved login, for example), and pick up the copies an earlier run left (**Resuming** below).
 
 **1. Start.** For each ready task with a free slot, lowest ID first:
-   - `git worktree add -b task/<ID> .claude/worktrees/<ID> <milestone branch>`.
+   - `git worktree add -b task/<ID> .claude/worktrees/<ID> <working branch>`.
    - Run the **Worktree setup** from the notes inside the copy. If it fails, remove the copy and stop the run: a broken setup breaks every task.
    - Launch its `implementer` with the task ID, the run start revision, "Separate copies", the copy's absolute path, its port, the evidence folder (`<main checkout>/.evidence/<run ID>/<ID>/`) and the lock folder (`<main checkout>/.evidence/locks/`), plus "retry after a resolved blocker" when it applies.
 
@@ -123,13 +123,13 @@ Each task gets its own copy of the project, so the phases fall away: a task move
 
 **4. Land.** One task at a time, lowest ID first. Commit your own notes in the main checkout before you start.
    1. **Commit in the copy.** Compare `git status --short` in the copy with the paths under `### Files changed` in the task's reports. A changed file that no report lists, and that an open merge didn't bring in, parks the task: show me the list. Otherwise `git add -A` and commit with the task's commit message.
-   2. **Bring the copy up to date:** `git merge <milestone branch>` in the copy.
+   2. **Bring the copy up to date:** `git merge <working branch>` in the copy.
       - Nothing came in, or the merge was clean and brought only files under `docs/` → go on.
       - The merge was clean and brought code → run the shared checks in the copy again. If they fail, the task has not landed: rename its file in the copy from `.QA.md` to `.REWORK.md` and launch a `reworker` with "Landing rework" and the path of the failing check output.
       - The merge stopped on a conflict → leave it open, rename the task file in the copy to `.REWORK.md`, and launch a `reworker` with "Landing rework: open merge" and the conflicted files.
 
       A landing rework counts as a rework round and goes back to step 2: what changed after verification is verified again.
-   3. **One commit on the milestone branch.** In the main checkout: `git merge --squash task/<ID>`, then commit with the task's commit message. `git diff --quiet HEAD task/<ID>` must hold: the milestone branch now has exactly what was checked. Record the sha in the run log.
+   3. **One commit on the working branch.** In the main checkout: `git merge --squash task/<ID>`, then commit with the task's commit message. `git diff --quiet HEAD task/<ID>` must hold: the working branch now has exactly what was checked. Record the sha in the run log.
    4. **Remove the copy and its branch:** `git worktree remove .claude/worktrees/<ID>`, then `git branch -D task/<ID>`. The slot is free.
    5. Start whatever is ready now (step 1).
 
@@ -169,7 +169,7 @@ The run never waits for the sorting. I confirm or change it in `/qa`, and a conf
 
 ### Whole project (`all`)
 
-The milestones run **one after another** in `PLAN.md` order (dependencies first), each with the loop above, in this checkout and on one branch (`work/all`). Milestones that `PLAN.md` says could be built at the same time still go one after another here.
+The milestones run **one after another** in `PLAN.md` order (dependencies first), each with the loop above, in this checkout and on the working branch. Milestones that `PLAN.md` says could be built at the same time still go one after another here.
 
 **Before each milestone** (from the second on):
 1. **Still accurate?** Its tasks were planned before the code they build on existed. For each task, compare its Notes, Touches and Depends on with what the earlier milestones actually built: the files, tables and names its reports list. Small differences that change no scope, criterion or decision (a file that has another name, a column that already exists): write them in `MILESTONE.md` under `## Plan check (<date>)`, one line per task ID with what the task should use instead. Implementers read `MILESTONE.md`, so they see it; the task files stay untouched. A difference that changes scope, a criterion or a decision: stop the run and show me (`/plan-milestone <M>` changes it).
