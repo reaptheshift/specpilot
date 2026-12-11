@@ -39,7 +39,8 @@ packs/
 src/                        the CLI (TypeScript → dist/, which is generated and gitignored)
   index.ts                  argument parsing; the flows: create (template or none), setup (the template's
                             starter app, after the plan is approved), add to an existing project, update
-  ui.ts                     the look: brand colors, the welcome box, the closing handoff (the prompt to
+  ui.ts                     the look: the campfire palette (assets/campfire.svg), the animated intro (pixel
+                            title, the five agents in their colors), the closing handoff (the prompt to
                             paste into Claude Code). The CLI never starts Claude Code itself
   stacks/nextjs-supabase.ts the setup steps for this stack (the app is built in .specpilot/setup/<name>
                             and moved up), Tech.md filling, vendor skills, the Next.js MCP in .mcp.json

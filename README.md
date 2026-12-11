@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Specpilot: spec-driven agentic development for Next.js + Supabase apps, in Claude Code" width="100%">
+<img src="assets/campfire.svg" alt="Specpilot: the orchestrator, implementer, verifier, QA and reworker agents talking around a campfire" width="100%">
 
 <br>
 
-[![npm](https://img.shields.io/npm/v/create-specpilot?style=flat-square&color=a78bfa&label=create-specpilot)](https://www.npmjs.com/package/create-specpilot)
+[![npm](https://img.shields.io/npm/v/create-specpilot?style=flat-square&color=d9a13a&label=create-specpilot)](https://www.npmjs.com/package/create-specpilot)
 [![Tests](https://img.shields.io/github/actions/workflow/status/reaptheshift/specpilot/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/reaptheshift/specpilot/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-34d399?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520.12-7dd3fc?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Built for Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757?style=flat-square)](https://claude.com/claude-code)
 
-**Spec-driven agentic development.** Start a Next.js + Supabase app that a team of Claude Code agents plans, builds and verifies with you.
+**Spec-driven agentic development.** A team of Claude Code agents that talks your idea through with you, plans it, then builds, checks and tries to break it, milestone by milestone.
 
 [Quick start](#quick-start) · [Spec-driven agentic development](#spec-driven-agentic-development) · [What you get](#what-you-get) · [How it works](#what-happens-next) · [Roadmap](#roadmap) · [Creator](#created-by)
 
@@ -18,13 +18,19 @@
 
 ---
 
-One command creates a **Next.js + Supabase** app with the whole stack already set up, decided and checked: shadcn/ui, the Supabase clients, the folder structure, the coding rules and the agent skills, at pinned versions. Planning starts from your product, not from picking technologies. It also adds the **Specpilot workflow**: a team of Claude Code agents that plans your app with you, then builds, verifies and fixes it task by task.
+One command sets up a project for the **Specpilot workflow**: a team of Claude Code agents that first understands your idea (a real conversation, then questions with a recommended answer), hands you **one plan** to approve, and only then builds. With the **Next.js + Supabase** template the stack is decided and the starter app is built after you approve the plan, in the layout it chose.
 
 ```
-discovery → project docs → milestones → tasks → implement → verify → rework → manual QA
+talk it through → one plan, approved → starter app → every key and account → tasks → build → check → QA agent → your tour
 ```
 
 Each step runs as a separate agent with fresh context, so no agent judges its own work.
+
+| Path | Status in 0.3 |
+|---|---|
+| **New web app with the Next.js + Supabase template** | Ready: the path this release is built and tested for |
+| New project without a template (any language) | Early: planning works the same way; setting up the chosen technology is done by the agents and not yet stress-tested |
+| Adding Specpilot to an existing project (`/adopt-project`) | Early: not yet aligned with the new planning flow or tested on a real codebase. Commit everything and back up your database first |
 
 ## Spec-driven agentic development
 
@@ -114,6 +120,8 @@ It deletes the workflow files Specpilot added that you haven't changed, and `.sp
 
 ### Already have a project?
 
+> **Early in 0.3.** Adopting an existing project hasn't been aligned with the new planning flow or tested on a real codebase yet. Commit everything, tag the commit, and back up your database before you try it.
+
 Any project, in any language. From inside its folder (a git repository with everything committed):
 
 ```sh
@@ -189,6 +197,11 @@ Each project also includes the full guide in `docs/agents/specpilot/README.md`.
 - [ ] Mobile app
 - [ ] Website
 - [x] The plan as a page: the Plan overview in plan-view
+- [x] The QA agent: real usage and trying to break each finished milestone
+- [ ] Projects without a template, stress-tested (a CLI, a Python tool)
+- [ ] Adopting an existing project in the new flow, with git and database backups first
+- [ ] Design in the workflow: when to ask, design systems from Figma or HTML
+- [ ] A prepared code review per milestone, for people who read the code
 - [ ] Visual planner: plan milestones and tasks in a local web page instead of the terminal
 
 ## Developing Specpilot

@@ -2,8 +2,13 @@
 
 What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
 
-## Unreleased
+## 0.3.0 · 2026-12-11
 
+**Plan first, then build: one conversation, one plan, one approval, then the starter app, every key, and a team that builds, checks and tries to break it.**
+
+- **A new look:** Specpilot's colors now come from its campfire picture: a gold title in big pixel letters and the five agents (orchestrator, implementer, verifier, QA agent, reworker) in their own colors around a fire, taking turns to talk while it starts. The README opens with the campfire.
+- **Fixed before the first real run:** tasks that depend on unverified-but-committed work are no longer blocked; "Verify: no" tasks land in separate copies; the release task (Go live) runs by hand after the milestone check; a resumed `/plan-project` never runs setup twice; the M01 Foundation fills in the project notes so tasks get their own copies; verification stays on local data; `update --agents` only changes the limit.
+- **Early in this release:** projects without a template (planning works, setting up the chosen technology isn't stress-tested yet) and adopting an existing project (not yet aligned with the new planning flow: commit, tag and back up your database first).
 - **Planning starts with a conversation:** `/plan-project` first talks your idea through with open questions (the problem, the people, the main flow, the business model, what exists) and plays back what it understood for you to confirm. Only then come the two question rounds with a ★, and every ★ now says why, from your answers.
 - **What kind of thing to build:** without a template, the planner proposes the kind of product from what you told it (an installable web app, a mobile app, a desktop app, a tool…), with what each option means for you. With a template, it checks your idea fits the template and tells you when something doesn't.
 - **Question banks per kind of project:** separate questions for web, mobile, command-line tools, APIs and other kinds, and for stores, SaaS, internal tools and marketing sites. The planner reads only the ones that fit, and still adds the questions your project raises that no list covers.

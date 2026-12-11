@@ -64,3 +64,11 @@ New, to decide:
 - **Language of the docs with the Serbian pack:** the owner's description is kept word for word (Serbian), the brief and docs are English; say so in the intake so the owner isn't surprised.
 
 Already open elsewhere: design in the workflow (`notes/design.md`), code review by a person (above), several apps as code instead of a recipe, technology skills and MCP servers for projects without a template.
+
+## After 0.3.0 (owner, 2026-12-11)
+
+- **Adoption is untested.** `/adopt-project` was not run on a real codebase and isn't aligned with the new planning flow (intake, foundation, project layer, technology confirmed from the code). How Specpilot restructures an existing project into its own shape (features named, folder structure by feature, rules and skills, checks) is a topic of its own. Until then the README marks it early. Before any adoption: git with a tag to go back to, and database backups.
+- **Projects without a template are early.** Planning works the same; setting up the chosen technology is agent work without tested code. Stress test on a small CLI and a Python tool.
+- **Design in the workflow:** a separate session (`notes/design.md`).
+- **The CLI's own text** is English only; the agents can talk Serbian (`lang-sr`).
+- **The first real test** is a small web app with the template: create → `/plan-project` → approve → setup → prepare → `/plan-milestone all` → `/autopilot all` → `/qa all`. Watch especially: the intake's length, the ★ reasons, the Plan overview, the setup commit, the milestone check and the QA agent's findings.

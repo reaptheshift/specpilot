@@ -50,13 +50,13 @@ g[class^=c] rect{{transition:none}}
 open(f"{out}/banner.svg","w").write(banner)
 
 # ---------- terminal demo ----------
-G="#3fb950"; C="#39c5cf"; D="#6e7681"; T="#c9d1d9"; B="#e6edf3"; V="#a78bfa"; S="#7dd3fc"; M="#34d399"; F="#484f58"
+G="#3fb950"; C="#39c5cf"; D="#6e7681"; T="#c9d1d9"; B="#e6edf3"; V="#d9a13a"; S="#7dd3fc"; M="#34d399"; F="#484f58"
 lines = [  # (delay seconds, [(text, color, bold)])
  (0.0, [("$ ", D, 0), ("npx create-specpilot@latest", B, 1)]),
- (1.6, [("╭───────────────────────────────────────────────────────╮", V, 0)]),
- (1.6, [("│ ", V, 0), ("✦ ", V, 0), ("Welcome to Specpilot", B, 1), ("                                ", T, 0), ("│", V, 0)]),
- (1.6, [("│   ", V, 0), ("Spec-driven agentic development, set up in a minute", T, 0), (" │", V, 0)]),
- (1.6, [("╰───────────────────────────────────────────────────────╯", V, 0)]),
+ (1.6, [("   █o o█  █o o█   (^)   █o o█  █o o█  █o o█", "#d9a13a", 0)]),
+ (1.6, [("   orchestrator", "#d9a13a", 0), (" · ", D, 0), ("implementer", "#ff9a1a", 0), (" · ", D, 0), ("verifier", "#1f8f80", 0), (" · ", D, 0), ("QA agent", "#8b55c9", 0), (" · ", D, 0), ("reworker", "#e2443f", 0)]),
+ (1.6, [("✦ ", V, 0), ("Specpilot v0.3.0", B, 1), (" · Spec-driven agentic development, set up in a minute", "#b9a7d9", 0)]),
+ (1.6, [(" ", T, 0)]),
  (2.0, [("┌  ", D, 0), ("Set up a project", V, 0)]),
  (2.3, [("◇  ", G, 0), ("Which language should the agents talk to you in?  ", B, 0), ("English", D, 0), ("   (or Srpski)", F, 0)]),
  (2.7, [("◇  ", G, 0), ("Where should the project go?  ", B, 0), ("my-app", D, 0), ("   (empty: this folder)", F, 0)]),

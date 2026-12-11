@@ -29,7 +29,7 @@ import { DEFAULT_DIR, defaultStack, questionsForAgents, stackOptions, templateOp
 import { AGENT_PROFILES, DEFAULT_AGENTS, machineEstimate, MAX_AGENTS, parseAgents } from "./agents.js";
 import { applyRemove, planRemove } from "./remove.js";
 import { commandLine, run, saveTranscript, tail, tryRunSync, which } from "./run.js";
-import { banner, mint, printHandoff, sky, violet } from "./ui.js";
+import { intro, mint, printHandoff, sky, violet } from "./ui.js";
 import {
   checksStep,
   commitStep,
@@ -975,7 +975,7 @@ async function main(): Promise<void> {
     update: "Update the Specpilot workflow in a project",
     remove: "Remove the Specpilot workflow from a project",
   }[command];
-  console.log(banner(VERSION, subtitle));
+  await intro(VERSION, subtitle, interactive && command === "create");
   p.intro(violet({ create: "Set up a project", setup: "Starter app", update: "Update", remove: "Remove" }[command]));
 
   // An older copy cached by npx: say so, before anything is set up with it.
