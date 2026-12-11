@@ -83,6 +83,14 @@ const QA_SPOT = { x: 1.25, z: 0.8 };
 // How long the QA agent inspects each task (at least one pass of its own work clip), how long it shows
 // what it found, and how long it waves the task back to rework.
 const QA_LOOK = { seconds: 3.6, alertSeconds: 1.8, rejectSeconds: 1.6 };
+// The milestone check's verifier walks the milestone once: a short look at every task.
+const CHECK_LOOK = { seconds: 1.4 };
+// While it inspects a task, the QA agent throws the inputs it tries at it: small cards from its clipboard,
+// one every `every` seconds from `start`, at most `perTask` per task and `max` in the air.
+const THROWS = { every: 0.85, start: 0.5, perTask: 4, flight: 0.75, max: 6, bounce: 0.6, stuck: 1.4 };
+const TRY_INPUTS = ['""', '" "', "200 chars", "ćžš", "🙂", "<script>", "'; --", "-1", "0", "2×click", "back ←", "offline", "📱 375px"];
+// Speech bubbles over the figures: how long a line stays, how many at once, how long a line may be.
+const TALK = { seconds: 2.5, max: 6, length: 40 };
 // Three running lanes in the corridor: the middle one this far left of the work spots, the others beside it.
 const RUN_LANES = { clearance: 0.9, spacing: 0.3 };
 const FACE_POINT = { x: 0, z: 0.15 };
@@ -124,7 +132,9 @@ const app = {
   mode: "live",
   demo: null,
   demoSeed: 7,
-  agentsLimit: 8,
+  agentsLimit: 10,
+  // Speech bubbles over the figures ("Show talk" in the panel).
+  showTalk: true,
   demoSpeed: 1,
   selectedTaskId: null,
   hoveredTaskId: null,
@@ -162,6 +172,7 @@ const ui = {
   demoControls: document.getElementById("demo-controls"),
   agentsRange: document.getElementById("agents-range"),
   agentsOutput: document.getElementById("agents-output"),
+  talkToggle: document.getElementById("talk-toggle"),
   speedSelect: document.getElementById("speed-select"),
   demoRestart: document.getElementById("demo-restart"),
   statusCounts: document.getElementById("status-counts"),
@@ -269,6 +280,9 @@ const graph = {
   workers: new Map(),
   landingMarkers: new Map(),
   qaMarkers: new Map(),
+  // The QA agent's thrown inputs and the figures' speech bubbles.
+  throws: [],
+  talk: [],
   workerRoot: new THREE.Group(),
 };
 scene.add(graph.workerRoot);
@@ -565,7 +579,8 @@ function viewFromRealState(state, milestone) {
   }
   const qa = qaView(milestone, milestone.qa, (task) => task.qaFindings);
   if (qa?.state === "working") inFlightRows.push({ taskId: null, milestone: milestone.id, role: "qa", branch: `.evidence/${milestone.qa.runId}/${milestone.id}/qa/`, status: null });
-  return { source: "live", statuses, workers, landing, inFlightRows, qa };
+  // The milestone verifier's walk has no live signal of its own; only the demo shows it.
+  return { source: "live", statuses, workers, landing, inFlightRows, qa, check: null };
 }
 
 // The QA agent's walk over a milestone: every task in build order (waves), and the tasks where it found
@@ -579,7 +594,7 @@ function qaView(milestone, run, hasFinding) {
 
 function viewKey(view) {
   if (!view) return "";
-  return JSON.stringify([view.source, [...view.statuses], view.workers, [...view.landing], view.inFlightRows, view.qa?.state ?? null, [...(view.qa?.findings ?? [])]]);
+  return JSON.stringify([view.source, [...view.statuses], view.workers, [...view.landing], view.inFlightRows, view.qa?.state ?? null, [...(view.qa?.findings ?? [])], view.check?.state ?? null]);
 }
 
 // ---------------------------------------------------------------- demo simulation
@@ -596,14 +611,22 @@ function createDemo(milestone) {
     finalPhase: milestone.mode === "light" ? "DONE" : "QA",
     order: [...milestone.tasks].sort((a, b) => a.wave - b.wave || a.id.localeCompare(b.id)),
     dependencies,
-    tasks: new Map(milestone.tasks.map((task) => [task.id, freshDemoTask(task.schemaChange)])),
-    // The milestone check's QA walk, once every task is finished: null, then { state, findings }.
+    // Only "Verify: yes" tasks get a verifier of their own (a plan without the line: full mode yes, light no).
+    tasks: new Map(milestone.tasks.map((task) => [task.id, freshDemoTask({ schemaChange: task.schemaChange, verify: task.verify ?? milestone.mode !== "light" })])),
+    // The milestone check, once every task is built: the milestone verifier's walk (null → working → done),
+    // then the QA agent's walk (null, then { state, findings }).
+    check: null,
     qa: null,
   };
 }
 
-function freshDemoTask(schemaChange) {
-  return { phase: "TODO", startedAt: null, until: null, duration: 0, waitingSince: 0, reworked: false, schemaChange };
+function freshDemoTask({ schemaChange, verify }) {
+  return { phase: "TODO", startedAt: null, until: null, duration: 0, waitingSince: 0, reworked: false, schemaChange, verify, acCount: 3 + ((schemaChange ? 2 : 0) + (verify ? 1 : 0)), failedAc: null };
+}
+
+// Built and committed: a task that waits for the milestone check, or one that passed its own verifier.
+function demoSettled(demo, phase) {
+  return phase === demo.finalPhase || phase === "COMMITTED";
 }
 
 function between(random, low, high) {
@@ -627,15 +650,18 @@ function startDemoClock(demo, taskState) {
 }
 
 function advanceDemoTask(demo, taskState) {
-  if (taskState.phase === "BUILDING") beginDemoPhase(demo, taskState, "REVIEW");
+  // Built: a Verify: yes task goes to its verifier; every other task is committed and waits for the milestone check.
+  if (taskState.phase === "BUILDING") beginDemoPhase(demo, taskState, taskState.verify ? "REVIEW" : "LANDING");
   else if (taskState.phase === "REVIEW") {
-    if (!taskState.reworked && demo.random() < 0.2) {
+    if (!taskState.reworked && demo.random() < 0.25) {
       taskState.reworked = true;
+      taskState.failedAc = 1 + Math.floor(demo.random() * taskState.acCount);
       beginDemoPhase(demo, taskState, "REWORK");
     } else beginDemoPhase(demo, taskState, "LANDING");
   } else if (taskState.phase === "REWORK") beginDemoPhase(demo, taskState, "REVIEW");
   else if (taskState.phase === "LANDING") {
-    taskState.phase = demo.finalPhase;
+    const checked = taskState.verify || demo.check?.state === "done";
+    taskState.phase = checked ? demo.finalPhase : "COMMITTED";
     taskState.until = null;
     taskState.startedAt = null;
   }
@@ -662,7 +688,7 @@ function stepDemo(demo, deltaSeconds) {
     if (activeCount >= app.agentsLimit) break;
     const taskState = demo.tasks.get(task.id);
     if (taskState.phase !== "TODO") continue;
-    const ready = demo.dependencies.get(task.id).every((dependencyId) => demo.tasks.get(dependencyId).phase === demo.finalPhase);
+    const ready = demo.dependencies.get(task.id).every((dependencyId) => demoSettled(demo, demo.tasks.get(dependencyId).phase));
     if (!ready || (taskState.schemaChange && schemaBusy)) continue;
     beginDemoPhase(demo, taskState, "BUILDING");
     activeCount += 1;
@@ -670,7 +696,13 @@ function stepDemo(demo, deltaSeconds) {
     changed = true;
   }
 
-  if (states.every((taskState) => taskState.phase === demo.finalPhase)) {
+  // Every task built and committed: the milestone check starts with the milestone verifier's walk.
+  if (!demo.check && states.every((taskState) => demoSettled(demo, taskState.phase))) {
+    demo.check = { state: "working" };
+    changed = true;
+  }
+
+  if (demo.check?.state === "done" && states.every((taskState) => taskState.phase === demo.finalPhase)) {
     // Every task is finished: the QA agent walks the milestone, finds one thing to fix, and approves.
     if (!demo.qa) {
       const pick = demo.order[Math.min(demo.order.length - 1, Math.floor(demo.order.length * between(demo.random, 0.35, 0.7)))];
@@ -679,8 +711,9 @@ function stepDemo(demo, deltaSeconds) {
     } else if (demo.qa.state === "done") {
       if (demo.restartAt === null) demo.restartAt = demo.clock + 6;
       if (demo.clock >= demo.restartAt) {
-        for (const [taskId, taskState] of demo.tasks) Object.assign(taskState, freshDemoTask(demo.tasks.get(taskId).schemaChange));
+        for (const taskState of demo.tasks.values()) Object.assign(taskState, freshDemoTask(taskState));
         demo.restartAt = null;
+        demo.check = null;
         demo.qa = null;
         changed = true;
       }
@@ -697,8 +730,11 @@ function viewFromDemo(demo) {
   const landing = new Set();
   const inFlightRows = [];
   for (const task of demo.order) {
-    const { phase } = demo.tasks.get(task.id);
-    statuses.set(task.id, phase === "LANDING" ? "QA" : phase);
+    const taskState = demo.tasks.get(task.id);
+    const { phase } = taskState;
+    // Committed without its own verifier, it shows as "in review" until the milestone check passes.
+    const landedAs = taskState.verify || demo.check?.state === "done" ? "QA" : "REVIEW";
+    statuses.set(task.id, phase === "LANDING" ? landedAs : phase === "COMMITTED" ? "REVIEW" : phase);
     const role = DEMO_ROLE_BY_PHASE[phase];
     if (!role) continue;
     if (role === "landing") landing.add(task.id);
@@ -708,7 +744,18 @@ function viewFromDemo(demo) {
   const milestone = currentMilestone();
   const qa = demo.qa && milestone ? qaView(milestone, demo.qa, (task) => demo.qa.findings.has(task.id)) : null;
   if (qa?.state === "working") inFlightRows.push({ taskId: null, milestone: demo.milestoneId, role: "qa", branch: "milestone check (simulated)", status: null });
-  return { source: "demo", statuses, workers, landing, inFlightRows, qa };
+  const check = demo.check?.state === "working" ? { state: "working", tour: demo.order.map((task) => task.id) } : null;
+  if (check) inFlightRows.push({ taskId: null, milestone: demo.milestoneId, role: "verifier", branch: "milestone check: the milestone verifier (simulated)", status: null });
+  return { source: "demo", statuses, workers, landing, inFlightRows, qa, check };
+}
+
+// The milestone verifier finished its walk: every committed task passed the milestone check, and the QA agent comes next.
+function demoCheckDone() {
+  const demo = app.mode === "demo" ? app.demo : null;
+  if (!demo?.check || demo.check.state === "done") return;
+  demo.check.state = "done";
+  for (const taskState of demo.tasks.values()) if (taskState.phase === "COMMITTED") taskState.phase = demo.finalPhase;
+  applyView(viewFromDemo(demo));
 }
 
 // The QA agent reported a finding: in the demo the task goes back to rework, and is verified again.
@@ -717,6 +764,7 @@ function demoQaFinding(taskId) {
   const taskState = app.demo.tasks.get(taskId);
   if (!taskState) return;
   taskState.reworked = true;
+  taskState.failedAc = null;
   beginDemoPhase(app.demo, taskState, "REWORK");
   applyView(viewFromDemo(app.demo));
 }
@@ -1006,6 +1054,7 @@ function enterState(worker, state, options = {}) {
       animator.setOpacity(0);
       animator.play("idle");
       orchestratorSummon();
+      say("orchestrator", summonLine(worker));
       if (!reducedMotion) {
         effects.column({ anchor: platformCenter, offset: platformOffset(SUMMON_SLOT_ANGLES[worker.slot], PLATFORM.slotRadius), color: COLORS.gold, radius: 0.36, height: 3.2, duration: LIFE.summon + 0.2, motes: 40 });
       }
@@ -1041,12 +1090,19 @@ function enterState(worker, state, options = {}) {
       worker.yaw = faceYaw(worker.taskId, worker.spot);
       animator.play("work");
       if (worker.role === "verifier" || worker.role === "qa") showScanRig(worker, true);
+      if (worker.role === "qa") {
+        worker.thrown = 0;
+        animator.setAntenna("steady");
+      }
+      say(worker, workLine(worker));
       workerArrived(worker);
       break;
     case "alert":
       // The QA agent found something: a start, and a marker over the task.
       showScanRig(worker, false);
       animator.play("alert", { duration: QA_LOOK.alertSeconds });
+      animator.setAntenna("blink");
+      say(worker, app.mode === "demo" ? `Found one: ${shortTitle(worker.taskId)}` : `Found one in ${worker.taskId}`);
       showQaMarker(worker.taskId);
       if (!reducedMotion) effects.emit({ position: nodeCenter(graph.nodes.get(worker.taskId)).add(new THREE.Vector3(0, 0.7, 0)), count: 14, color: COLORS.cross, speed: 1.1, spread: 1, life: [0.3, 0.6], size: [0.05, 0.08], alpha: 0.9 });
       break;
@@ -1054,8 +1110,11 @@ function enterState(worker, state, options = {}) {
       worker.linger = Boolean(options.linger);
       showScanRig(worker, false);
       animator.play(options.passed ? "approve" : "refuse", { duration: LIFE.verdict });
+      if (worker.role === "qa") animator.setAntenna(options.passed ? "steady" : "blink");
+      say(worker, verdictLine(worker, options.passed));
       break;
     case "walking":
+      if (worker.role === "qa") animator.setAntenna("off");
       // The QA agent walks from task to task around the others, along the same lanes as a run.
       worker.path = options.routed ? runPath(worker.figure.position, worker.taskId, options.to, 0) : [worker.figure.position.clone(), options.to.clone()];
       worker.travelled = 0;
@@ -1068,6 +1127,8 @@ function enterState(worker, state, options = {}) {
       break;
     case "leaving": {
       showScanRig(worker, false);
+      animator.setAntenna("off");
+      say(worker, leavingLine(worker));
       const away = new THREE.Vector3().subVectors(worker.figure.position, taskPosition(worker.taskId)).setY(0).normalize();
       worker.path = [worker.figure.position.clone(), worker.figure.position.clone().addScaledVector(away, LIFE.leaveDistance)];
       worker.travelled = 0;
@@ -1112,6 +1173,8 @@ function clearWorkers() {
   }
   graph.landingMarkers.clear();
   clearQaMarkers();
+  clearThrows();
+  for (const entry of [...graph.talk]) dropTalk(entry);
   effects.clear();
 }
 
@@ -1133,7 +1196,7 @@ function syncWorkers(view, instant) {
   const direct = instant || reducedMotion;
 
   for (const worker of [...graph.workers.values()]) {
-    if (GONE_STATES.has(worker.state) || worker.state === "verdict" || worker.role === "qa") continue;
+    if (GONE_STATES.has(worker.state) || worker.state === "verdict" || worker.role === "qa" || worker.walker) continue;
     const wantedRole = wanted.get(worker.taskId);
     if (wantedRole === worker.role) {
       if (worker.state === "waiting" || (worker.state === "walking" && worker.afterWalk === "waiting")) {
@@ -1154,10 +1217,45 @@ function syncWorkers(view, instant) {
   }
 
   for (const [taskId, role] of wanted) {
-    if (activeWorkersFor(taskId).some((worker) => worker.role === role)) continue;
+    if (activeWorkersFor(taskId).some((worker) => worker.role === role && !worker.walker)) continue;
     createWorker(taskId, role, direct);
   }
+  syncCheck(view, direct);
   syncQa(view, direct);
+}
+
+// ---------------------------------------------------------------- the milestone verifier's walk (demo)
+
+function checkWorker() {
+  return [...graph.workers.values()].find((worker) => worker.walker === "check" && !GONE_STATES.has(worker.state)) ?? null;
+}
+
+// When every task is built, one verifier walks the milestone once: the milestone check's first half.
+function syncCheck(view, direct) {
+  if (view.check?.state !== "working" || checkWorker()) return;
+  if (!view.check.tour.length) {
+    demoCheckDone();
+    return;
+  }
+  const created = createWorker(view.check.tour[0], "verifier", direct, QA_SPOT);
+  Object.assign(created, { walker: "check", tourIndex: 0 });
+}
+
+function checkNext(worker) {
+  hideScanRig(worker);
+  const tour = app.view?.check?.tour ?? [];
+  const index = worker.tourIndex + 1;
+  if (index >= tour.length) {
+    enterState(worker, "verdict", { passed: true });
+    demoCheckDone();
+    return;
+  }
+  worker.tourIndex = index;
+  worker.taskId = tour[index];
+  worker.spot = spotFor(worker.taskId, QA_SPOT);
+  worker.yaw = faceYaw(worker.taskId, worker.spot);
+  if (reducedMotion) placeAtWork(worker);
+  else enterState(worker, "walking", { to: worker.spot, then: "working", routed: true });
 }
 
 // ---------------------------------------------------------------- the QA agent
@@ -1215,13 +1313,21 @@ function qaNext(worker) {
 }
 
 function updateQaLook(worker) {
+  const findings = app.view?.qa?.findings ?? new Set();
+  if (!reducedMotion && worker.thrown < THROWS.perTask && worker.stateTime >= THROWS.start + worker.thrown * THROWS.every) {
+    // The last card at a task with a finding is the one that sticks; live, it says only that there is a finding.
+    const sticks = findings.has(worker.taskId) && !worker.alerted.has(worker.taskId) && worker.thrown === THROWS.perTask - 1;
+    const label = sticks && app.mode !== "demo" ? "✕ finding" : TRY_INPUTS[(worker.labelIndex = (worker.labelIndex ?? worker.id * 5) + 1) % TRY_INPUTS.length];
+    throwInput(worker, label, sticks);
+    if (app.mode === "demo" && worker.thrown === 1) say(worker, `Trying ${label}…`);
+    worker.thrown += 1;
+  }
   if (!reducedMotion && worker.animator.consumeHit()) {
     // A glint in the lens at the middle of each sweep.
     effects.emit({ position: worker.animator.emitterPosition(new THREE.Vector3()), count: 6, color: ROLES.qa.accent, speed: 0.5, spread: 1, life: [0.2, 0.45], size: [0.04, 0.07], alpha: 0.95 });
   }
   const lookFor = worker.animator.ownClip ? Math.max(QA_LOOK.seconds, worker.animator.cycleSeconds()) : QA_LOOK.seconds;
   if (worker.stateTime < lookFor) return;
-  const findings = app.view?.qa?.findings ?? new Set();
   if (findings.has(worker.taskId) && !worker.alerted.has(worker.taskId)) {
     worker.alerted.add(worker.taskId);
     enterState(worker, "alert");
@@ -1289,6 +1395,210 @@ function updateScan(worker) {
   positions.setXYZ(1, edge.x + side.x, y, edge.z + side.z);
   positions.setXYZ(2, edge.x - side.x, y, edge.z - side.z);
   positions.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- the QA agent's thrown inputs
+
+const inputTextures = new Map();
+
+// A small card with the input on it, in the QA agent's colours (coral for the one that found something).
+function inputTexture(label, tone) {
+  const key = `${tone}:${label}`;
+  if (inputTextures.has(key)) return inputTextures.get(key);
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 96;
+  const context = canvas.getContext("2d");
+  const edge = tone === "hit" ? COLORS.cross : ROLES.qa.accent;
+  context.fillStyle = "rgba(30, 16, 48, 0.92)";
+  context.strokeStyle = edge;
+  context.lineWidth = 6;
+  context.beginPath();
+  context.roundRect(6, 6, 244, 84, 22);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#F8F5EE";
+  context.font = "600 40px ui-monospace, SFMono-Regular, Menlo, monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, 128, 50, 224);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  inputTextures.set(key, texture);
+  return texture;
+}
+
+function throwInput(worker, label, sticks) {
+  if (reducedMotion || graph.throws.length >= THROWS.max) return;
+  const node = graph.nodes.get(worker.taskId);
+  if (!node) return;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: inputTexture(label, "try"), transparent: true, depthWrite: false }));
+  sprite.scale.set(0.66, 0.25, 1);
+  sprite.renderOrder = 6;
+  const from = worker.animator.otherHandPosition(new THREE.Vector3());
+  const center = nodeCenter(node);
+  const to = center.clone().setY(node.shape.height * 0.7 + 0.2);
+  to.x += (effectRandom() - 0.5) * 0.5;
+  to.z += (effectRandom() - 0.5) * 0.3;
+  sprite.position.copy(from);
+  graph.workerRoot.add(sprite);
+  graph.throws.push({ sprite, label, from, to, time: 0, sticks, phase: "flying", velocity: new THREE.Vector3() });
+}
+
+// In flight on an arc; at the task, it bounces off (the input was handled) or sticks with a coral spark.
+function updateThrows(deltaSeconds) {
+  for (const card of [...graph.throws]) {
+    card.time += deltaSeconds;
+    const { sprite } = card;
+    if (card.phase === "flying") {
+      const share = Math.min(1, card.time / THROWS.flight);
+      sprite.position.lerpVectors(card.from, card.to, share);
+      sprite.position.y += Math.sin(share * Math.PI) * 0.8;
+      if (share < 1) continue;
+      card.time = 0;
+      if (card.sticks) {
+        card.phase = "stuck";
+        sprite.material.map = inputTexture(card.label, "hit");
+        sprite.material.needsUpdate = true;
+        effects.emit({ position: card.to.clone(), count: 16, color: COLORS.cross, speed: 1.3, spread: 1, life: [0.3, 0.6], size: [0.05, 0.08], alpha: 0.95 });
+      } else {
+        card.phase = "bounce";
+        card.velocity.set((effectRandom() - 0.5) * 1.2, 1.5, (effectRandom() - 0.5) * 1.2);
+        effects.emit({ position: card.to.clone(), count: 5, color: ROLES.qa.accent, speed: 0.6, spread: 1, life: [0.2, 0.4], size: [0.03, 0.05], alpha: 0.8 });
+      }
+    } else if (card.phase === "bounce") {
+      card.velocity.y -= 5 * deltaSeconds;
+      sprite.position.addScaledVector(card.velocity, deltaSeconds);
+      sprite.material.opacity = Math.max(0, 1 - card.time / THROWS.bounce);
+      if (card.time >= THROWS.bounce) dropThrow(card);
+    } else if (card.phase === "stuck") {
+      sprite.material.opacity = 1 - THREE.MathUtils.smoothstep(card.time, THROWS.stuck - 0.4, THROWS.stuck);
+      if (card.time >= THROWS.stuck) dropThrow(card);
+    }
+  }
+}
+
+function dropThrow(card) {
+  graph.workerRoot.remove(card.sprite);
+  card.sprite.material.dispose();
+  graph.throws = graph.throws.filter((other) => other !== card);
+}
+
+function clearThrows() {
+  for (const card of [...graph.throws]) dropThrow(card);
+}
+
+// ---------------------------------------------------------------- talk: what the agents say
+
+function demoTaskState(taskId) {
+  return app.mode === "demo" ? app.demo?.tasks.get(taskId) ?? null : null;
+}
+
+function shortTitle(taskId) {
+  const title = graph.milestone?.tasks.find((task) => task.id === taskId)?.title ?? taskId;
+  return title.length > 26 ? `${title.slice(0, 25).trimEnd()}…` : title;
+}
+
+function summonLine(worker) {
+  const milestoneId = graph.milestone?.id ?? "the milestone";
+  if (worker.role === "qa") return `QA, walk ${milestoneId}`;
+  if (worker.walker === "check") return `Verifier, check ${milestoneId}`;
+  if (worker.role === "verifier") return `Verifier, check ${worker.taskId}`;
+  if (worker.role === "reworker") return `Reworker, fix ${worker.taskId}`;
+  return `${worker.taskId}, you're up`;
+}
+
+// Live lines use only what the plan and the repo say; the demo may name criteria (it is labelled simulated).
+function workLine(worker) {
+  const demoTask = demoTaskState(worker.taskId);
+  if (worker.role === "implementer") return `Building: ${shortTitle(worker.taskId)}`;
+  if (worker.walker === "check") return `Checking ${worker.taskId}`;
+  if (worker.role === "verifier") return demoTask ? `Checking AC1–AC${demoTask.acCount}` : `Checking ${worker.taskId}`;
+  if (worker.role === "reworker") {
+    if (demoTask?.failedAc) return `Fixing AC${demoTask.failedAc}`;
+    return demoTask ? "Fixing the QA finding" : `Fixing ${worker.taskId}`;
+  }
+  if (worker.role === "qa" && worker.tourIndex === 0 && app.mode !== "demo") return `Walking ${graph.milestone?.id ?? "the milestone"}`;
+  return null;
+}
+
+function verdictLine(worker, passed) {
+  if (worker.walker === "check") return "Milestone checks out ✓";
+  if (worker.role === "qa") {
+    if (app.mode === "demo") return "All good ✓";
+    const count = app.view?.qa?.count;
+    return count ? `Done: ${count} to fix in the run` : "All good ✓";
+  }
+  if (worker.role !== "verifier") return null;
+  if (passed) return "Pass ✓";
+  const failedAc = demoTaskState(worker.taskId)?.failedAc;
+  return failedAc ? `AC${failedAc} fails ✕` : `${worker.taskId} fails ✕`;
+}
+
+function leavingLine(worker) {
+  const status = app.view?.statuses.get(worker.taskId);
+  if (worker.role === "implementer") {
+    if (status === "BLOCKED") return "Blocked: needs you";
+    return status && status !== "TODO" && status !== "BUILDING" ? "Checks pass ✓" : null;
+  }
+  if (worker.role === "reworker") return "Fixed, recheck please";
+  return null;
+}
+
+// One line over a figure: the newest replaces that figure's older line, and the oldest goes when there are too many.
+function say(speaker, text) {
+  if (!app.showTalk || !text || !graph.layout) return;
+  const isOrchestrator = speaker === "orchestrator";
+  const figure = isOrchestrator ? graph.orchestrator?.figure : speaker.figure;
+  if (!figure) return;
+  const role = isOrchestrator ? "orchestrator" : speaker.role;
+  for (const entry of graph.talk.filter((other) => other.figure === figure)) dropTalk(entry);
+  const line = text.length > TALK.length ? `${text.slice(0, TALK.length - 1)}…` : text;
+  const bubble = createElement("div", { className: `talk-bubble talk-${role}`, text: line });
+  const anchor = createElement("div", { className: "talk-anchor" }, [bubble]);
+  const object = new CSS2DObject(anchor);
+  object.center.set(0.5, 1);
+  object.position.set(0, ROLES[role].height + 0.3, 0);
+  figure.add(object);
+  graph.talk.push({ figure, object, anchor, bubble, born: app.time });
+  while (graph.talk.length > TALK.max) dropTalk(graph.talk[0]);
+}
+
+function dropTalk(entry) {
+  entry.figure.remove(entry.object);
+  entry.anchor.remove();
+  graph.talk = graph.talk.filter((other) => other !== entry);
+}
+
+// Fades lines in and out, and stacks a line above a newer one it would cover (or hides it when there's no room).
+function updateTalk() {
+  const placed = [];
+  for (const entry of [...graph.talk].reverse()) {
+    const age = app.time - entry.born;
+    if (age > TALK.seconds || !app.showTalk) {
+      dropTalk(entry);
+      continue;
+    }
+    const visibleFigure = entry.figure.visible && entry.figure.parent;
+    const opacity = reducedMotion ? 1 : Math.min(1, age / 0.15) * Math.min(1, (TALK.seconds - age) / 0.5);
+    const rect = entry.anchor.getBoundingClientRect();
+    if (!visibleFigure || rect.width === 0) {
+      entry.bubble.style.visibility = "hidden";
+      continue;
+    }
+    const height = rect.height + 4;
+    let lift = 0;
+    const shifted = () => ({ left: rect.left, right: rect.right, top: rect.top - lift, bottom: rect.bottom - lift });
+    while (placed.some((other) => rectsOverlap(shifted(), other)) && lift < height * 3) lift += height;
+    if (placed.some((other) => rectsOverlap(shifted(), other))) {
+      entry.bubble.style.visibility = "hidden";
+      continue;
+    }
+    entry.bubble.style.visibility = "";
+    entry.bubble.style.opacity = String(opacity);
+    entry.bubble.style.transform = lift ? `translateY(${-lift}px)` : "";
+    placed.push(shifted());
+  }
 }
 
 function moveAlongPath(worker, speed, deltaSeconds) {
@@ -1394,6 +1704,11 @@ function updateWorker(worker, deltaSeconds) {
     case "working":
       figure.position.copy(worker.spot);
       turnTowards(figure, worker.yaw - animator.yawOffset(), deltaSeconds, 8);
+      if (worker.walker === "check") {
+        updateScan(worker);
+        if (worker.stateTime >= CHECK_LOOK.seconds) checkNext(worker);
+        break;
+      }
       if (worker.role === "qa") {
         updateScan(worker);
         updateQaLook(worker);
@@ -1422,7 +1737,7 @@ function updateWorker(worker, deltaSeconds) {
       }
       break;
     case "verdict":
-      if (time >= LIFE.verdict && worker.role === "qa") {
+      if (time >= LIFE.verdict && (worker.role === "qa" || worker.walker)) {
         enterState(worker, "leaving");
         break;
       }
@@ -1471,6 +1786,7 @@ function syncLandingMarkers(view) {
   }
   for (const taskId of view.landing) {
     if (graph.landingMarkers.has(taskId)) continue;
+    say("orchestrator", `Landing ${taskId}`);
     const marker = new THREE.Mesh(sharedGeometry.marker, new THREE.MeshStandardMaterial({ color: COLORS.landing, emissive: COLORS.landing, emissiveIntensity: 0.4 }));
     marker.rotation.x = Math.PI;
     // Floats where a worker would stand, so the task's label never hides it.
@@ -2171,6 +2487,7 @@ function renderFrame() {
   animateCamera(now);
   if (graph.layout) {
     animateWorkers(lifeDelta, now);
+    updateThrows(lifeDelta);
     animateOrchestrator(deltaSeconds, now, lifeDelta);
     animateNodes(now, lifeDelta);
   }
@@ -2183,6 +2500,7 @@ function renderFrame() {
   updateLabelDetail();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
+  updateTalk();
 }
 
 function resize() {
@@ -2609,12 +2927,17 @@ ui.agentsRange.addEventListener("input", () => {
   app.agentsLimit = Number(ui.agentsRange.value);
   ui.agentsOutput.textContent = ui.agentsRange.value;
 });
+ui.talkToggle.addEventListener("change", () => {
+  app.showTalk = ui.talkToggle.checked;
+  if (!app.showTalk) for (const entry of [...graph.talk]) dropTalk(entry);
+});
 ui.speedSelect.addEventListener("change", () => {
   app.demoSpeed = Number(ui.speedSelect.value);
 });
 ui.demoRestart.addEventListener("click", () => setMode("demo"));
 app.agentsLimit = Number(ui.agentsRange.value);
 app.demoSpeed = Number(ui.speedSelect.value);
+app.showTalk = ui.talkToggle.checked;
 
 renderLegend();
 renderConnection();
@@ -2635,7 +2958,11 @@ window.planView = {
       .filter((worker) => !GONE_STATES.has(worker.state))
       .map((worker) => ({ taskId: worker.taskId, role: worker.role, state: worker.state, stateTime: worker.stateTime })),
   // Every worker with its life-cycle state, for a script that waits for a moment to capture.
-  lifeCycle: () => [...graph.workers.values()].map((worker) => ({ id: worker.id, taskId: worker.taskId, role: worker.role, state: worker.state, stateTime: worker.stateTime, action: worker.animator.action, clip: worker.animator.ownClip })),
+  lifeCycle: () => [...graph.workers.values()].map((worker) => ({ id: worker.id, taskId: worker.taskId, role: worker.role, walker: worker.walker ?? null, state: worker.state, stateTime: worker.stateTime, action: worker.animator.action, clip: worker.animator.ownClip, antenna: worker.animator.antenna ? Number(worker.animator.antenna.level.toFixed(2)) : null })),
+  // The speech bubbles on screen, and the QA agent's inputs in the air.
+  talk: () => graph.talk.map((entry) => ({ text: entry.bubble.textContent, hidden: entry.bubble.style.visibility === "hidden" })),
+  throws: () => graph.throws.map((card) => ({ label: card.label, phase: card.phase })),
+  demoCheck: () => app.demo?.check?.state ?? null,
   nodes: () =>
     [...graph.nodes.values()].map((node) => ({ taskId: node.task.id, status: node.status, kind: node.shape.kind, shape: node.shape.shapeName, fragments: node.shape.visibleFragments, seam: node.seam })),
   hits: () => app.hits,

@@ -51,10 +51,14 @@
             <button type="button" id="mode-live" class="mode-button" aria-pressed="true">Live</button>
             <button type="button" id="mode-demo" class="mode-button" aria-pressed="false">Demo</button>
           </div>
+          <label class="toggle-row" for="talk-toggle">
+            <input type="checkbox" id="talk-toggle" checked />
+            <span>Show talk <span class="muted">what the agents say to each other</span></span>
+          </label>
           <div id="demo-controls" class="demo-controls" hidden>
             <p class="demo-note">A simulated run over the real graph. Statuses, workers and branches shown now are not read from the repo.</p>
-            <label for="agents-range" class="field-label">Agents at once: <output id="agents-output" for="agents-range">8</output></label>
-            <input type="range" id="agents-range" class="range" min="1" max="10" step="1" value="8" />
+            <label for="agents-range" class="field-label">Agents at once: <output id="agents-output" for="agents-range">10</output></label>
+            <input type="range" id="agents-range" class="range" min="1" max="30" step="1" value="10" />
             <div class="demo-row">
               <label for="speed-select" class="field-label inline">Speed</label>
               <select id="speed-select" class="select compact">

@@ -45,8 +45,30 @@ export const HIT_TIMING = {
   qa: { cycleSeconds: 2.8, hitAt: 0.5, clipHitAt: 0.79, clipSpeed: 1, clipBeats: 1 },
 };
 
+// The QA agent's antenna: the ball's radius as a share of the model's height, the glow's size in radii,
+// and how fast it blinks when the agent finds something.
+const ANTENNA = { radiusShare: 0.018, glowRadii: 5, blinkRate: 15, steadyPulse: 2.6, light: 1.6 };
+
 // The point of the summon clip where the hands are highest; the light column peaks there.
 export const SUMMON_PEAK = 0.72;
+
+let antennaTexture = null;
+function antennaGlowTexture() {
+  if (antennaTexture) return antennaTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext("2d");
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(255,255,255,1)");
+  gradient.addColorStop(0.25, "rgba(255,255,255,0.85)");
+  gradient.addColorStop(0.6, "rgba(255,255,255,0.25)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  antennaTexture = new THREE.CanvasTexture(canvas);
+  antennaTexture.userData = { keep: true };
+  return antennaTexture;
+}
 
 const CROSSFADE_SECONDS = 0.18;
 // Actions that play once and hold their last pose; the page gives each the time it should take.
@@ -191,6 +213,31 @@ function measureTemplate(template) {
   return { height: Math.max(0.01, box.max.y - box.min.y), ground: box.min.y, centerX: (box.min.x + box.max.x) / 2, centerZ: (box.min.z + box.max.z) / 2 };
 }
 
+// The QA agent's antenna ball, the highest point of the model in its rest pose: its centre in the head
+// bone's own space (so it follows every clip) and its radius, both in the template's units.
+function measureAntenna(template) {
+  const { scene } = template;
+  scene.updateMatrixWorld(true);
+  const head = scene.getObjectByName("Head");
+  if (!head) return null;
+  const top = new THREE.Vector3(0, -Infinity, 0);
+  const vertex = new THREE.Vector3();
+  scene.traverse((child) => {
+    if (!child.isSkinnedMesh) return;
+    const positions = child.geometry.attributes.position;
+    for (let index = 0; index < positions.count; index += 1) {
+      vertex.fromBufferAttribute(positions, index);
+      child.applyBoneTransform(index, vertex);
+      child.localToWorld(vertex);
+      if (vertex.y > top.y) top.copy(vertex);
+    }
+  });
+  if (!Number.isFinite(top.y)) return null;
+  const radius = template.measure.height * ANTENNA.radiusShare;
+  const center = top.clone().setY(top.y - radius);
+  return { local: head.worldToLocal(center), radius };
+}
+
 export async function loadFigureTemplates(assetNames) {
   const loader = new GLTFLoader();
   await Promise.all(
@@ -211,6 +258,7 @@ export async function loadFigureTemplates(assetNames) {
           // The verifier's and the QA agent's work clips look around; the average gaze is turned back onto the task.
           const workClip = gltf.animations.find((clip) => CLIP_ALIASES.work.includes(normalizedClipName(clip.name)));
           if (skinned && (role === "verifier" || role === "qa") && workClip) template.timing.workLookYaw = measureLookYaw(template, workClip);
+          if (skinned && role === "qa") template.antenna = measureAntenna(template);
           markShared(gltf.scene);
           templates[role] = template;
         } catch (error) {
@@ -367,6 +415,8 @@ export function makeFigure(roleKey, height = ROLES[roleKey].height) {
   let clips = {};
   let jumpTiming = null;
   let emitter = null;
+  let otherHand = null;
+  let antenna = null;
   const clipYaw = {};
 
   if (template) {
@@ -386,12 +436,18 @@ export function makeFigure(roleKey, height = ROLES[roleKey].height) {
       if (Math.abs(template.timing.workLookYaw ?? 0) > 0.2) clipYaw.work = template.timing.workLookYaw;
       // The verifier's light, the QA agent's magnifier and the workers' tools sit in a hand.
       emitter = roleKey === "verifier" || roleKey === "qa" ? findHand(model, "left") : findHand(model, "right");
+      if (roleKey === "qa") otherHand = findHand(model, "right");
+      if (roleKey === "qa" && template.antenna) {
+        const headBone = model.getObjectByName("Head");
+        if (headBone) antenna = { anchor: headBone, local: template.antenna.local.clone(), radius: (template.antenna.radius / template.measure.height) * height };
+      }
     }
   } else {
     model = makePrimitiveFigure(roleKey);
     model.scale.setScalar(height / 1.4);
     parts = model.userData.parts;
     emitter = parts.tool ?? null;
+    if (roleKey === "qa" && parts.head) antenna = { anchor: parts.head, local: new THREE.Vector3(0, 0.29, 0), radius: 0.035 * (height / 1.4) };
   }
   body.add(model);
 
@@ -405,7 +461,7 @@ export function makeFigure(roleKey, height = ROLES[roleKey].height) {
     child.castShadow = false;
   });
 
-  figure.userData.animator = new FigureAnimator({ role: roleKey, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, height, clipYaw });
+  figure.userData.animator = new FigureAnimator({ role: roleKey, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, otherHand, antenna, height, clipYaw });
   return figure;
 }
 
@@ -416,8 +472,9 @@ function ease(progress) {
 }
 
 class FigureAnimator {
-  constructor({ role, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, height, clipYaw = {} }) {
-    Object.assign(this, { role, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, height, clipYaw });
+  constructor({ role, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, otherHand = null, antenna = null, height, clipYaw = {} }) {
+    Object.assign(this, { role, figure, body, parts, mixer, clips, jumpTiming, materials, emitter, otherHand, height, clipYaw });
+    this.antenna = antenna ? this.makeAntennaGlow(antenna) : null;
     this.glow = 0;
     this.baseEmissive = materials.map((material) => ({ color: material.emissive?.clone() ?? null, intensity: material.emissiveIntensity ?? 0 }));
     this.action = null;
@@ -570,6 +627,46 @@ class FigureAnimator {
     }
   }
 
+  // A lime glow and a small light on the antenna ball: off, a steady soft glow while it inspects, a fast
+  // blink when it finds something.
+  makeAntennaGlow({ anchor, local, radius }) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: antennaGlowTexture(), color: ROLES.qa.accent, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sprite.renderOrder = 5;
+    const light = new THREE.PointLight(ROLES.qa.accent, 0, radius * 60, 2);
+    this.figure.add(sprite, light);
+    return { anchor, local, radius, sprite, light, mode: "off", level: 0, time: 0, point: new THREE.Vector3() };
+  }
+
+  setAntenna(mode) {
+    if (this.antenna) this.antenna.mode = mode;
+  }
+
+  updateAntenna(deltaSeconds, reducedMotion) {
+    const glow = this.antenna;
+    if (!glow) return;
+    glow.time += deltaSeconds;
+    let target = 0;
+    if (glow.mode === "steady") target = reducedMotion ? 0.85 : 0.72 + 0.28 * Math.sin(glow.time * ANTENNA.steadyPulse);
+    else if (glow.mode === "blink") target = reducedMotion ? 1 : Math.sin(glow.time * ANTENNA.blinkRate) > 0 ? 1 : 0.12;
+    glow.level = glow.mode === "blink" ? target : THREE.MathUtils.lerp(glow.level, target, 1 - Math.exp(-deltaSeconds * 6));
+    const level = glow.level * this.opacity;
+    glow.anchor.updateWorldMatrix(true, false);
+    glow.point.copy(glow.local).applyMatrix4(glow.anchor.matrixWorld);
+    this.figure.worldToLocal(glow.point);
+    glow.sprite.position.copy(glow.point);
+    glow.light.position.copy(glow.point);
+    glow.sprite.visible = level > 0.02;
+    glow.sprite.material.opacity = Math.min(1, level);
+    glow.sprite.scale.setScalar(glow.radius * ANTENNA.glowRadii * (0.75 + 0.45 * level));
+    glow.light.intensity = level * ANTENNA.light;
+  }
+
+  // The QA agent's clipboard hand, where the inputs it tries are thrown from.
+  otherHandPosition(target) {
+    if (this.otherHand) return this.otherHand.getWorldPosition(target);
+    return this.figure.localToWorld(target.set(-0.25, this.height * 0.6, 0.3));
+  }
+
   emitterPosition(target) {
     if (this.emitter) return this.emitter.getWorldPosition(target);
     return this.figure.localToWorld(target.set(0.25, this.height * 0.6, 0.3));
@@ -578,6 +675,7 @@ class FigureAnimator {
   update(deltaSeconds, reducedMotion) {
     this.actionTime += deltaSeconds;
     if (this.mixer) this.mixer.update(reducedMotion ? 0 : deltaSeconds);
+    this.updateAntenna(deltaSeconds, reducedMotion);
     this.resetPose();
     if (reducedMotion) {
       this.applyStillPose();

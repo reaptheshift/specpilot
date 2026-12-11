@@ -241,6 +241,9 @@ async function readTaskFile(directoryPath, fileName, context, warnings) {
   }
 
   const schemaChange = touchesMigration(markdown);
+  // "**Verify:** yes" gives the task a verifier of its own when it is built (AGENTS.md § 3); missing → null.
+  const verifyText = header?.verify ?? readHeaderFields(markdown, "Verify")?.verify ?? "";
+  const verify = /^yes\b/i.test(verifyText) ? true : /^no\b/i.test(verifyText) ? false : null;
   return {
     id: taskId,
     slug,
@@ -251,6 +254,7 @@ async function readTaskFile(directoryPath, fileName, context, warnings) {
     fileStatus,
     status: fileStatus,
     schemaChange,
+    verify,
     // The QA agent's findings to fix go into the task file as "## QA findings (round n)".
     qaFindings: /^##\s+QA findings\b/m.test(markdown),
     kind: taskKind({ schemaChange, markdown, title }),

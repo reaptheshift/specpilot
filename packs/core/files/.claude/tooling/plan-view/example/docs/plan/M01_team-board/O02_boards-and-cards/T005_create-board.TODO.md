@@ -1,6 +1,6 @@
 # T005 — A person can create and rename a board
 
-**Milestone:** M01 — Team board · **Objective:** O02 — Boards and cards · **Depends on:** T001 (the boards table)
+**Milestone:** M01 — Team board · **Objective:** O02 — Boards and cards · **Depends on:** T001 (the boards table) · **Verify:** no
 **UI task:** no · **Routes:** —
 
 ## Task

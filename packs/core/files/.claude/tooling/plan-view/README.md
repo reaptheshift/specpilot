@@ -113,7 +113,26 @@ The QA agent (`qa-tester`) works on a whole milestone, not on a task copy: once 
 
 **In the scene.** While a milestone's QA run works, one QA agent is summoned like the others and walks the milestone's tasks in build order (wave by wave), standing to the front right of each: it plays `work` (inspecting through the magnifier, at least one pass of its own clip), with a violet scan on the task and a glint in the lens at the closest point of each look (`HIT_TIMING.qa.clipHitAt`). At a task that got QA findings it plays `alert`, puts a coral marker over the task, then `reject` (the finger wag) as the task goes back to rework. It walks lap after lap until `QA.md` is written, then plays `approve` once and leaves; its markers go with it. The "In flight" list shows it on a row of its own, with the milestone and its evidence folder. The constants are `QA_SPOT` and `QA_LOOK` in `app.js`.
 
-**Demo.** When every task of the simulated run has finished, the QA agent walks the milestone; at one task (picked between a third and two thirds of the way along) it finds something, the task goes back to rework, the reworker and the verifier fix and check it, and when it's finished the QA agent approves and the run starts again 6 seconds later.
+**Its antenna.** The lime ball on top of its head glows while it works: a steady soft pulse while it inspects, a fast blink when it finds something (and at a failed verdict), off while it walks or runs. The glow (an additive sprite and a small point light) is placed every frame at the ball's centre in the `Head` bone's space, measured once from the model (its highest point in the rest pose), so it stays on the ball through every clip; the primitive robot gets it on its antenna tip. The constants are `ANTENNA` in `figures.js`.
+
+**What it tries.** While it inspects a task it throws the inputs it tries at it: small cards from its clipboard hand, one every 0.85 s (at most 4 per task and 6 in the air), each with an edge case on it (`""`, `" "`, `200 chars`, `ćžš`, `🙂`, `<script>`, `'; --`, `-1`, `0`, `2×click`, `back ←`, `offline`, `📱 375px`). A card that is handled bounces off with a small lime spark; at a task with a QA finding the last card sticks, turns coral and sparks before the alert. The labels illustrate the kind of testing it does; live, the card that sticks says only `✕ finding`, because the page knows that there is a finding, not what it was. The constants are `THROWS` and `TRY_INPUTS` in `app.js`; reduced motion shows no cards.
+
+**Demo: the milestone check.** The simulated run follows AGENTS.md § 3, **Who verifies what**: only tasks marked `**Verify:** yes` (read from the task header; a plan without the line counts as yes in full mode, no in light mode) get a verifier when they're built; every other task is committed and shows as **in review** until the milestone check. When every task is built, the check starts: one verifier walks the milestone once (a short look at every task, `CHECK_LOOK`), the committed tasks pass to QA, and then the QA agent walks it. At one task (picked between a third and two thirds of the way along) it finds something, the task goes back to rework, the reworker fixes it and the verifier rechecks it, and the QA agent approves; the run starts again 6 seconds later. The example marks T001, T002, T003 and T011 Verify: yes (the schema tasks, sign-in, and the shell others build on). "Agents at once" starts at 10, like a new project's limit.
+
+## Talk
+
+Short lines over the figures show what the agents say to each other ("Show talk" in the panel, on by default). A line lasts 2.5 seconds; a newer line from the same figure replaces it, at most 6 are on screen, and a line that would cover a newer one is lifted above it (or hidden when there's no room). With reduced motion they appear and disappear without fading.
+
+| Who | When | What |
+|-----|------|------|
+| Orchestrator | it summons a worker; a task lands | `T004, you're up` · `Verifier, check T004` · `Reworker, fix T004` · `QA, walk M01` · `Landing T004` |
+| Implementer | it starts; it leaves | `Building: <task title>` · `Checks pass ✓` (or `Blocked: needs you`) |
+| Verifier | it starts; its verdict | `Checking T004` (demo: `Checking AC1–AC5`) · `Pass ✓` · `T004 fails ✕` (demo: `AC3 fails ✕`) |
+| Reworker | it starts; it leaves | `Fixing T004` (demo: `Fixing AC3`) · `Fixed, recheck please` |
+| Milestone verifier (demo) | each task; the end | `Checking T004` · `Milestone checks out ✓` |
+| QA agent | live: the first task; demo: a card it throws; a finding; the end | `Walking M01` · `Trying 200 chars…` · `Found one in T004` (demo: `Found one: <title>`) · `All good ✓` (live: `Done: 2 to fix in the run`) |
+
+Live lines use only what the plan and the repo say (task IDs and titles, status changes, the QA run and its finding count); criteria numbers and the inputs tried appear only in the demo, which is labelled simulated. The constants are `TALK` in `app.js`.
 
 ## Figure models
 

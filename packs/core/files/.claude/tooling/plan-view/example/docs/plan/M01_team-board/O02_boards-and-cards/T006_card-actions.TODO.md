@@ -1,6 +1,6 @@
 # T006 — Cards can be added, moved and archived
 
-**Milestone:** M01 — Team board · **Objective:** O02 — Boards and cards · **Depends on:** T001 (the cards table)
+**Milestone:** M01 — Team board · **Objective:** O02 — Boards and cards · **Depends on:** T001 (the cards table) · **Verify:** no
 **UI task:** no · **Routes:** —
 
 ## Task
