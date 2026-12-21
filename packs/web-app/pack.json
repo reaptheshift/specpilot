@@ -13,16 +13,16 @@
     }
   ],
   "versions": {
-    "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
-    "create-next-app": "16.5.1",
+    "_note": "Pinned to the newest releases on 2026-12-21. Every new project installs exactly these.",
+    "create-next-app": "16.5.3",
     "shadcn": "4.24.1",
-    "supabase": "3.6.0",
-    "skills": "1.10.1",
-    "@supabase/supabase-js": "2.120.0",
+    "supabase": "3.7.0",
+    "skills": "1.12.1",
+    "@supabase/supabase-js": "2.120.1",
     "@supabase/ssr": "0.12.7",
     "zod": "4.6.7",
     "server-only": "0.0.1",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
     "eslint-plugin-boundaries": "7.4.5",
     "next-devtools-mcp": "0.4.2"
@@ -38,21 +38,21 @@
         "vercel-react-best-practices",
         "web-design-guidelines"
       ],
-      "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97"
     },
     {
       "source": "vercel-labs/skills",
       "skills": [
         "find-skills"
       ],
-      "ref": "2e23a462e251c5a93cb136196e6b01be07e3e748"
+      "ref": "fbf1a44bbc4ba991ba6efdba08580f82dbbb8c75"
     },
     {
       "source": "shadcn/ui",
       "skills": [
         "shadcn"
       ],
-      "ref": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5"
+      "ref": "b37b8de86abf8da35698ac8a0249118959330ed6"
     },
     {
       "source": "supabase/agent-skills",
