@@ -49,6 +49,23 @@ The template already does these, so nothing has to be rebuilt later:
 - **Integrations** the client turns on: newsletter, invoices, a bot. Each one its own folder in the admin.
 - **Ads reports:** left out on purpose. They stay in the ad tools.
 
+## First: try EmDash on one of the owner's own sites
+
+Decided 2026-12-22. EmDash (the CMS inside Astro, by Cloudflare, stable since September 2026) already edits on the page, has a Serbian (Latin) admin and runs on Cloudflare. It may make this project unnecessary. Until the trial, the template keeps Payload as the default.
+
+**The trial answers four questions:**
+
+1. Can someone who isn't technical change a text and a picture without help?
+2. Is the Serbian admin complete, or half in English?
+3. Do pages still score 90 or more in Unlighthouse, on Cloudflare's free plan?
+4. Does installing one new version break anything?
+
+**All four good:** EmDash becomes the default for small client sites in Astro; Payload stays for Next.js and for admins with many features of their own.
+
+**Known before starting:** young, a new version about every two weeks; ten security advisories published on December 7, 2026, five of them High, mostly about plugins and hosting outside Cloudflare (check that they're fixed in the version used); content goes from draft to live, without staging; pages come from the server with a cache instead of being static files.
+
+Sources: [repository](https://github.com/emdash-cms/emdash) · [advisories](https://github.com/emdash-cms/emdash/security/advisories) · [architecture](https://docs.emdashcms.com/concepts/architecture/) · [admin languages](https://github.com/emdash-cms/emdash/blob/main/packages/admin/src/locales/locales.ts) · [version 1.0](https://blog.cloudflare.com/emdash-cms-plugin-registry/)
+
 ## To decide
 
 1. Do clients pay for it monthly, or is it part of the website's price? This decides whether one shared service or a copy per client makes sense.

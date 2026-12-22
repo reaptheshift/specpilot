@@ -25,7 +25,18 @@ For a **client's** site. The owner's own site doesn't need one (`website-plannin
 | **Database** | The one the site uses: D1 on Cloudflare, Postgres on Supabase | — |
 | **Files** | R2 on Cloudflare, or Supabase Storage | — |
 | **Host** | With the site. Payload has a template for Cloudflare with D1 and R2; expect the $5 Workers plan, since an admin is too heavy for the free one's limits. **Try the build and one page on the real plan before promising a price** | Vercel, when the site is there |
-| **All of it** | Payload | Only messages to manage: a few pages of our own behind Access, no CMS. Everything on Astro and Cloudflare, with editing on the page itself: look at EmDash, new and moving fast <!-- verified: https://github.com/emdash-cms/emdash, 2026-12-22 --> |
+| **All of it** | Payload | Only messages to manage: a few pages of our own behind Access, no CMS. An Astro site on Cloudflare: **EmDash**, when the owner asks for it (below) |
+
+## EmDash, when the owner asks for it
+
+An open-source CMS inside the Astro site itself: no second app, editing on the page, a Serbian (Latin) admin, drafts, languages, an MCP server. Stable since autumn 2026 and still young, so Payload stays the ★ until a trial on the owner's own site went well. <!-- verified: https://github.com/emdash-cms/emdash, 2026-12-22 --> It changes some of this template's rules, so say it in the plan:
+
+- **Pages come from the server and are cached** (`output: "server"`), or are built ahead and need a rebuild after each edit. Unlighthouse decides, on the real host. <!-- verified: https://docs.emdashcms.com/concepts/architecture/, 2026-12-22 -->
+- **The admin is at `/_emdash/admin`** on the site's address, not at `admin.<domain>`. The default language has no prefix in its address, or the admin answers 404. <!-- verified: https://docs.emdashcms.com/guides/internationalization/, 2026-12-22 -->
+- **Content has no staging:** a draft, a preview link, then live. Code still goes through `staging`.
+- **On Cloudflare, with only EmDash's own plugins.** Isolated plugins need the $5 plan. <!-- verified: https://docs.emdashcms.com/deployment/plugin-sandbox/, 2026-12-22 -->
+- Set it up on the production address: passkeys belong to the address they were made on.
+- Read its security advisories and update before launch, then at every `/site-checkup`. Its JSON backup can't be restored by itself: use the database's own backup. <!-- verified: https://docs.emdashcms.com/guides/backups/, 2026-12-22 -->
 
 ## The site never depends on it
 

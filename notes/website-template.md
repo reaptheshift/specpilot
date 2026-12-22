@@ -42,4 +42,4 @@ This exists because the first hover recipe compiled to nothing, and a check that
 
 ## Later
 
-- The editor where a client changes the site itself: `notes/website-admin.md`.
+- The editor where a client changes the site itself, and the EmDash trial that comes before it: `notes/website-admin.md`.
