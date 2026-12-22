@@ -20,7 +20,7 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 - **Meet the crew.** The agents are five robots, each with one job and a voice that comes from it: Sveta (the orchestrator, and every command that talks to you), Rade (builds), Toma (verifies), Vida (tries to break it) and Spasa (mends). Sveta's first line tells you whether you need to do anything; a clean run ends with "Mir." Each robot adds one line to the end of its report; task files, verification reports, commits and statuses stay as plain as before. Several of one kind at once are numbered by their bay: Rade 1, Rade 2. In Serbian too.
 - **The world:** plan-view has a new page, `/world`. Your project as an 8-bit map seen from above: make your character, walk with the arrow keys, talk to the crew. The plan appears as you write it (a yard per milestone, a lot per task), the big build fills in as tasks finish, and the crew stands where the work is. Three views: milestones, objectives, tasks.
 - **Reports can say a check didn't run:** the implementer's and reworker's `checks:` line takes `not run` (for example when a missing key stopped the task before any code).
-- **The CLI intro:** the LOXPER title, and the crew at the workbench by name.
+- **The CLI intro:** the LOXPER title, and the crew with Sveta in the middle, each robot with its name and job under it.
 
 ## 0.5.0 · 2026-12-11
 

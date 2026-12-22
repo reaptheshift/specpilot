@@ -62,13 +62,24 @@ GLYPHS = {
 }
 TITLE = ["#fff1a8", "#ffe07a", "#ffcf4d", "#f5b53a", "#e89b2c"]
 G="#3fb950"; C="#39c5cf"; D="#6e7681"; T="#c9d1d9"; B="#e6edf3"; V="#d9a13a"; S="#7dd3fc"; M="#34d399"; F="#484f58"
+# The crew as the CLI draws it (src/ui.ts agentRows): Sveta in the middle, bigger and floating.
+RADE, TOMA, SVETA, VIDA, SPASA = "#ff9a1a", "#1f8f80", "#d9a13a", "#8b55c9", "#e2443f"
+SHADOW = "#735a2b"
+def crew(rade, toma, sveta, vida, spasa, colors=(RADE, TOMA, SVETA, VIDA, SPASA)):
+    return [("  " + word, color, 0) for word, color in zip((rade, toma, sveta, vida, spasa), colors)]
+CREW = [
+ crew("     ", "     ", "   ◦   ", "     ", "     "),
+ crew("     ", "     ", " ▄▄▄▄▄ ", "     ", "     "),
+ crew("  ▄  ", "  ◉  ", "█ o o █", "  ●  ", "  ▄  "),
+ crew("█o o█", "█o o█", " ▀▀▀▀▀ ", "█o o█", "█o o█"),
+ crew(" ▀▀▀ ", " ▀▀▀ ", "  ───  ", " ▀▀▀ ", " ▀▀▀ ", (RADE, TOMA, SHADOW, VIDA, SPASA)),
+ crew("Rade ", "Toma ", " Sveta ", "Vida ", "Spasa"),
+ crew("build", "check", " plan  ", "break", "fix  ", (D,) * 5),
+]
 lines = [  # (delay seconds, [(text, color, bold)])
  (0.0, [("$ ", D, 0), ("npx create-loxper@latest", B, 1)]),
 ] + [(1.0, [("  " + " ".join(GLYPHS[ch][row] for ch in "LOXPER"), TITLE[row], 1)]) for row in range(5)] + [
- (1.6, [("     ◦      ▄      *      ◉      ●      ▄", "#b9a7d9", 0)]),
- (1.6, [("   ", "#d9a13a", 0), ("█o o█", "#d9a13a", 0), ("  ", "#d9a13a", 0), ("█o o█", "#ff9a1a", 0), ("   ▄█▄   ", "#aab1ba", 0), ("█o o█", "#1f8f80", 0), ("  ", "#d9a13a", 0), ("█o o█", "#8b55c9", 0), ("  ", "#d9a13a", 0), ("█o o█", "#e2443f", 0)]),
-
- (1.6, [("   Sveta", "#d9a13a", 0), (" · ", D, 0), ("Rade", "#ff9a1a", 0), (" · ", D, 0), ("Toma", "#1f8f80", 0), (" · ", D, 0), ("Vida", "#8b55c9", 0), (" · ", D, 0), ("Spasa", "#e2443f", 0)]),
+] + [(1.6, segs) for segs in CREW] + [
  (1.6, [("✦ ", V, 0), ("Loxper v" + VERSION, B, 1), (" · Spec-driven agentic development, set up in a minute", "#b9a7d9", 0)]),
  (1.6, [(" ", T, 0)]),
  (2.0, [("┌  ", D, 0), ("Set up a project", V, 0)]),
@@ -106,11 +117,18 @@ for i,(t,segs) in enumerate(lines):
         w = ' font-weight="700"' if bold else ''
         spans.append(f'<tspan fill="{col}"{w}>{html.escape(txt)}</tspan>')
     extra = ""
-    # The pixel title is drawn as rectangles, like the README picture: block characters in a font never line up.
-    if len(segs) == 1 and "█" in segs[0][0]:
-        cw = 8.4
-        px = "".join(f'<rect x="{left + c*cw:.1f}" y="{y-14}" width="{cw:.1f}" height="{LH}" fill="{segs[0][1]}"/>' for c, ch in enumerate(segs[0][0]) if ch == "█")
-        rows.append(f'<g class="l{i}" shape-rendering="crispEdges">{px}</g>')
+    # The pixel title and the crew are drawn on a grid, blocks as rectangles: block characters in a font never line up.
+    if 0 < i <= 5 + len(CREW):
+        cw, c, art = 8.4, 0, []
+        for txt, col, _ in segs:
+            for ch in txt:
+                x = left + c*cw
+                if ch in "█▀▄":
+                    art.append(f'<rect x="{x:.1f}" y="{y-14 + (LH/2 if ch == "▄" else 0):.1f}" width="{cw:.1f}" height="{LH if ch == "█" else LH/2:.1f}" fill="{col}"/>')
+                elif ch != " ":
+                    art.append(f'<text x="{x:.1f}" y="{y}" fill="{"#f6e6c8" if ch == "o" and "█" in txt else col}">{ch}</text>')
+                c += 1
+        rows.append(f'<g class="l{i}" shape-rendering="crispEdges">{"".join(art)}</g>')
         continue
     rows.append(f'<g class="l{i}">{extra}<text x="{left}" y="{y}" xml:space="preserve">{"".join(spans)}</text></g>')
 # typing cover over the first line's command

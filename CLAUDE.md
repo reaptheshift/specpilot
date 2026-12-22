@@ -46,7 +46,7 @@ src/                        the CLI (TypeScript → dist/, which is generated an
                             starter app, after the plan is approved), add to an existing project, update
   brand.ts                  every name the CLI uses (Loxper, create-loxper, .loxper) and the old ones (LEGACY)
   ui.ts                     the look: the factory palette, the animated intro (the LOXPER pixel title, the crew
-                            by name at the workbench), the closing handoff (the prompt to paste into Claude
+                            by name, Sveta in the middle), the closing handoff (the prompt to paste into Claude
                             Code). The CLI never starts Claude Code itself
   stacks/nextjs-supabase.ts the setup steps for this stack (the app is built in .loxper/setup/<name>
                             and moved up), Tech.md filling, vendor skills, the Next.js MCP in .mcp.json

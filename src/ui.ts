@@ -65,11 +65,14 @@ export function titleLines(word = BRAND.toUpperCase()): string[] {
   return TITLE_ROWS.map((paint, row) => "  " + paint(word.split("").map((ch) => GLYPHS[ch][row]).join(" ")));
 }
 
-// ---- The crew at the workbench, in 8-bit blocks, each in its own color. ----
+// ---- The crew, in 8-bit blocks, each in its own color: Sveta in the middle, two robots on each side. ----
 type AgentName = keyof typeof agentColor;
-const AGENTS: AgentName[] = ["orchestrator", "implementer", "verifier", "qa", "reworker"];
+/** Left to right, as they stand. */
+const AGENTS: AgentName[] = ["implementer", "verifier", "orchestrator", "qa", "reworker"];
 /** The five robots of the Loxper factory, by the job they do. */
 export const CREW_NAMES: Record<AgentName, string> = { orchestrator: "Sveta", implementer: "Rade", verifier: "Toma", qa: "Vida", reworker: "Spasa" };
+/** Each robot's job in one word, 5 letters at most so it fits under the robot. */
+const CREW_JOBS: Record<AgentName, string> = { orchestrator: "plan", implementer: "build", verifier: "check", qa: "break", reworker: "fix" };
 const ANTENNA: Record<AgentName, string> = { orchestrator: "◦", implementer: "▄", verifier: "◉", qa: "●", reworker: "▄" };
 export const TALK: [AgentName, string][] = [
   ["orchestrator", "Rade, T004 is yours."],
@@ -80,47 +83,52 @@ export const TALK: [AgentName, string][] = [
   ["orchestrator", "Mir. Everything landed."],
 ];
 
+/** One line of the crew. Sveta is 7 columns wide and the others 5, so with the gaps it's as wide as the title. */
+function crewRow(cell: (agent: AgentName) => string): string {
+  return "  " + AGENTS.map(cell).join("  ");
+}
+
+/** A word directly under its robot: 5 columns, centered under Sveta's 7. */
+function under(agent: AgentName, word: string, paint: (s: string) => string): string {
+  const text = paint(word.padEnd(5));
+  return agent === "orchestrator" ? ` ${text} ` : text;
+}
+
 function agentRows(frame: number, still: boolean): string[] {
-  // The workbench in the middle: an anvil throwing sparks.
-  const bench = [
-    [" * ", "▄█▄", "▀▀▀"],
-    ["* *", "▄█▄", "▀▀▀"],
-    [" ' ", "▄█▄", "▀▀▀"],
-  ][frame % 3];
-  const spark = [tone([255, 227, 107], 227, pc.yellow), tone([170, 177, 186], 250, pc.white), tone([107, 112, 121], 243, pc.gray)];
-  const steel = tone([77, 72, 104], 60, pc.gray);
   const talker = TALK[Math.floor(frame / 3) % TALK.length][0];
-  const cell = (agent: AgentName, row: number) => {
+  const draw = (agent: AgentName): string[] => {
     const paint = agentColor[agent];
     // The one talking lights its antenna; now and then someone blinks.
     const lit = !still && agent === talker && frame % 2 === 0;
     const blink = !still && (frame + AGENTS.indexOf(agent) * 3) % 9 === 0;
-    if (row === 0) return `  ${lit ? pc.bold(lime("✦")) : paint(ANTENNA[agent])}  `;
-    if (row === 1) return paint("█") + cream(blink ? "- -" : "o o") + paint("█");
-    return " " + paint("▀▀▀") + " ";
+    const antenna = lit ? pc.bold(lime("✦")) : paint(ANTENNA[agent]);
+    const eyes = cream(blink ? "- -" : "o o");
+    if (agent === "orchestrator") {
+      // Bigger than the others, and floating: the last row is the shadow on the floor.
+      return [`   ${antenna}   `, ` ${paint("▄▄▄▄▄")} `, `${paint("█")} ${eyes} ${paint("█")}`, ` ${paint("▀▀▀▀▀")} `, `  ${pc.dim(paint("───"))}  `];
+    }
+    return ["     ", "     ", `  ${antenna}  `, paint("█") + eyes + paint("█"), ` ${paint("▀▀▀")} `];
   };
-  return [0, 1, 2].map((row) => {
-    const left = AGENTS.slice(0, 2).map((a) => cell(a, row)).join("  ");
-    const right = AGENTS.slice(2).map((a) => cell(a, row)).join("  ");
-    const benchCell = row === 0 ? spark[0](bench[0]) : row === 1 ? spark[1](bench[1]) : steel(bench[2]);
-    return `   ${left}   ${benchCell}   ${right}`;
-  });
+  const robots = Object.fromEntries(AGENTS.map((a) => [a, draw(a)])) as Record<AgentName, string[]>;
+  return [0, 1, 2, 3, 4].map((row) => crewRow((a) => robots[a][row]));
 }
 
 function talkLine(frame: number): string {
   const [agent, line] = TALK[Math.floor(frame / 3) % TALK.length];
-  return `   ${agentColor[agent](CREW_NAMES[agent])}${pc.dim(":")} ${cream(line)}`;
+  return `  ${agentColor[agent](CREW_NAMES[agent])}${pc.dim(":")} ${cream(line)}`;
 }
 
-function legendHint(): string {
-  return `   ${pc.dim("plan with you · build in parallel · check · try to break it · fix")}`;
+/** Each job directly under its robot's name. */
+function jobsLine(): string {
+  return crewRow((a) => under(a, CREW_JOBS[a], pc.dim));
 }
 
+/** Each name directly under its robot. */
 function legend(): string {
-  return "   " + AGENTS.map((a) => agentColor[a](CREW_NAMES[a])).join(pc.dim(" · "));
+  return crewRow((a) => under(a, CREW_NAMES[a], agentColor[a]));
 }
 
-/** The intro: the title, the crew at the workbench, who's talking, and the version line. */
+/** The intro: the title, the crew, who's talking, and the version line. */
 function introLines(frame: number, version: string, subtitle: string, still = false): string[] {
   return [
     "",
@@ -128,7 +136,7 @@ function introLines(frame: number, version: string, subtitle: string, still = fa
     "",
     ...agentRows(frame, still),
     legend(),
-    still ? legendHint() : talkLine(frame),
+    still ? jobsLine() : talkLine(frame),
     "",
     `  ${gold("✦")} ${pc.bold(cream(`${BRAND} v${version}`))} ${pc.dim("·")} ${lavender(subtitle)}`,
     `  ${pc.dim(`cwd: ${shortPath(process.cwd())}`)}`,
@@ -141,7 +149,7 @@ function canDrawIntro(): boolean {
 }
 
 /**
- * Prints the intro. In an interactive terminal it plays for about 1.5 s (the anvil sparks, the robots take
+ * Prints the intro. In an interactive terminal it plays for about 1.5 s (the robots blink and take
  * turns talking), then stays as the last frame. Never animated in pipes, CI or with --yes.
  */
 export async function intro(version: string, subtitle: string, animate: boolean): Promise<void> {
