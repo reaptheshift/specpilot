@@ -1,0 +1,22 @@
+{
+  "name": "create-specpilot",
+  "version": "0.6.0",
+  "description": "Specpilot is called Loxper now: this runs create-loxper with the same arguments.",
+  "keywords": ["loxper", "specpilot", "spec-driven-agentic-development", "claude-code"],
+  "author": "Miksadev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/reaptheshift/specpilot.git",
+    "directory": "forwarder"
+  },
+  "homepage": "https://www.npmjs.com/package/create-loxper",
+  "type": "module",
+  "bin": {
+    "create-specpilot": "index.mjs"
+  },
+  "files": ["index.mjs", "README.md"],
+  "engines": {
+    "node": ">=20.12"
+  }
+}

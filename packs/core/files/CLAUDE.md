@@ -4,7 +4,7 @@
 
 ## Stack
 
-This project uses Specpilot without a template: it can be built with any language or framework.
+This project uses Loxper without a template: it can be built with any language or framework.
 
 - `docs/constitution/Tech.md` is the source of truth for how it's built: the technologies and versions, how to install, run and build it, the checks that must pass, the folder structure and how a change is proven.
 - Until Tech.md says so, nothing about the technology is decided. Don't assume a language, framework, package manager or folder layout: `/plan-project` (a new project) or `/adopt-project` (an existing one) decides it with the owner.

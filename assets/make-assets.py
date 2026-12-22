@@ -1,6 +1,7 @@
 """Builds assets/banner.svg and assets/demo.svg (the README images). Run: python3 assets/make-assets.py assets"""
-import html, sys
+import html, json, os, sys
 out = sys.argv[1]
+VERSION = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "package.json")))["version"]
 MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
 
@@ -21,7 +22,7 @@ for i, s in enumerate(stages):
     if i < len(stages)-1:
         ax = x + chip_w + 4
         chips.append(f'<text x="{ax+gap/2-4:.1f}" y="172" class="arrow">›</text>')
-banner = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="Specpilot: spec-driven agentic development">
+banner = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="Loxper: spec-driven agentic development">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1022"/><stop offset="1" stop-color="#141b38"/></linearGradient>
 <linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#34d399"/>
@@ -42,7 +43,7 @@ g[class^=c] rect{{transition:none}}
 </style>
 <rect width="{W}" height="{H}" rx="18" fill="url(#bg)"/>
 <circle class="orb" cx="700" cy="60" r="160" fill="url(#orb)"/>
-<text x="{W/2}" y="92" text-anchor="middle" class="title" fill="url(#tg)">Specpilot</text>
+<text x="{W/2}" y="92" text-anchor="middle" class="title" fill="url(#tg)">Loxper</text>
 <text x="{W/2}" y="126" text-anchor="middle" class="tag">Spec-driven agentic development in Claude Code: a Next.js + Supabase template, or any stack</text>
 {''.join(chips)}
 </svg>
@@ -50,19 +51,25 @@ g[class^=c] rect{{transition:none}}
 open(f"{out}/banner.svg","w").write(banner)
 
 # ---------- terminal demo ----------
+# The CLI's pixel title (src/ui.ts GLYPHS) and its row colours.
+GLYPHS = {
+  "L": ["█    ", "█    ", "█    ", "█    ", "█████"],
+  "O": [" ███ ", "█   █", "█   █", "█   █", " ███ "],
+  "X": ["█   █", " █ █ ", "  █  ", " █ █ ", "█   █"],
+  "P": ["████ ", "█   █", "████ ", "█    ", "█    "],
+  "E": ["█████", "█    ", "████ ", "█    ", "█████"],
+  "R": ["████ ", "█   █", "████ ", "█  █ ", "█   █"],
+}
+TITLE = ["#fff1a8", "#ffe07a", "#ffcf4d", "#f5b53a", "#e89b2c"]
 G="#3fb950"; C="#39c5cf"; D="#6e7681"; T="#c9d1d9"; B="#e6edf3"; V="#d9a13a"; S="#7dd3fc"; M="#34d399"; F="#484f58"
 lines = [  # (delay seconds, [(text, color, bold)])
- (0.0, [("$ ", D, 0), ("npx create-specpilot@latest", B, 1)]),
- (1.0, [("   ████ ████  █████  ████ ████  ███ █      ███  █████", "#fff1a8", 1)]),
- (1.0, [("  █     █   █ █     █     █   █  █  █     █   █   █  ", "#ffe07a", 1)]),
- (1.0, [("   ███  ████  ████  █     ████   █  █     █   █   █  ", "#ffcf4d", 1)]),
- (1.0, [("      █ █     █     █     █      █  █     █   █   █  ", "#f5b53a", 1)]),
- (1.0, [("  ████  █     █████  ████ █     ███ █████  ███    █  ", "#e89b2c", 1)]),
- (1.6, [("     ◦      ▄      )      ◉      ●      ▄", "#b9a7d9", 0)]),
- (1.6, [("   ", "#d9a13a", 0), ("█o o█", "#d9a13a", 0), ("  ", "#d9a13a", 0), ("█o o█", "#ff9a1a", 0), ("   (^)   ", "#ff9a1a", 0), ("█o o█", "#1f8f80", 0), ("  ", "#d9a13a", 0), ("█o o█", "#8b55c9", 0), ("  ", "#d9a13a", 0), ("█o o█", "#e2443f", 0)]),
+ (0.0, [("$ ", D, 0), ("npx create-loxper@latest", B, 1)]),
+] + [(1.0, [("  " + " ".join(GLYPHS[ch][row] for ch in "LOXPER"), TITLE[row], 1)]) for row in range(5)] + [
+ (1.6, [("     ◦      ▄      *      ◉      ●      ▄", "#b9a7d9", 0)]),
+ (1.6, [("   ", "#d9a13a", 0), ("█o o█", "#d9a13a", 0), ("  ", "#d9a13a", 0), ("█o o█", "#ff9a1a", 0), ("   ▄█▄   ", "#aab1ba", 0), ("█o o█", "#1f8f80", 0), ("  ", "#d9a13a", 0), ("█o o█", "#8b55c9", 0), ("  ", "#d9a13a", 0), ("█o o█", "#e2443f", 0)]),
 
- (1.6, [("   orchestrator", "#d9a13a", 0), (" · ", D, 0), ("implementer", "#ff9a1a", 0), (" · ", D, 0), ("verifier", "#1f8f80", 0), (" · ", D, 0), ("QA agent", "#8b55c9", 0), (" · ", D, 0), ("reworker", "#e2443f", 0)]),
- (1.6, [("✦ ", V, 0), ("Specpilot v0.3.0", B, 1), (" · Spec-driven agentic development, set up in a minute", "#b9a7d9", 0)]),
+ (1.6, [("   Sveta", "#d9a13a", 0), (" · ", D, 0), ("Rade", "#ff9a1a", 0), (" · ", D, 0), ("Toma", "#1f8f80", 0), (" · ", D, 0), ("Vida", "#8b55c9", 0), (" · ", D, 0), ("Spasa", "#e2443f", 0)]),
+ (1.6, [("✦ ", V, 0), ("Loxper v" + VERSION, B, 1), (" · Spec-driven agentic development, set up in a minute", "#b9a7d9", 0)]),
  (1.6, [(" ", T, 0)]),
  (2.0, [("┌  ", D, 0), ("Set up a project", V, 0)]),
  (2.3, [("◇  ", G, 0), ("Which language should the agents talk to you in?  ", B, 0), ("English", D, 0), ("   (or Srpski)", F, 0)]),
@@ -71,7 +78,7 @@ lines = [  # (delay seconds, [(text, color, bold)])
  (3.5, [("◇  ", G, 0), ("What are we building today?  ", B, 0), ("Web app", D, 0), ("   (mobile app, website: soon)", F, 0)]),
  (3.9, [("◇  ", G, 0), ("Which stack?  ", B, 0), ("Next.js + Supabase", D, 0)]),
  (4.4, [("◇  ", G, 0), ("VS Code extensions?  ", B, 0), ("Prettier, Tailwind CSS IntelliSense +8", D, 0)]),
- (5.0, [("◆  ", G, 0), ("Add the Specpilot workflow ", T, 0), ("(agents, commands, rules, skills)", D, 0)]),
+ (5.0, [("◆  ", G, 0), ("Add the Loxper workflow ", T, 0), ("(agents, commands, rules, skills)", D, 0)]),
  (5.6, [("◆  ", G, 0), ("Install agent skills ", T, 0), ("(shadcn, Supabase, React, design)", D, 0)]),
  (6.2, [("◆  ", G, 0), ("Connect the Next.js MCP ", T, 0), ("(.mcp.json)", D, 0)]),
  (6.7, [("◆  ", G, 0), ("Install 10 VS Code extensions", T, 0)]),
@@ -99,7 +106,7 @@ for i,(t,segs) in enumerate(lines):
         w = ' font-weight="700"' if bold else ''
         spans.append(f'<tspan fill="{col}"{w}>{html.escape(txt)}</tspan>')
     extra = ""
-    # The pixel title is drawn as rectangles, like the campfire SVG: block characters in a font never line up.
+    # The pixel title is drawn as rectangles, like the README picture: block characters in a font never line up.
     if len(segs) == 1 and "█" in segs[0][0]:
         cw = 8.4
         px = "".join(f'<rect x="{left + c*cw:.1f}" y="{y-14}" width="{cw:.1f}" height="{LH}" fill="{segs[0][1]}"/>' for c, ch in enumerate(segs[0][0]) if ch == "█")
@@ -108,12 +115,12 @@ for i,(t,segs) in enumerate(lines):
     rows.append(f'<g class="l{i}">{extra}<text x="{left}" y="{y}" xml:space="preserve">{"".join(spans)}</text></g>')
 # typing cover over the first line's command
 cmd_x = left + 2*8.4
-term = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{TW}" height="{TH}" viewBox="0 0 {TW} {TH}" role="img" aria-label="create-specpilot run in a terminal">
+term = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{TW}" height="{TH}" viewBox="0 0 {TW} {TH}" role="img" aria-label="create-loxper run in a terminal">
 <style>
 text{{font:14px {MONO}}}
 {''.join(css)}
-@keyframes type{{0%{{transform:translateX(0)}}1%{{transform:translateX(0)}}8%{{transform:translateX(240px)}}100%{{transform:translateX(240px)}}}}
-.cover{{animation:type {cycle}s steps(27,end) infinite}}
+@keyframes type{{0%{{transform:translateX(0)}}1%{{transform:translateX(0)}}8%{{transform:translateX(202px)}}100%{{transform:translateX(202px)}}}}
+.cover{{animation:type {cycle}s steps(24,end) infinite}}
 @keyframes blink{{0%,49%{{opacity:1}}50%,100%{{opacity:0}}}}
 .cursor{{animation:blink 1s steps(1) infinite}}
 </style>
@@ -123,7 +130,7 @@ text{{font:14px {MONO}}}
 <text x="{TW/2}" y="25" text-anchor="middle" fill="#6e7681" style="font:13px {SANS}">~/projects</text>
 <line x1="0" y1="40" x2="{TW}" y2="40" stroke="#21262d"/>
 {''.join(rows)}
-<rect class="cover" x="{cmd_x:.1f}" y="{top-16}" width="240" height="22" fill="#0d1117"/>
+<rect class="cover" x="{cmd_x:.1f}" y="{top-16}" width="202" height="22" fill="#0d1117"/>
 </svg>
 '''
 open(f"{out}/demo.svg","w").write(term)

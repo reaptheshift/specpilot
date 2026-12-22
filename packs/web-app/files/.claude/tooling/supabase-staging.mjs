@@ -18,7 +18,7 @@
 // file has it. No value from the file is ever printed. A function's JWT check is set in the Supabase
 // config (`verify_jwt`), never with a flag here; `--prune` is never used.
 //
-// Part of Specpilot's web-app template: change it in Specpilot, not in a project.
+// Part of Loxper's web-app template: change it in Loxper, not in a project.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

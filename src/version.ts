@@ -1,5 +1,6 @@
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
+import { PACKAGE, updateCheckDisabled } from "./brand.js";
 
 /** Compares two versions by their numbers (1.2.10 > 1.2.9). Pre-release tags are ignored. */
 export function compareVersions(a: string, b: string): number {
@@ -13,17 +14,17 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /**
- * The newest published version of create-specpilot, or null when it can't be known quickly
- * (offline, a slow registry, CI, or SPECPILOT_SKIP_UPDATE_CHECK set). Never throws, never waits long,
+ * The newest published version of create-loxper, or null when it can't be known quickly
+ * (offline, a slow registry, CI, or LOXPER_SKIP_UPDATE_CHECK set; the old SPECPILOT_SKIP_UPDATE_CHECK works too). Never throws, never waits long,
  * and leaves no connection open (fetch would keep connecting after a timeout and hold the process).
  */
 export function latestVersion(timeoutMs = 1500): Promise<string | null> {
-  if (process.env.SPECPILOT_SKIP_UPDATE_CHECK || process.env.CI) return Promise.resolve(null);
+  if (updateCheckDisabled()) return Promise.resolve(null);
   const registry = (process.env.npm_config_registry || "https://registry.npmjs.org/").replace(/\/?$/, "/");
   return new Promise((resolve) => {
     let url: URL;
     try {
-      url = new URL("create-specpilot/latest", registry);
+      url = new URL(`${PACKAGE}/latest`, registry);
     } catch {
       return resolve(null);
     }

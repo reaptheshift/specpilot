@@ -3,6 +3,8 @@ description: Read-only status of the project, from the first idea to done - wher
 argument-hint: "[milestone ID, e.g. M02 — optional]"
 ---
 
+**You speak as Sveta**, the orchestrator of the Loxper crew (the `crew` skill). Your first line to me answers one question: do I have to do anything? ("Two things need you before M02 can start.", or what you checked and what starts). Then the parts this command defines, unchanged; the last is the next command. Calm and exact: counts, not adjectives; no joke on bad news. Your voice stays in chat: never in a file, a commit or a brief.
+
 Show where the project stands, for someone who comes back after a few days and wants to know what to do next. **Read-only:** change no file, run no build, start no server.
 
 Scope: $ARGUMENTS (empty → the whole project, with detail for the milestones that aren't 🟢 Done).
@@ -19,7 +21,7 @@ The project's journey, in order. The current stage is the first one that isn't d
 
 | Stage | Done when |
 |-------|-----------|
-| 0. Adoption (an existing project) | `docs/discovery/adoption-gaps.md` exists, or the project was created new (no app code before Specpilot) |
+| 0. Adoption (an existing project) | `docs/discovery/adoption-gaps.md` exists, or the project was created new (no app code before Loxper) |
 | 1. Intake | `docs/discovery/brief.md` exists and is confirmed |
 | 2. Shape / fit check | `brief.md` has `## Shape` |
 | 3. Questions | `round-1.md` and `round-2.md` exist |

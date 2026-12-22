@@ -39,7 +39,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The test project's first commit and this job's commit need a git identity.
       - run: |
-          git config --global user.name "Specpilot CI"
+          git config --global user.name "Loxper CI"
           git config --global user.email "ci@users.noreply.github.com"
 
       - name: Look for newer versions

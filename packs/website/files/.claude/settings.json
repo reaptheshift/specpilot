@@ -1,0 +1,51 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push origin staging)",
+      "Bash(git push -u origin staging)",
+      "Bash(vercel *)",
+      "Bash(pnpm dlx vercel*)"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)"
+    ],
+    "ask": [
+      "Bash(git push)",
+      "Bash(git push origin)",
+      "Bash(git push *main*)",
+      "Bash(git push *HEAD*)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push *--tags*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh repo delete*)",
+      "Bash(gh secret *)",
+      "Bash(*cf deploy*)",
+      "Bash(*cf *delete*)",
+      "Bash(*cf d1 migrations apply*)",
+      "Bash(*cf d1 query*)",
+      "Bash(*cf d1 raw*)",
+      "Bash(*cf d1 time-travel*)",
+      "Bash(*cf workers secrets*)",
+      "Bash(*wrangler *deploy*)",
+      "Bash(*wrangler *delete*)",
+      "Bash(*wrangler *secret*)",
+      "Bash(vercel*--prod*)",
+      "Bash(vercel*production*)",
+      "Bash(vercel*promote*)",
+      "Bash(vercel*rollback*)",
+      "Bash(vercel*remove*)",
+      "Bash(vercel*domains*)",
+      "Bash(pnpm dlx vercel*--prod*)",
+      "Bash(pnpm dlx vercel*production*)",
+      "Bash(pnpm dlx vercel*promote*)",
+      "Bash(pnpm dlx vercel*rollback*)",
+      "Bash(pnpm dlx vercel*remove*)",
+      "Bash(pnpm dlx vercel*domains*)"
+    ]
+  }
+}

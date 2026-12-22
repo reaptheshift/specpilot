@@ -7,19 +7,25 @@ import { parseArgs } from "node:util";
 import pc from "picocolors";
 import type { Ctx, Step } from "./context.js";
 import { findVSCode } from "./editors.js";
+import { BRAND, LEGACY, PACKAGE, PROJECT_DIR, RUN } from "./brand.js";
 import {
+  ensureGitignore,
+  findProject,
   hashFile,
+  hasStarter,
   LANGUAGES,
+  LEGACY_MANIFEST_PATH,
   loadPack,
   loadProjectTypes,
   MANIFEST_PATH,
   PACKAGE_ROOT,
   PACKS_DIR,
+  patchLegacyManifest,
   projectPacks,
   readManifest,
   recommendedExtensions,
   saveManifest,
-  workflowFiles,
+  trackedHash,
   type Language,
   type Manifest,
   type Pack,
@@ -41,30 +47,33 @@ import {
   stackModule,
   workflowStep,
 } from "./steps.js";
-import { applyUpdate, hasChanges, INCOMING_DIR, planUpdate } from "./update.js";
+import { applyUpdate, hasChanges, INCOMING_DIR, migrateLegacy, planUpdate, scanLegacy } from "./update.js";
+import { installVendorSkills, outdatedVendorSkills } from "./vendor-skills.js";
 import { compareVersions, latestVersion } from "./version.js";
 
 const VERSION: string = JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")).version;
 
 const HELP = `
-${violet("✦")} ${pc.bold("Specpilot")} ${pc.dim(`v${VERSION}`)}: set up a project for spec-driven agentic development in Claude Code.
+${violet("✦")} ${pc.bold("Loxper")} ${pc.dim(`v${VERSION}`)}: set up a project for spec-driven agentic development in Claude Code.
 
 ${violet("Usage")}
-  ${sky("npx create-specpilot@latest")}                    asks you everything
-  ${sky("npx create-specpilot@latest <directory>")} [options]
-  ${sky("npx create-specpilot@latest .")}                  add Specpilot to the existing project you're in
-  ${sky("npx create-specpilot@latest setup")} [directory]  build the template's starter app (/plan-project runs it
-                                                 once you approve the plan)
-  ${sky("npx create-specpilot@latest update")} [directory] take this version's workflow into a project
-  ${sky("npx create-specpilot@latest remove")} [directory] take Specpilot out of a project (your code stays)
+  ${sky("npx create-loxper@latest")}                    asks you everything
+  ${sky("npx create-loxper@latest <directory>")} [options]
+  ${sky("npx create-loxper@latest .")}                  add Loxper to the existing project you're in
+  ${sky("npx create-loxper@latest setup")} [directory]  build the web app template's starter app (/plan-project
+                                                 runs it once you approve the plan)
+  ${sky("npx create-loxper@latest update")} [directory] take this version's workflow into a project
+  ${sky("npx create-loxper@latest remove")} [directory] take Loxper out of a project (your code stays)
 
 ${violet("Options")}
   --language <en|sr>     the language the agents talk to you in: en (default) | sr (Serbian)
   --no-template          start without a template: any language or framework, chosen while planning
-                         (the default when adding Specpilot to an existing project). With update:
-                         drop the template from a project whose starter app isn't built yet
-  --type <id>            a template: web-app (mobile-app and website are coming soon)
-  --stack <id>           the template's stack: nextjs-supabase (the only one for web-app today)
+                         (the default when adding Loxper to an existing project). With update:
+                         drop the template from a project that has no app yet
+  --type <id>            a template: web-app | website (mobile-app is coming soon). With update:
+                         change the template of a project that has no app yet
+  --stack <id>           the template's stack: nextjs-supabase for web-app, astro-or-nextjs for
+                         website (the only one each has, so you can leave it out)
   --extensions <list>    VS Code extensions to install: all (default) | none | comma-separated ids
   --agents <n>           how many agents may build at once: light (4) | normal (10, default) | high (20)
                          | max (30) | a number up to 50. With update: change it in a project
@@ -81,13 +90,18 @@ ${violet("Setup, update and remove options")}
                          adding to an existing project)
 
 ${violet("Examples, without prompts")}
-  ${sky("npx create-specpilot@latest my-app --type web-app --stack nextjs-supabase --yes")}
-  ${sky("npx create-specpilot@latest my-tool --no-template --yes")}
-  ${sky("npx create-specpilot@latest . --extensions none --yes")}        (in an existing project)
+  ${sky("npx create-loxper@latest my-app --type web-app --yes")}
+  ${sky("npx create-loxper@latest my-site --type website --yes")}
+  ${sky("npx create-loxper@latest my-tool --no-template --yes")}
+  ${sky("npx create-loxper@latest . --extensions none --yes")}        (in an existing project)
 
-Specpilot sets the project up and stops. It then shows the prompt to paste into Claude Code.
-With a template, the starter app is built after you approve the plan, in the layout the plan chose.
+Loxper sets the project up and stops. It then shows the prompt to paste into Claude Code.
+With the web app template, the starter app is built after you approve the plan, in the layout the plan
+chose. The website template has no starter: the agents build the whole site from your plan and design.
 `;
+
+/** The commit setup makes. Projects set up before the rename have "Starter app from Loxper". */
+const STARTER_COMMIT = `Starter app from ${BRAND}`;
 
 const IGNORABLE = new Set([".DS_Store", "Thumbs.db", ".git"]);
 const NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
@@ -97,18 +111,24 @@ type TargetState = { kind: "new" } | { kind: "existing" } | { kind: "invalid"; r
 function inspectTarget(target: string): TargetState {
   const root = PACKAGE_ROOT.replace(/[\\/]$/, "");
   if (target === root || target.startsWith(root + sep)) {
-    return { kind: "invalid", reason: "That's inside Specpilot's own folder. Create your project somewhere else." };
+    return { kind: "invalid", reason: "That's inside Loxper's own folder. Create your project somewhere else." };
   }
   if (!existsSync(target)) return { kind: "new" };
   if (!statSync(target).isDirectory()) return { kind: "invalid", reason: `${target} is a file, not a folder.` };
   if (existsSync(join(target, MANIFEST_PATH))) {
-    return { kind: "invalid", reason: "That's already a Specpilot project. To take a newer workflow into it, run: npx create-specpilot@latest update" };
+    return { kind: "invalid", reason: `That's already a ${BRAND} project. To take a newer workflow into it, run: ${RUN} update` };
+  }
+  if (existsSync(join(target, LEGACY_MANIFEST_PATH))) {
+    return {
+      kind: "invalid",
+      reason: `That's a ${LEGACY.brand} project (${BRAND}'s earlier name). To bring it up to date, run: ${RUN} update`,
+    };
   }
   if (existsSync(join(target, ".claude/commands/plan-project.md"))) {
     return {
       kind: "invalid",
       reason:
-        "Specpilot's setup didn't finish here: the workflow files are there, but not .specpilot/manifest.json. " +
+        `${BRAND}'s setup didn't finish here: the workflow files are there, but not ${MANIFEST_PATH}. ` +
         "If it was a new project, delete the folder and run this again. If it's your existing project, " +
         "`git status` shows what was added: undo that (git stash -u, or git clean), then run this again.",
     };
@@ -200,7 +220,7 @@ async function runEach(ctx: Ctx, steps: Step[], interactive: boolean, cleanup?: 
 /** Node always; pnpm only for a template, which installs packages with it (offered through Corepack). */
 async function checkTools(template: boolean, interactive: boolean): Promise<{ hasGit: boolean }> {
   const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 20 || (major === 20 && minor < 12)) fail(`Specpilot needs Node.js 20.12 or newer (you have ${process.versions.node}).`);
+  if (major < 20 || (major === 20 && minor < 12)) fail(`Loxper needs Node.js 20.12 or newer (you have ${process.versions.node}).`);
   if (template && !which("pnpm")) await offerPnpm(interactive);
   return { hasGit: Boolean(which("git")) };
 }
@@ -210,7 +230,7 @@ function gitWorks(): boolean {
   return tryRunSync("git", ["--version"], process.cwd()) !== null;
 }
 
-/** How to get git on this system: a command Specpilot can run for you, and what to do by hand. */
+/** How to get git on this system: a command Loxper can run for you, and what to do by hand. */
 function gitInstall(): { command?: string[]; label?: string; manual: string } {
   if (process.platform === "win32") {
     const manual = "Install Git for Windows from https://git-scm.com/downloads/win, then open a new terminal and run this again.";
@@ -227,12 +247,12 @@ function gitInstall(): { command?: string[]; label?: string; manual: string } {
 }
 
 /**
- * Git comes first: the agents commit every finished task, and adding, updating or removing Specpilot is
+ * Git comes first: the agents commit every finished task, and adding, updating or removing Loxper is
  * reviewed with git. Checked before any question, with an install offered where one command does it.
  */
 async function ensureGit(interactive: boolean): Promise<void> {
   if (gitWorks()) return;
-  const why = "Specpilot needs git: the agents commit every finished task, and you review what Specpilot adds or changes with it.";
+  const why = "Loxper needs git: the agents commit every finished task, and you review what Loxper adds or changes with it.";
   const how = gitInstall();
   if (!interactive || !how.command) fail(`git isn't installed. ${why}\n${how.manual}`);
   const go = await ask(p.confirm({ message: `git isn't installed. ${why}\n  Install ${how.label}? ${pc.dim(`(${how.command.join(" ")})`)}` }));
@@ -265,7 +285,7 @@ async function offerPnpm(interactive: boolean): Promise<void> {
   p.log.success("pnpm is on.");
 }
 
-/** The language the agents talk to the owner in. Specpilot's own messages stay in English for now. */
+/** The language the agents talk to the owner in. Loxper's own messages stay in English for now. */
 async function chooseLanguage(args: Args, interactive: boolean): Promise<Language> {
   if (args.language) {
     if (!LANGUAGES.includes(args.language as Language)) fail(`Unknown language "${args.language}". Available: ${LANGUAGES.join(", ")}.`);
@@ -315,10 +335,12 @@ async function chooseTemplate(args: Args, interactive: boolean, mode: "new" | "e
     (interactive ? await ask(p.select({ message: "What are we building today?", options: typeOptions(types) })) : available[0].id);
   const pack = types.find((t) => t.id === typeId);
   if (!pack) fail(`Unknown type "${typeId}". Available: ${available.map((t) => t.id).join(", ")}.`);
-  if (pack.status !== "available") fail(`${pack.label} is coming soon. Today Specpilot's templates build: ${available.map((t) => t.label).join(", ")}.`);
+  if (pack.status !== "available") fail(`${pack.label} is coming soon. Today Loxper's templates build: ${available.map((t) => t.label).join(", ")}.`);
+  // One stack to choose from isn't a question.
+  const choices = (pack.stacks ?? []).filter((s) => s.status === "available").length;
   const stackId: string =
     args.stack ??
-    (interactive
+    (interactive && choices > 1
       ? await ask(p.select({ message: "Which stack?", options: stackOptions(pack), initialValue: defaultStack(pack) }))
       : defaultStack(pack)!);
   const stack = pack.stacks?.find((s) => s.id === stackId);
@@ -395,7 +417,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   // 2. Where? Empty means this folder. A folder with files is an existing project.
   let dirInput = dirArg;
   if (!dirInput) {
-    if (!interactive) fail(`Give the project folder as the first argument (. for this folder), e.g. npx create-specpilot@latest ${DEFAULT_DIR} --yes`);
+    if (!interactive) fail(`Give the project folder as the first argument (. for this folder), e.g. npx create-loxper@latest ${DEFAULT_DIR} --yes`);
     dirInput = await ask(
       p.text({
         message: `Where should the project go? ${pc.dim(`(a new folder's name, or leave empty to use this folder: ${basename(process.cwd())})`)}`,
@@ -441,6 +463,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   const agents = await chooseAgents(args, interactive);
 
   // Summary and go.
+  const starter = hasStarter(template?.pack ?? null);
   if (interactive) {
     p.note(
       [
@@ -450,7 +473,7 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
         `${pc.dim("Extensions")} ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
         `${pc.dim("Agents")}     up to ${agents} building at once ${pc.dim("(change later: update --agents <n>)")}`,
         `${pc.dim("Git")}        ${gitPlan === "init" ? "new repository + first commit" : gitPlan === "commit" ? "first commit" : "no"}`,
-        ...(template ? [`${pc.dim("Starter")}    the app is built after you approve the plan, in the layout it chose`] : []),
+        ...(starter ? [`${pc.dim("Starter")}    the app is built after you approve the plan, in the layout it chose`] : []),
       ].join("\n"),
       "Ready to create your project",
     );
@@ -473,9 +496,9 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
   // What was in the folder before (nothing, or only .git / .DS_Store), to undo a failed run exactly.
   const before = existsSync(target) ? new Set(readdirSync(target)) : null;
   const ext = extensions.length ? [extensionsStep(code!, extensions)] : [];
-  // With a template the starter app is built later, once the plan is approved (`setup`), in the layout the plan chose.
+  // A template's starter app is built later, once the plan is approved (`setup`), in the layout the plan chose.
   const steps: Step[] = template
-    ? [workflowStep("new"), skillsStep(), mcpStep(), ...ext, manifestStep(VERSION)]
+    ? [workflowStep("new"), skillsStep(), ...(starter ? [mcpStep()] : []), ...ext, manifestStep(VERSION)]
     : [workflowStep("new"), ...ext, manifestStep(VERSION)];
   if (gitPlan !== "skip") steps.push(commitStep(gitPlan === "init"));
   if (!interactive) {
@@ -493,29 +516,35 @@ async function create(args: Args, dirArg: string | undefined, interactive: boole
     hasClaude: Boolean(which("claude")),
     promptHint: [
       idea ? "Claude starts from your idea: it talks it through with you, then writes the plan." : "Claude asks you about your project, talks it through with you, then writes the plan.",
-      template ? "Once you approve the plan, it sets up the starter app." : "Once you approve the plan, it sets the project up in the technology you chose.",
+      starter
+        ? "Once you approve the plan, it sets up the starter app."
+        : template
+          ? "Once you approve the plan, the agents build everything from it: there's no starter to clean up."
+          : "Once you approve the plan, it sets the project up in the technology you chose.",
     ].join(" "),
     folder: shown === "." ? null : shown,
     commands: commandGroups(template !== null, false),
-    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
+    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/loxper/README.md`,
   });
 }
 
-/** Adds Specpilot to a project that already exists, whatever it's built with, and hands over to /adopt-project. */
+/** Adds Loxper to a project that already exists, whatever it's built with, and hands over to /adopt-project. */
 async function addToExisting(args: Args, target: string, interactive: boolean, language: Language): Promise<void> {
   await checkTools(false, interactive);
   const shown = relative(process.cwd(), target) || ".";
   // Said up front, not asked: the one confirmation comes after the summary ("Add it?").
   if (interactive) {
-    p.log.info(`${shown === "." ? "This folder" : shown} already has files, so Specpilot is added to it as an existing project. ${pc.dim("(For a new project instead, give a new folder's name.)")}`);
+    p.log.info(`${shown === "." ? "This folder" : shown} already has files, so Loxper is added to it as an existing project. ${pc.dim("(For a new project instead, give a new folder's name.)")}`);
   }
 
   const template = await chooseTemplate(args, interactive, "existing");
   if (template) {
     await checkTools(true, interactive);
-    // The one check Specpilot makes about technology: the only template today is for Next.js apps.
-    if (template.stack.id === "nextjs-supabase" && !dependsOn(target, "next")) {
-      const msg = `This doesn't look like a Next.js app (no "next" in package.json), and the ${template.stack.label} template's rules are written for one.`;
+    // The one check Loxper makes about technology: a template's rules are written for its own kind of app.
+    const packages = template.pack.appPackages ?? [];
+    if (packages.length && !packages.some((pkg) => dependsOn(target, pkg))) {
+      const names = packages.map((pkg) => ({ next: "Next.js", astro: "Astro" })[pkg] ?? pkg).join(" or ");
+      const msg = `This doesn't look like ${/^[AEIOU]/.test(names) ? "an" : "a"} ${names} app (no ${packages.map((pkg) => `"${pkg}"`).join(" or ")} in package.json), and the ${template.pack.label} template's rules are written for one.`;
       if (!interactive && !args.force) fail(`${msg} Run it with --no-template instead (or pass --force).`);
       if (interactive && !(await ask(p.confirm({ message: `${msg}\n  Add them anyway?`, initialValue: false }), "Cancelled. Nothing changed."))) {
         fail("Nothing changed. Run it again and choose no template: /adopt-project sets up rules that fit your code.");
@@ -523,16 +552,16 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
     }
   }
 
-  // A clean tree makes `git status` show exactly what Specpilot adds.
+  // A clean tree makes `git status` show exactly what Loxper adds.
   const status = tryRunSync("git", ["status", "--porcelain"], target);
   if (status === null) {
-    const msg = "This project isn't in a git repository, so there's no diff to review what Specpilot adds. Run `git init` and commit first.";
+    const msg = "This project isn't in a git repository, so there's no diff to review what Loxper adds. Run `git init` and commit first.";
     if (!interactive && !args.force) fail(`${msg} (Or pass --force.)`);
     if (interactive && !(await ask(p.confirm({ message: `${msg}\n  Go on anyway?`, initialValue: false }), "Cancelled. Nothing changed."))) {
       fail("Nothing changed.");
     }
   } else if (status !== "" && !args.force) {
-    const msg = "You have uncommitted changes. Commit or stash them first, so `git status` shows exactly what Specpilot adds.";
+    const msg = "You have uncommitted changes. Commit or stash them first, so `git status` shows exactly what Loxper adds.";
     if (!interactive) fail(`${msg} (Or pass --force.)`);
     if (!(await ask(p.confirm({ message: `${msg}\n  Go on anyway?`, initialValue: false }), "Cancelled. Nothing changed."))) fail("Nothing changed.");
   }
@@ -542,9 +571,9 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
   if (interactive) {
     p.note(
       [
-        "Adds        the Specpilot workflow (.claude/, AGENTS.md, CLAUDE.md, docs/)",
+        "Adds        the Loxper workflow (.claude/, AGENTS.md, CLAUDE.md, docs/)",
         template
-          ? `Template    ${template.stack.label}: its rules and skills, never its starter app`
+          ? `Template    ${template.pack.label} (${template.stack.label}): its rules and skills${hasStarter(template.pack) ? ", never its starter app" : ""}`
           : "Template    none: /adopt-project sets up rules and checks that fit your code",
         "Keeps       every file you already have; your code isn't touched",
         `Extensions  ${extensions.length ? `${extensions.length} in VS Code` : "none"}`,
@@ -552,7 +581,7 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
         `Agents      talk to you in ${language === "sr" ? "Serbian" : "English"}`,
         "Git         nothing is committed: you review the changes first",
       ].join("\n"),
-      "Ready to add Specpilot",
+      "Ready to add Loxper",
     );
     const go = await ask(p.confirm({ message: "Add it?" }), "Cancelled. Nothing changed.");
     if (!go) fail("Nothing changed.");
@@ -570,12 +599,12 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
     installed: [],
     warnings: [],
   };
-  if (!interactive) p.log.info(`Adding Specpilot to the project in ${target}${template ? ` (${template.stack.label} template)` : ""}`);
+  if (!interactive) p.log.info(`Adding Loxper to the project in ${target}${template ? ` (${template.stack.label} template)` : ""}`);
   await runSteps(
     ctx,
     [
       workflowStep("existing"),
-      ...(template ? [skillsStep(), mcpStep()] : []),
+      ...(template ? [skillsStep(), ...(hasStarter(template.pack) ? [mcpStep()] : [])] : []),
       ...(extensions.length ? [extensionsStep(code!, extensions)] : []),
       manifestStep(VERSION),
     ],
@@ -583,15 +612,15 @@ async function addToExisting(args: Args, target: string, interactive: boolean, l
   );
   for (const w of ctx.warnings) p.log.warn(w);
 
-  p.outro(`${mint("Done.")} Specpilot is added to ${pc.bold(shown === "." ? "this project" : shown)}.`);
+  p.outro(`${mint("Done.")} Loxper is added to ${pc.bold(shown === "." ? "this project" : shown)}.`);
   printHandoff({
-    first: [["Review what Specpilot added, then commit it", shown === "." ? "git status" : `git -C ${shown} status`]],
+    first: [["Review what Loxper added, then commit it", shown === "." ? "git status" : `git -C ${shown} status`]],
     prompt: "/adopt-project",
     hasClaude: Boolean(which("claude")),
     promptHint: "Claude reads the code, writes the docs as the project is today, lists the gaps and asks how far to align.",
     folder: shown === "." ? null : shown,
     commands: commandGroups(template !== null, true),
-    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/specpilot/README.md`,
+    guide: `${shown === "." ? "" : `${shown}/`}docs/agents/loxper/README.md`,
   });
 }
 
@@ -626,10 +655,10 @@ function commandGroups(template: boolean, existing: boolean): { title: string; i
       title: "In the terminal",
       items: [
         ...(template
-          ? ([["pnpm dev", existing ? "run the app" : "run the app, once /plan-project has set it up and .env.local is filled in"]] as [string, string][])
+          ? ([["pnpm dev", existing ? "run the app" : "run the app, once /plan-project has set it up"]] as [string, string][])
           : []),
         ["node .claude/tooling/plan-view/server.mjs", "watch the agents build a milestone, live"],
-        ["npx create-specpilot@latest update", "take a newer Specpilot workflow into the project"],
+        ["npx create-loxper@latest update", "take a newer Loxper workflow into the project"],
       ],
     },
   ];
@@ -665,19 +694,30 @@ function dependsOn(dir: string, pkg: string): boolean {
 async function setup(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
   const target = resolve(dirArg ?? ".");
   const shown = relative(process.cwd(), target) || ".";
-  const manifest = readManifest(target);
-  if (!manifest) fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). Create one first: npx create-specpilot@latest`);
+  const found = findProject(target);
+  if (!found) fail(`${shown} isn't a ${BRAND} project (no ${MANIFEST_PATH}). Create one first: ${RUN}`);
+  const manifest = found.manifest;
+  if (found.legacy) {
+    fail(
+      `This project was set up with ${LEGACY.brand} ${manifest.loxper}. Build its starter app with that version:\n` +
+        `  npx --yes ${LEGACY.package}@${manifest.loxper} setup --yes\n` +
+        `or bring the project over to ${BRAND} first: ${RUN} update`,
+    );
+  }
   if (!manifest.type || !manifest.stack) {
     fail("This project has no template, so there's no starter app to set up: M01 Foundation sets it up in the technology the plan chose.");
+  }
+  if (!hasStarter(loadPack(manifest.type))) {
+    fail(`The ${loadPack(manifest.type).label} template has no starter app: once you approve the plan, /plan-project prepares an empty project and the agents build everything from the plan.`);
   }
   if (existsSync(join(target, "package.json"))) {
     fail("The app is already set up here (package.json exists). To refresh the stack, run /setup-project in Claude Code.");
   }
-  if (compareVersions(manifest.specpilot, VERSION) > 0) {
-    fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@${manifest.specpilot} setup`);
+  if (compareVersions(manifest.loxper, VERSION) > 0) {
+    fail(`This project uses ${BRAND} ${manifest.loxper}, newer than the one running (${VERSION}). Run: npx ${PACKAGE}@${manifest.loxper} setup`);
   }
-  if (manifest.specpilot !== VERSION) {
-    p.log.warn(`This project's workflow is Specpilot ${manifest.specpilot}, and this is ${VERSION}: the starter app comes from ${VERSION}.`);
+  if (manifest.loxper !== VERSION) {
+    p.log.warn(`This project's workflow is ${BRAND} ${manifest.loxper}, and this is ${VERSION}: the starter app comes from ${VERSION}.`);
   }
   if (!NAME_RE.test(basename(target))) fail(NAME_HINT.replace("for the folder name", "for the project folder's name"));
   const pack = loadPack(manifest.type);
@@ -691,9 +731,9 @@ async function setup(args: Args, dirArg: string | undefined, interactive: boolea
   if (interactive) {
     p.note(
       [
-        `${pc.dim("Builds")}   the ${stack.label} starter app: one plain page, Specpilot's structure, Supabase clients, env check, logger`,
+        `${pc.dim("Builds")}   the ${stack.label} starter app: one plain page, Loxper's structure, Supabase clients, env check, logger`,
         `${pc.dim("Then")}     records the installed versions in Tech.md and runs the checks`,
-        `${pc.dim("Git")}      ${status === "" ? 'one commit: "Starter app from Specpilot"' : "no commit"}`,
+        `${pc.dim("Git")}      ${status === "" ? `one commit: "${STARTER_COMMIT}"` : "no commit"}`,
       ].join("\n"),
       "Set up the starter app",
     );
@@ -719,7 +759,7 @@ async function setup(args: Args, dirArg: string | undefined, interactive: boolea
     if (status === "") tryRunSync("git", ["checkout", "--", "."], target);
   };
   const steps: Step[] = [...stackModule(manifest.stack).scaffold, stackDocsStep(manifest.stack), checksStep()];
-  if (status === "") steps.push(commitStep(false, "Starter app from Specpilot"));
+  if (status === "") steps.push(commitStep(false, STARTER_COMMIT));
   if (!interactive) p.log.info(`Setting up the ${stack.label} starter app in ${target}`);
   await runSteps(ctx, steps, interactive, undo);
   for (const w of ctx.warnings) p.log.warn(w);
@@ -729,24 +769,62 @@ async function setup(args: Args, dirArg: string | undefined, interactive: boolea
 async function update(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
   const target = resolve(dirArg ?? ".");
   const shown = relative(process.cwd(), target) || ".";
-  const manifest = readManifest(target);
-  if (!manifest) {
-    fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). To add Specpilot to it, run: npx create-specpilot@latest ${shown}`);
+  const found = findProject(target);
+  if (!found) {
+    fail(`${shown} isn't a ${BRAND} project (no ${MANIFEST_PATH}). To add ${BRAND} to it, run: ${RUN} ${shown}`);
   }
-  if (compareVersions(manifest.specpilot, VERSION) > 0) {
-    fail(`This project uses Specpilot ${manifest.specpilot}, newer than the one running (${VERSION}). Run: npx create-specpilot@latest update`);
+  const { manifest, legacy } = found;
+  if (compareVersions(manifest.loxper, VERSION) > 0) {
+    fail(`This project uses ${BRAND} ${manifest.loxper}, newer than the one running (${VERSION}). Run: ${RUN} update`);
   }
-  if (args["no-template"]) return dropTemplate(args, target, manifest, interactive);
+  if (found.stale) {
+    p.log.warn(`${shown} has both ${PROJECT_DIR}/ and ${LEGACY.dir}/. ${PROJECT_DIR}/ is used; ${LEGACY.dir}/ is a leftover from ${LEGACY.brand}: delete it once you've merged anything in ${LEGACY.dir}/incoming/.`);
+  }
+  if (args["no-template"] || args.type || args.stack) {
+    const to = await chooseTemplate(args, false, "existing");
+    if (legacy) {
+      fail(
+        to
+          ? `This project was set up with ${LEGACY.brand} ${manifest.loxper}. Bring it over to ${BRAND} first: ${RUN} update`
+          : `This project was set up with ${LEGACY.brand} ${manifest.loxper}. Drop the template with that version:\n` +
+              `  npx --yes ${LEGACY.package}@${manifest.loxper} update --no-template --yes\n` +
+              `or bring the project over to ${BRAND} first: ${RUN} update`,
+      );
+    }
+    // The template's files come from this version, so the rest of the workflow must be on it too.
+    if (to && manifest.loxper !== VERSION) fail(`This project's workflow is ${BRAND} ${manifest.loxper}, and this is ${VERSION}. Run ${RUN} update first, commit, then change the template.`);
+    return changeTemplate(args, target, manifest, to, interactive);
+  }
   // --agents changes only the limit: no workflow update, no clean-tree check (it's one number in the manifest).
   if (args.agents) {
     const agents = await chooseAgents(args, false);
-    if (!args["dry-run"]) saveManifest(target, { ...manifest, agents });
-    p.outro(`${args["dry-run"] ? "Would set" : "Set"} the agent limit to ${agents}: /autopilot runs up to ${agents} agents at once.`);
+    if (!args["dry-run"]) {
+      // A project not moved over yet keeps its .specpilot/manifest.json: its agents read the limit there.
+      if (legacy) patchLegacyManifest(target, { agents });
+      else saveManifest(target, { ...manifest, agents });
+    }
+    p.outro(
+      `${args["dry-run"] ? "Would set" : "Set"} the agent limit to ${agents}: /autopilot runs up to ${agents} agents at once.` +
+        (legacy ? `\n${pc.dim(`This is a ${LEGACY.brand} project: \`${RUN} update\` brings it over to ${BRAND}.`)}` : ""),
+    );
     return;
   }
   const pack = manifest.type ? loadPack(manifest.type) : null;
   const packs = projectPacks(manifest.type, manifest.language);
-  p.log.info(`${shown}: Specpilot ${manifest.specpilot} → ${VERSION} (${pack ? pack.label : "no template"})`);
+  p.log.info(`${shown}: ${legacy ? LEGACY.brand : BRAND} ${manifest.loxper} → ${BRAND} ${VERSION} (${pack ? pack.label : "no template"})`);
+
+  // A Loxper project: its folder moves to .loxper/ as part of this update.
+  const scan = legacy ? scanLegacy(target) : null;
+  if (scan && scan.strayNew.length) {
+    fail(`${PROJECT_DIR}/ already exists here and holds ${scan.strayNew.join(", ")}. Move that out of the way, then run update again.`);
+  }
+  if (scan && scan.pending.length && !args.force) {
+    fail(
+      `${LEGACY.dir}/incoming/ still holds ${scan.pending.length} file${scan.pending.length === 1 ? "" : "s"} from an earlier update that you haven't merged:\n` +
+        scan.pending.slice(0, 8).map((f) => `  ${f}`).join("\n") +
+        `\nMerge them into your files (or delete them), commit, then run update again. --force goes on and drops them.`,
+    );
+  }
 
   const plan = planUpdate(target, manifest, packs);
   const ctx: Ctx = {
@@ -760,10 +838,10 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     installed: [],
     warnings: [],
   };
-  const skills = manifest.stack ? stackModule(manifest.stack).outdatedVendorSkills(ctx) : [];
+  const skills = pack ? outdatedVendorSkills(ctx) : [];
 
-  if (!hasChanges(plan) && skills.length === 0) {
-    if (manifest.specpilot !== VERSION && !args["dry-run"]) applyUpdate(target, manifest, packs, plan, VERSION);
+  if (!legacy && !hasChanges(plan) && skills.length === 0) {
+    if (manifest.loxper !== VERSION && !args["dry-run"]) applyUpdate(target, manifest, packs, plan, VERSION);
     p.outro(`${pc.green("Already up to date.")} Nothing in your workflow files changes in ${VERSION}.`);
     return;
   }
@@ -772,6 +850,10 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
   const list = (paths: string[], max = 8) =>
     paths.slice(0, max).map((f) => `  ${f}`).join("\n") + (paths.length > max ? `\n  … and ${paths.length - max} more` : "");
   const lines = [
+    scan ? `${pc.green("Moves")}     ${LEGACY.dir}/ → ${PROJECT_DIR}/ (${LEGACY.brand} is ${BRAND} now)` : "",
+    ...plan.moves.map((m) => `${pc.green("Moves")}     ${m.from} → ${m.to}`),
+    scan?.prettierLines.length ? `${pc.green("Changes")}   .prettierignore: ${scan.prettierLines.join(", ")} → the new folder names` : "",
+    scan?.pending.length ? `${pc.yellow("Drops")}     ${files(scan.pending)} in ${LEGACY.dir}/incoming/ you hadn't merged (--force)` : "",
     plan.update.length ? `${pc.green("Updated")}   ${files(plan.update)} you hadn't changed` : "",
     plan.add.length ? `${pc.green("Added")}     ${files(plan.add)}, new in this version` : "",
     plan.remove.length ? `${pc.yellow("Removed")}   ${files(plan.remove)} this version no longer has\n${list(plan.remove)}` : "",
@@ -799,22 +881,40 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
     if (!go) fail("Nothing changed.");
   }
 
+  if (legacy) {
+    migrateLegacy(target);
+    p.log.success(`Moved ${LEGACY.dir}/ to ${PROJECT_DIR}/`);
+  }
   applyUpdate(target, manifest, packs, plan, VERSION);
   p.log.success(`Workflow files updated to ${VERSION}`);
   if (skills.length) {
     await checkTools(true, interactive);
     await runSteps(
       ctx,
-      [{ title: "Reinstall agent skills", run: (c) => stackModule(manifest.stack!).installVendorSkills(c, skills) }],
+      [{ title: "Reinstall agent skills", run: (c) => installVendorSkills(c, skills) }],
       interactive,
     );
   }
   for (const w of ctx.warnings) p.log.warn(w);
+  if (legacy) {
+    // Files the update didn't replace (you edited them) may still name the old folder or package.
+    const old = [...plan.keep, ...plan.merge].filter((rel) => {
+      try {
+        return /\.specpilot\/|create-specpilot|docs\/agents\/specpilot/.test(readFileSync(join(target, rel), "utf8"));
+      } catch {
+        return false;
+      }
+    });
+    if (old.length) {
+      p.log.warn(`These files you edited still name ${LEGACY.dir}/, ${LEGACY.package} or docs/agents/specpilot/: ${old.join(", ")}. Their new versions are in ${INCOMING_DIR}/ or already match; merge them.`);
+    }
+    if (scan?.sidecars.length) p.log.warn(`${scan.sidecars.join(" and ")}: old copies from when ${LEGACY.brand} was added. Delete them once you've merged what you need.`);
+  }
   p.note(
     [
       "git diff                 review what changed",
       plan.merge.length ? `${INCOMING_DIR}/   merge each file into yours, then delete the folder` : "",
-      `git commit -am "Update Specpilot to ${VERSION}"`,
+      legacy || plan.add.length ? `git add -A && git commit -m "Update ${BRAND} to ${VERSION}"` : `git commit -am "Update ${BRAND} to ${VERSION}"`,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -824,50 +924,60 @@ async function update(args: Args, dirArg: string | undefined, interactive: boole
 }
 
 /**
- * Turns a template project into one without a template, while its starter app doesn't exist yet: when the
- * plan's fit check shows the idea doesn't fit the template. Template files nobody changed go, Tech.md gets the
- * blank core template, and planning chooses the technology with the owner.
+ * Changes the template of a project that has no app yet: to another one, or to none. Planning runs it when the
+ * idea fits a different template than the project started with (a website started as a web app), or none at all.
+ * Files of the old template nobody changed go, the new one's come in, and the project's docs start from its versions.
  */
-async function dropTemplate(args: Args, target: string, manifest: Manifest, interactive: boolean): Promise<void> {
-  if (!manifest.type) fail("This project has no template already.");
+async function changeTemplate(args: Args, target: string, manifest: Manifest, to: Template, interactive: boolean): Promise<void> {
+  const name = to ? `the ${to.pack.label} template` : "no template";
+  if ((manifest.type ?? null) === (to?.pack.id ?? null)) fail(to ? `This project already uses ${name}.` : "This project has no template already.");
   if (existsSync(join(target, "package.json"))) {
-    fail("The starter app is already built here, so the template can't be dropped: its rules describe this code. Start a new project without a template instead.");
+    fail(
+      manifest.type
+        ? `The app is already set up here (package.json exists), so the template can't be ${to ? "changed" : "dropped"}: its rules describe this code. Start a new project ${to ? `with ${name}` : "without a template"} instead.`
+        : `There's already an app here (package.json exists), so ${name} can't be added now. Start a new project with it instead.`,
+    );
   }
-  const template = loadPack(manifest.type);
-  const packs = projectPacks(null, manifest.language);
-  const coreOwned = new Set(packs.flatMap((p) => p.projectOwned ?? []));
-  const plan = planUpdate(target, { ...manifest, projectOwned: [...coreOwned] }, packs);
-  // Project-owned files the template replaced (Tech.md with its decided stack): back to the core's, if untouched.
+  const old = manifest.type ? loadPack(manifest.type) : null;
+  const packs = projectPacks(to?.pack.id ?? null, manifest.language);
+  const owned = new Set(packs.flatMap((p) => p.projectOwned ?? []));
+  const plan = planUpdate(target, { ...manifest, projectOwned: [...owned] }, packs);
+  // Project-owned files the two templates ship differently (Tech.md with its decided stack): the new version, if untouched.
   const reset: string[] = [];
   const edited: string[] = [];
-  for (const rel of coreOwned) {
-    const old = manifest.files[rel];
-    if (!old || !workflowFiles([template.id]).has(rel)) continue;
-    if (hashFile(target, rel) === old) reset.push(rel);
+  for (const rel of owned) {
+    const installed = manifest.files[rel];
+    const src = plan.sources.get(rel);
+    if (!installed || !src || trackedHash(rel, readFileSync(src)) === installed) continue;
+    if (hashFile(target, rel) === installed) reset.push(rel);
     else edited.push(rel);
   }
-  const vendorSkills = (template.vendorSkills ?? []).flatMap((g) => g.skills).filter((s) => existsSync(join(target, ".claude/skills", s)));
+  const vendorSkills = (old?.vendorSkills ?? []).flatMap((g) => g.skills).filter((s) => existsSync(join(target, ".claude/skills", s)));
+  const yours = [...plan.keep, ...plan.merge, ...edited];
 
   p.note(
     [
-      `${pc.yellow("Removes")}   the ${template.label} template's files you haven't changed (${plan.remove.length}), its agent skills (${vendorSkills.length}) and its MCP server`,
-      plan.update.length ? `${pc.green("Replaces")}  ${plan.update.length} with the version for projects without a template (CLAUDE.md, rules)` : "",
-      reset.length ? `${pc.green("Resets")}    ${reset.join(", ")} to the blank template: the technology is chosen while planning` : "",
-      [...plan.keep, ...plan.merge, ...edited].length ? `${pc.dim("Keeps")}     what you edited: ${[...plan.keep, ...plan.merge, ...edited].join(", ")}` : "",
+      old ? `${pc.yellow("Removes")}   the ${old.label} template's files you haven't changed (${plan.remove.length}) and its agent skills (${vendorSkills.length})${hasStarter(old) ? ", and its MCP server" : ""}` : "",
+      to ? `${pc.green("Adds")}      the ${to.pack.label} template's files (${plan.add.length}) and its agent skills` : "",
+      plan.update.length ? `${pc.green("Replaces")}  ${plan.update.length} with the version for ${to ? "this template" : "projects without a template"} (CLAUDE.md, rules)` : "",
+      reset.length ? `${pc.green("Resets")}    ${reset.join(", ")} to ${to ? "this template's version" : "the blank template: the technology is chosen while planning"}` : "",
+      yours.length ? `${pc.dim("Keeps")}     what you edited: ${yours.join(", ")}${to ? `\n          (this template's versions go to ${INCOMING_DIR}/, to merge)` : ""}` : "",
       `${pc.dim("Keeps")}     your discovery notes and plan (docs/discovery/, docs/plan/)`,
     ]
       .filter(Boolean)
       .join("\n"),
-    args["dry-run"] ? "What dropping the template would do" : "Drop the template",
+    args["dry-run"] ? `What changing to ${name} would do` : to ? `Change to ${name}` : "Drop the template",
   );
   if (args["dry-run"]) return void p.outro("Dry run: nothing changed.");
   const status = tryRunSync("git", ["status", "--porcelain"], target);
   if (status && !args.force) fail("You have uncommitted changes. Commit them first, so `git diff` shows exactly what changed (or pass --force).");
-  if (interactive && !(await ask(p.confirm({ message: "Drop the template?", initialValue: false }), "Cancelled. Nothing changed."))) fail("Nothing changed.");
+  if (interactive && !(await ask(p.confirm({ message: to ? `Change to ${name}?` : "Drop the template?", initialValue: false }), "Cancelled. Nothing changed."))) fail("Nothing changed.");
+  if (to) await checkTools(true, interactive);
 
-  // The merge list would put files in incoming/; for a switch, edited files simply stay as they are.
-  applyUpdate(target, { ...manifest, type: null, stack: null, projectOwned: [...coreOwned] }, packs, { ...plan, merge: [] }, manifest.specpilot);
-  for (const rel of reset) copyFileSync(join(PACKS_DIR, "core/files", rel), join(target, rel));
+  // Without a template, edited files simply stay as they are; a new template's versions of them go to incoming/.
+  const merge = to ? [...plan.merge, ...edited] : [];
+  applyUpdate(target, { ...manifest, type: to?.pack.id ?? null, stack: to?.stack.id ?? null, projectOwned: [...owned] }, packs, { ...plan, merge }, manifest.loxper);
+  for (const rel of reset) copyFileSync(plan.sources.get(rel)!, join(target, rel));
   const saved = readManifest(target)!;
   for (const rel of reset) saved.files[rel] = hashFile(target, rel)!;
   saveManifest(target, saved);
@@ -878,9 +988,9 @@ async function dropTemplate(args: Args, target: string, manifest: Manifest, inte
     }
   }
   for (const s of vendorSkills) rmSync(join(target, ".claude/skills", s), { recursive: true, force: true });
-  rmSync(join(target, "skills-lock.json"), { force: true });
+  if (old) rmSync(join(target, "skills-lock.json"), { force: true });
   const mcpFile = join(target, ".mcp.json");
-  if (existsSync(mcpFile)) {
+  if (hasStarter(old) && existsSync(mcpFile)) {
     const mcp = JSON.parse(readFileSync(mcpFile, "utf8"));
     delete mcp.mcpServers?.["next-devtools"];
     if (Object.keys(mcp.mcpServers ?? {}).length === 0 && Object.keys(mcp).length <= 1) rmSync(mcpFile);
@@ -888,34 +998,65 @@ async function dropTemplate(args: Args, target: string, manifest: Manifest, inte
   }
   const recs = join(target, ".vscode/extensions.json");
   if (existsSync(recs)) {
-    const ids = recommendedExtensions(loadPack("core"), null).map((e) => e.id);
+    const ids = recommendedExtensions(loadPack("core"), to?.pack ?? null).map((e) => e.id);
     writeFileSync(recs, JSON.stringify({ recommendations: ids }, null, 2) + "\n");
   }
-  p.log.success("The template is dropped: this is a project without a template now.");
-  p.note(['git diff                 review what changed', 'git commit -am "Drop the template"', "", "Then, in Claude Code: /plan-project goes on and chooses the technology with you."].join("\n"), "Next steps");
+  if (to) {
+    ensureGitignore(target, ["!.env.example"]);
+    const ctx: Ctx = {
+      target,
+      parent: dirname(target),
+      name: basename(target),
+      core: loadPack("core"),
+      pack: to.pack,
+      stackId: to.stack.id,
+      language: manifest.language ?? "en",
+      installed: [],
+      warnings: [],
+    };
+    await runSteps(ctx, [skillsStep(), ...(hasStarter(to.pack) ? [mcpStep()] : [])], interactive);
+    for (const w of ctx.warnings) p.log.warn(w);
+  }
+  p.log.success(to ? `This project uses ${name} now.` : "The template is dropped: this is a project without a template now.");
+  p.note(
+    [
+      "git diff                 review what changed",
+      to ? `git add -A && git commit -m "Change to ${name}"` : 'git commit -am "Drop the template"',
+      merge.length ? `${INCOMING_DIR}/   merge each file into yours, then delete the folder` : "",
+      "",
+      to
+        ? "Then restart Claude Code (it loads the new rules and skills) and run /plan-project: it goes on from where you were."
+        : "Then, in Claude Code: /plan-project goes on and chooses the technology with you.",
+    ]
+      .filter((l, i, all) => l !== "" || all[i - 1] !== "")
+      .join("\n"),
+    "Next steps",
+  );
   p.outro(`${mint("Done.")}`);
 }
 
-/** Takes the Specpilot workflow out of a project: only the files it added that nobody changed. */
+/** Takes the Loxper workflow out of a project: only the files it added that nobody changed. */
 async function remove(args: Args, dirArg: string | undefined, interactive: boolean): Promise<void> {
   const target = resolve(dirArg ?? ".");
   const shown = relative(process.cwd(), target) || ".";
-  const manifest = readManifest(target);
-  if (!manifest) fail(`${shown} isn't a Specpilot project (no ${MANIFEST_PATH}). There's nothing to remove.`);
+  const found = findProject(target);
+  if (!found) fail(`${shown} isn't a ${BRAND} project (no ${MANIFEST_PATH}). There's nothing to remove.`);
+  const manifest = found.manifest;
+  const folders = [found.dir, ...(found.stale ? [LEGACY.dir] : [])].map((d) => `${d}/`).join(" and ");
   const plan = planRemove(target, manifest);
   const list = (paths: string[], max = 8) =>
     paths.slice(0, max).map((f) => `  ${f}`).join("\n") + (paths.length > max ? `\n  … and ${paths.length - max} more` : "");
   const vendorSkills = manifest.type ? (loadPack(manifest.type).vendorSkills ?? []).flatMap((g) => g.skills) : [];
   p.note(
     [
-      `${pc.red("Removes")}   ${plan.remove.length} files Specpilot added that you haven't changed, and .specpilot/`,
+      `${pc.red("Removes")}   ${plan.remove.length} files ${BRAND} added that you haven't changed, and ${folders}`,
       plan.keep.length ? `${pc.dim("Keeps")}     ${plan.keep.length} of them that you changed:\n${list(plan.keep)}` : "",
       `${pc.dim("Keeps")}     your code, and what you and the agents wrote: the filled-in docs, docs/plan/, docs/discovery/`,
       vendorSkills.length ? `${pc.dim("Keeps")}     the template's agent skills in .claude/skills/ (${vendorSkills.join(", ")}): delete them if you don't use them` : "",
     ]
       .filter(Boolean)
       .join("\n"),
-    args["dry-run"] ? "What removing Specpilot would do" : "What removing Specpilot does",
+    args["dry-run"] ? "What removing Loxper would do" : "What removing Loxper does",
   );
   if (args["dry-run"]) {
     p.outro("Dry run: nothing changed.");
@@ -926,13 +1067,13 @@ async function remove(args: Args, dirArg: string | undefined, interactive: boole
   if (status === null && !args.force) fail("This project isn't in a git repository, so nothing could bring the files back. Pass --force to remove them anyway.");
   if (status && !args.force) fail("You have uncommitted changes. Commit or stash them first, so `git status` shows exactly what was removed (or pass --force).");
   if (interactive) {
-    const go = await ask(p.confirm({ message: "Remove Specpilot from this project?", initialValue: false }), "Cancelled. Nothing changed.");
+    const go = await ask(p.confirm({ message: "Remove Loxper from this project?", initialValue: false }), "Cancelled. Nothing changed.");
     if (!go) fail("Nothing changed.");
   }
   applyRemove(target, plan, [...(loadPack("core").gitignore ?? []), "!.env.example"]);
-  p.log.success(`Removed ${plan.remove.length} files and .specpilot/`);
-  p.note(["git status               review what was removed", 'git commit -am "Remove Specpilot"', "", pc.dim("Changed your mind? git checkout . brings it all back.")].join("\n"), "Next steps");
-  p.outro(`${mint("Done.")} Specpilot is removed; your code wasn't touched.`);
+  p.log.success(`Removed ${plan.remove.length} files and ${folders}`);
+  p.note(["git status               review what was removed", 'git commit -am "Remove Loxper"', "", pc.dim("Changed your mind? git checkout . brings it all back.")].join("\n"), "Next steps");
+  p.outro(`${mint("Done.")} Loxper is removed; your code wasn't touched.`);
 }
 
 async function main(): Promise<void> {
@@ -972,8 +1113,8 @@ async function main(): Promise<void> {
   const subtitle = {
     create: "Spec-driven agentic development, set up in a minute",
     setup: "Build the starter app the plan was approved for",
-    update: "Update the Specpilot workflow in a project",
-    remove: "Remove the Specpilot workflow from a project",
+    update: "Update the Loxper workflow in a project",
+    remove: "Remove the Loxper workflow from a project",
   }[command];
   await intro(VERSION, subtitle, interactive && command === "create");
   p.intro(violet({ create: "Set up a project", setup: "Starter app", update: "Update", remove: "Remove" }[command]));
@@ -982,8 +1123,8 @@ async function main(): Promise<void> {
   const newest = await latest;
   if (newest && compareVersions(newest, VERSION) > 0) {
     p.log.warn(
-      `Specpilot ${newest} is out, and this is ${VERSION}. For the newest, stop here (Ctrl+C) and run:\n` +
-        sky(`npx create-specpilot@latest${command === "create" ? "" : ` ${command}`}`),
+      `${BRAND} ${newest} is out, and this is ${VERSION}. For the newest, stop here (Ctrl+C) and run:\n` +
+        sky(`${RUN}${command === "create" ? "" : ` ${command}`}`),
     );
   }
 

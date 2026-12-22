@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>World · plan-view</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/world.css" />
+    <script type="module" src="/world.js"></script>
+  </head>
+  <body>
+    <main class="world">
+      <canvas id="world-canvas" class="world-canvas" width="480" height="270" tabindex="0" role="img" aria-label="The plan as a top-down 8-bit world. Arrow keys walk, Space talks, Tab opens the panel."></canvas>
+      <p id="world-message" class="world-message">Loading the plan…</p>
+      <p id="world-live" class="sr-only" aria-live="polite"></p>
+
+      <div id="ask-bar" class="ask-bar" hidden>
+        <label for="ask-prompt">Paste this into Claude Code (the map can't hear it):</label>
+        <input id="ask-prompt" type="text" readonly />
+        <button type="button" id="ask-copy" class="button">Copy</button>
+      </div>
+
+      <aside id="panel" class="panel" aria-label="World panel" hidden>
+        <header class="panel-header">
+          <h1>World</h1>
+          <p id="plan-line" class="muted"></p>
+          <p id="connection" class="connection" role="status"></p>
+          <nav class="links" aria-label="Pages">
+            <a href="/overview">Plan overview</a>
+            <a href="/">Task graph (3D)</a>
+          </nav>
+        </header>
+
+        <section class="panel-section" aria-labelledby="waiting-heading">
+          <h2 id="waiting-heading">Waiting for you</h2>
+          <ol id="waiting" class="rows"></ol>
+          <p id="next-command" class="muted small"></p>
+        </section>
+
+        <section class="panel-section" aria-labelledby="flight-heading">
+          <h2 id="flight-heading">In flight</h2>
+          <ul id="in-flight" class="rows"></ul>
+        </section>
+
+        <section class="panel-section">
+          <div class="mode-switch" role="group" aria-label="What the world shows">
+            <button type="button" id="mode-live" class="mode-button" aria-pressed="true">Live</button>
+            <button type="button" id="mode-demo" class="mode-button" aria-pressed="false">Demo</button>
+          </div>
+          <div id="demo-controls" class="demo-controls" hidden>
+            <p class="demo-note">DEMO: simulated run. A simulated run over the real plan. Statuses and robots shown now are not read from the repo; the "Waiting for you" list still is.</p>
+            <label for="agents-range" class="field-label">Agents at once: <output id="agents-output" for="agents-range">10</output></label>
+            <input type="range" id="agents-range" min="1" max="30" step="1" value="10" />
+            <div class="demo-row">
+              <label for="speed-select" class="field-label inline">Speed</label>
+              <select id="speed-select">
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+              <button type="button" id="demo-restart" class="button">Restart</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="views-heading">
+          <h2 id="views-heading">Views</h2>
+          <div class="view-buttons" role="group" aria-label="Views">
+            <button type="button" class="button" data-view="1">1 Milestones</button>
+            <button type="button" class="button" data-view="2">2 Objectives</button>
+            <button type="button" class="button" data-view="3">3 Tasks</button>
+          </div>
+        </section>
+
+        <section class="panel-section" aria-labelledby="keys-heading">
+          <h2 id="keys-heading">Keys</h2>
+          <dl class="keys">
+            <dt>Arrows, WASD</dt><dd>walk (Shift runs)</dd>
+            <dt>Space, Enter, E</dt><dd>talk, read, next</dd>
+            <dt>Esc</dt><dd>close</dd>
+            <dt>1 2 3</dt><dd>milestones, objectives, tasks</dd>
+            <dt>M</dt><dd>the map</dd>
+            <dt>F</dt><dd>follow the work</dd>
+            <dt>Tab</dt><dd>this panel</dd>
+          </dl>
+        </section>
+
+        <section class="panel-section" aria-labelledby="you-heading">
+          <h2 id="you-heading">You</h2>
+          <p id="you-line" class="muted"></p>
+          <button type="button" id="you-change" class="button">Change</button>
+          <p class="muted small">Your name and photo stay in this browser (localStorage). Nothing is uploaded.</p>
+        </section>
+
+        <details id="warnings" class="panel-section disclosure">
+          <summary id="warnings-summary">Parser warnings</summary>
+          <ul id="warnings-list" class="warning-list"></ul>
+        </details>
+      </aside>
+
+      <div id="card" class="card-backdrop" hidden>
+        <form id="card-form" class="card" aria-labelledby="card-title">
+          <h2 id="card-title">Who's walking in?</h2>
+          <p class="muted">Sveta greets you by name. A photo is optional: it becomes a small pixel portrait, and your character takes its colours. It stays in this browser.</p>
+          <label for="card-name" class="field-label">Your name</label>
+          <input id="card-name" type="text" maxlength="24" autocomplete="nickname" required />
+          <label for="card-photo" class="field-label">Photo (optional)</label>
+          <input id="card-photo" type="file" accept="image/*" />
+          <div class="card-preview">
+            <canvas id="card-portrait" width="24" height="24" aria-label="Your portrait"></canvas>
+            <canvas id="card-sprite" width="12" height="18" aria-label="Your character"></canvas>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="card-clear" class="button">No photo</button>
+            <button type="submit" class="button primary">Walk in</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

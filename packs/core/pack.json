@@ -1,6 +1,6 @@
 {
   "id": "core",
-  "label": "Specpilot workflow",
+  "label": "Loxper workflow",
   "description": "The spec-driven workflow every project gets, with or without a template: planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.",
   "projectOwned": [
     ".claude/settings.json",

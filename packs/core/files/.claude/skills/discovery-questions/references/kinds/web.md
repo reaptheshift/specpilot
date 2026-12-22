@@ -13,4 +13,6 @@ Add these as category **E. Interface & delivery** (or swap them into the categor
 - **Hosting?** Vercel or Netlify · Cloudflare · own server · the client's existing hosting
 - **Domain and launch?** new domain · new site on an existing domain · migration with redirects · not decided
 
-With the web template, Next.js, Supabase and the rest are decided: never ask about them. Hosting is **Proposed** (Vercel) in Tech.md: confirm it here.
+**With the web app template,** Next.js, Supabase and the rest are decided: never ask about them. Hosting is **Proposed** (Vercel) in Tech.md: confirm it here.
+
+**With the website template,** don't ask about rendering, accessibility, performance, SEO or hosting: they're settled (static pages, WCAG 2.2 AA, 90 or more in every Lighthouse category, SEO always) or recommended from the other answers (`website-planning` skill). Use `products/marketing-site.md` instead of the design, device and launch questions here.

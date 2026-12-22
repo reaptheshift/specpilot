@@ -12,6 +12,9 @@
       "status": "available"
     }
   ],
+  "appPackages": [
+    "next"
+  ],
   "versions": {
     "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
     "create-next-app": "16.5.1",

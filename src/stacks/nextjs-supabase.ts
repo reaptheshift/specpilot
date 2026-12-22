@@ -1,20 +1,16 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx, Step } from "../context.js";
-import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR } from "../packs.js";
+import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR, pinned as pinnedIn } from "../packs.js";
 import { run } from "../run.js";
+import { PROJECT_DIR } from "../brand.js";
 
 /** Config files the /setup-project skill also uses, so both stay in step. */
 const refs = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "files/.claude/skills/project-setup/references");
 /** Starter code a new project gets once; it's the project's own code from then on. */
 const scaffoldDir = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "scaffold");
 
-/** `name@version` with the version pinned in pack.json. */
-function pinned(ctx: Ctx, name: string): string {
-  const version = ctx.pack!.versions?.[name];
-  if (!version) throw new Error(`No pinned version for ${name} in packs/${ctx.pack!.id}/pack.json.`);
-  return `${name}@${version}`;
-}
+const pinned = (ctx: Ctx, name: string) => pinnedIn(ctx.pack!, name);
 
 const pnpm = (ctx: Ctx, ...args: string[]) => run("pnpm", args, { cwd: ctx.target });
 
@@ -63,7 +59,7 @@ export const scaffold: Step[] = [
     async run(ctx) {
       // The project folder already holds the workflow, and create-next-app wants an empty one: build the app
       // in a staging folder inside the project (same disk, and the folder name stays the package name), then move it up.
-      const staging = join(ctx.target, ".specpilot", "setup");
+      const staging = join(ctx.target, PROJECT_DIR, "setup");
       const app = join(staging, ctx.name);
       rmSync(staging, { recursive: true, force: true });
       mkdirSync(staging, { recursive: true });
@@ -211,33 +207,6 @@ export const decideStack: Step = {
   },
 };
 
-/** Installs the vendor skills at the commits pinned in pack.json. `only` limits it to some skills. */
-export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<string> {
-  const failed: string[] = [];
-  let count = 0;
-  for (const g of ctx.pack!.vendorSkills ?? []) {
-    const skills = only ? g.skills.filter((s) => only.includes(s)) : g.skills;
-    if (skills.length === 0) continue;
-    const source = g.ref ? `${g.source}#${g.ref}` : g.source;
-    try {
-      await run(
-        "pnpm",
-        ["dlx", pinned(ctx, "skills"), "add", source, ...skills.flatMap((s) => ["--skill", s]), "--agent", "claude-code", "--yes"],
-        { cwd: ctx.target },
-      );
-      count += skills.length;
-    } catch {
-      failed.push(...skills);
-    }
-  }
-  // Some versions of the skills CLI stage files in .agents/ before copying them into .claude/.
-  rmSync(join(ctx.target, ".agents"), { recursive: true, force: true });
-  if (failed.length) {
-    ctx.warnings.push(`Agent skills not installed: ${failed.join(", ")}. Run /setup-project skills in Claude Code later.`);
-  }
-  return `${count} skills`;
-}
-
 /**
  * The Next.js MCP in `.mcp.json`: version-matched docs during planning, and the running app's errors and
  * routes once it exists. The Supabase MCP needs the project's own Supabase project, so the planner adds it
@@ -257,20 +226,6 @@ export const mcpServers: Step = {
     return ".mcp.json";
   },
 };
-
-/** Vendor skills whose pinned commit differs from the one in the project's skills-lock.json. */
-export function outdatedVendorSkills(ctx: Ctx): string[] {
-  const lockFile = join(ctx.target, "skills-lock.json");
-  const lock = existsSync(lockFile) ? readJson(lockFile).skills ?? {} : {};
-  const outdated: string[] = [];
-  for (const g of ctx.pack!.vendorSkills ?? []) {
-    for (const s of g.skills) {
-      const entry = lock[s];
-      if (!entry || (g.ref && entry.ref !== g.ref && entry.commit !== g.ref)) outdated.push(s);
-    }
-  }
-  return outdated;
-}
 
 /** The package scripts run as the project's checks once it is set up (Tech.md § Checks lists the same). */
 export const checks: { name: string; args: string[] }[] = [

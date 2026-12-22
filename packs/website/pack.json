@@ -1,7 +1,70 @@
 {
   "id": "website",
   "label": "Website",
-  "hint": "landing pages, marketing and content sites",
-  "status": "coming-soon",
-  "stacks": []
+  "hint": "landing pages, marketing and content sites, blogs, portfolios",
+  "status": "available",
+  "starter": false,
+  "stacks": [
+    {
+      "id": "astro-or-nextjs",
+      "label": "Astro or Next.js",
+      "hint": "chosen with you while planning · TypeScript · Tailwind · no starter app",
+      "recommended": true,
+      "status": "available"
+    }
+  ],
+  "appPackages": [
+    "astro",
+    "next"
+  ],
+  "versions": {
+    "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
+    "skills": "1.10.1"
+  },
+  "projectOwned": [
+    ".vscode/settings.json"
+  ],
+  "vendorSkills": [
+    {
+      "source": "vercel-labs/agent-skills",
+      "skills": [
+        "web-design-guidelines"
+      ],
+      "ref": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+    },
+    {
+      "source": "vercel-labs/skills",
+      "skills": [
+        "find-skills"
+      ],
+      "ref": "2e23a462e251c5a93cb136196e6b01be07e3e748"
+    }
+  ],
+  "editorExtensions": [
+    {
+      "id": "astro-build.astro-vscode",
+      "label": "Astro",
+      "hint": "syntax and type checks in .astro files"
+    },
+    {
+      "id": "esbenp.prettier-vscode",
+      "label": "Prettier",
+      "hint": "format on save"
+    },
+    {
+      "id": "bradlc.vscode-tailwindcss",
+      "label": "Tailwind CSS IntelliSense",
+      "hint": "class autocomplete"
+    },
+    {
+      "id": "stivo.tailwind-fold",
+      "label": "Tailwind Fold",
+      "hint": "fold long class strings"
+    },
+    {
+      "id": "formulahendry.auto-rename-tag",
+      "label": "Auto Rename Tag",
+      "hint": "rename matching tags"
+    }
+  ]
 }

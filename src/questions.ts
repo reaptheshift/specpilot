@@ -25,12 +25,12 @@ export const DEFAULT_DIR = "my-app";
 export function templateOptions(mode: "new" | "existing"): QuestionOption[] {
   return mode === "new"
     ? [
-        { value: "template", label: "From a template", hint: "its stack decided: Next.js + Supabase today; the starter app is built once you approve the plan", recommended: true },
+        { value: "template", label: "From a template", hint: "a web app (Next.js + Supabase) or a website (Astro or Next.js), with rules and skills made for it", recommended: true },
         { value: "none", label: "Without a template", hint: "any language or framework: you choose the technology while planning" },
       ]
     : [
         { value: "none", label: "No template", hint: "recommended: /adopt-project learns your code and sets up rules and checks that fit it", recommended: true },
-        { value: "template", label: "A template's rules and skills", hint: "only if the project uses its stack (Next.js + Supabase today); never its starter app" },
+        { value: "template", label: "A template's rules and skills", hint: "only if the project fits it: a Next.js + Supabase app, or an Astro or Next.js website" },
       ];
 }
 
@@ -62,7 +62,7 @@ export function defaultStack(type: Pack): string | undefined {
 
 /**
  * The questions as data, for an agent that asks the user itself and then runs the CLI with flags
- * (`create-specpilot --questions`). The interactive prompts ask the same things in the same order.
+ * (`create-loxper --questions`). The interactive prompts ask the same things in the same order.
  */
 export function questionsForAgents(types: Pack[], version: string) {
   const available = types.filter((t) => t.status === "available");
@@ -79,7 +79,7 @@ export function questionsForAgents(types: Pack[], version: string) {
         { value: "sr", label: "Srpski", hint: "Serbian: Latin script, ekavian, plain language; code and docs stay in English" },
       ],
       default: "en",
-      note: "Ask it in English and in Serbian. Serbian adds a rule that makes every agent talk to the user in Serbian. Specpilot's own messages stay in English.",
+      note: "Ask it in English and in Serbian. Serbian adds a rule that makes every agent talk to the user in Serbian. Loxper's own messages stay in English.",
     },
     {
       id: "directory",
@@ -96,7 +96,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: templateOptions("new"),
       default: "template",
-      note: "A template decides the stack and brings its rules and skills; its starter app is built once the plan is approved. Without one, the project can use any language or framework: /plan-project chooses the technology with the user and sets up its rules and checks. If the user's idea doesn't fit a template (a CLI, a Python script, a mobile app today…), recommend no template.",
+      note: "A template brings the rules and skills made for one kind of project. Without one, the project can use any language or framework: /plan-project chooses the technology with the user and sets up its rules and checks. If the user's idea doesn't fit a template (a CLI, a Python script, a mobile app today…), recommend no template.",
     },
     {
       id: "type",
@@ -105,7 +105,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: typeOptions(types),
       default: available[0]?.id ?? "",
-      note: "Only with a template. Options with disabled: true are coming soon: show them to the user, but they can't be picked.",
+      note: "Only with a template. Recommend by the idea: website when people mostly read it and get in touch, book or buy one simple thing (a company site, a portfolio, a landing page, a blog); web-app when people sign in and work in it. Options with disabled: true are coming soon: show them to the user, but they can't be picked.",
     },
     {
       id: "stack",
@@ -114,7 +114,7 @@ export function questionsForAgents(types: Pack[], version: string) {
       kind: "select",
       options: available.flatMap(stackOptions),
       default: available[0] ? (defaultStack(available[0]) ?? "") : "",
-      note: "Only with a template. One stack exists today; tell the user it's the recommended and only option rather than asking.",
+      note: "Only with a template, and each has one stack: nextjs-supabase for web-app, astro-or-nextjs for website (/plan-project recommends Astro or Next.js from the conversation). Tell the user rather than asking, and leave --stack out.",
     },
     {
       id: "extensions",
@@ -138,23 +138,23 @@ export function questionsForAgents(types: Pack[], version: string) {
     },
   ];
   return {
-    tool: "create-specpilot",
+    tool: "create-loxper",
     version,
     instructions: [
       "Ask the user each question below in order, one at a time, showing the options with their hints. Skip type and stack when the user chose no template.",
       "Then run, from the folder where the project should be created:",
-      "  with a template:    npx create-specpilot@latest <directory> --language <en|sr> --type <type> --stack <stack> --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
-      "  without a template: npx create-specpilot@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
+      "  with a template:    npx create-loxper@latest <directory> --language <en|sr> --type <type> --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
+      "  without a template: npx create-loxper@latest <directory> --language <en|sr> --no-template --extensions <all|none|ids> --agents <light|normal|high|max> --yes",
       "With a template it takes about a minute and needs Node 20.12+, pnpm and git; without one it takes seconds and needs Node and git.",
-      "With a template, the stack is recorded as decided (Next.js, Supabase, shadcn/ui, Tailwind, Zod, pnpm) and its rules, skills and the Next.js MCP are installed, but the starter app isn't built yet: /plan-project builds it (create-specpilot setup) once the user approves the plan, in the layout the plan chose. So don't ask the user about technologies here: /plan-project covers the product, the surfaces, the data and any outside services. Without a template, /plan-project also chooses the technology with the user.",
+      "Don't ask the user about technologies here: /plan-project covers that. With web-app the stack is recorded as decided (Next.js, Supabase, shadcn/ui, Tailwind, Zod, pnpm) and the starter app is built once the user approves the plan, in the layout the plan chose. With website there is no starter app: /plan-project recommends Astro or Next.js and the hosting, and the agents build the whole site from the approved plan and design. Without a template, /plan-project chooses the technology with the user.",
       "It only sets the project up; it never starts Claude Code. When it finishes, relay its warnings and its Next steps: open the project folder in VS Code with Claude Code and run /plan-project (optionally followed by a description of the project).",
     ],
     questions,
     existingProject: [
-      "To add Specpilot to a project that already exists, in any language (when the user says adopt, add Specpilot to this project, or similar), don't ask the questions above. Instead:",
+      "To add Loxper to a project that already exists, in any language (when the user says adopt, add Loxper to this project, or similar), don't ask the questions above. Instead:",
       "1. Work in the project's root folder. Make sure it's a git repository with a clean working tree: commit or stash with the user's OK.",
-      "2. Ask the user which language the agents should talk to them in (English or Serbian). Then: no template (recommended: /adopt-project learns the code and sets up rules that fit it) or the Next.js + Supabase template's rules and skills (only for a Next.js app; its starter app is never added). Ask about the VS Code extensions.",
-      "3. Run: npx create-specpilot@latest . --yes --language <en|sr> --extensions <all|none> and --no-template, or --type web-app --stack nextjs-supabase for the template. It adds the workflow files, keeps every existing file, never changes code and commits nothing.",
+      "2. Ask the user which language the agents should talk to them in (English or Serbian). Then: no template (recommended: /adopt-project learns the code and sets up rules that fit it) or a template's rules and skills: web-app (only for a Next.js + Supabase app; its starter app is never added) or website (only for an Astro or Next.js website). Ask about the VS Code extensions.",
+      "3. Run: npx create-loxper@latest . --yes --language <en|sr> --extensions <all|none> and --no-template, or --type web-app or --type website for a template. It adds the workflow files, keeps every existing file, never changes code and commits nothing.",
       "4. Show the user `git status`, and commit with their OK.",
       "5. Then run /adopt-project in Claude Code (or tell the user to): it reads the code, writes the PRD, Tech and DB docs as the project is today, lists the gaps and lets the user choose how far to align. It never rewrites code by itself.",
     ],

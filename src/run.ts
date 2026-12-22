@@ -8,7 +8,7 @@ const isWindows = process.platform === "win32";
 /**
  * How to start a command. On Windows, a real .exe (git) starts directly. A .cmd or .bat shim (pnpm, npx,
  * code) can only start through cmd.exe, and Node joins the arguments for it with plain spaces: so each
- * argument is quoted here, or "Initial commit from Specpilot" and paths with spaces fall apart.
+ * argument is quoted here, or "Initial commit from Loxper" and paths with spaces fall apart.
  */
 export function commandLine(cmd: string, args: string[]): { file: string; args: string[]; shell: boolean } {
   if (!isWindows) return { file: cmd, args, shell: false };
@@ -95,7 +95,7 @@ export function tail(output: string, lines = 15): string {
 
 /** Writes everything run so far to a temp file and returns its path. */
 export function saveTranscript(): string {
-  const file = join(tmpdir(), `create-specpilot-${Date.now()}.log`);
+  const file = join(tmpdir(), `create-loxper-${Date.now()}.log`);
   writeFileSync(file, transcript.join("\n"));
   return file;
 }

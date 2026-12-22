@@ -1,6 +1,6 @@
 # {{name}}
 
-A Next.js + Supabase web app, built with [Specpilot](https://github.com/reaptheshift/specpilot): agentic, spec-driven development in Claude Code.
+A Next.js + Supabase web app, built with [Loxper](https://github.com/reaptheshift/specpilot): agentic, spec-driven development in Claude Code.
 
 ## Plan and build
 
@@ -10,7 +10,7 @@ Open the project in Claude Code and run:
 /plan-project <what the app is, who it's for, what it must do>
 ```
 
-Then `/plan-milestone M01` and `/autopilot M01`. `/plan-status` shows where the plan stands. The guide is in `docs/agents/specpilot/README.md`.
+Then `/plan-milestone M01` and `/autopilot M01`. `/plan-status` shows where the plan stands. The guide is in `docs/agents/loxper/README.md`.
 
 ## Run it
 

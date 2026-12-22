@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import pc from "picocolors";
+import { BRAND } from "./brand.js";
 
 /** How many colors the terminal shows: 24-bit, 256, the basic 16, or none (piped, NO_COLOR). */
 const depth = !pc.isColorSupported
@@ -15,7 +16,7 @@ function tone(rgb: [number, number, number], ansi256: number, basic: (s: string)
     depth === 24 ? `\x1b[38;2;${rgb.join(";")}m${s}\x1b[39m` : depth === 8 ? `\x1b[38;5;${ansi256}m${s}\x1b[39m` : depth === 4 ? basic(s) : s;
 }
 
-/** The campfire's colors (assets/campfire.svg): the night sky, the gold title and one color per agent. */
+/** The factory's colors (assets/loxper.svg): the night sky, the gold title and one color per robot. */
 export const gold = tone([217, 161, 58], 179, pc.yellow);
 export const cyan = tone([111, 240, 220], 122, pc.cyan);
 export const lime = tone([166, 239, 90], 155, pc.green);
@@ -39,8 +40,10 @@ function shortPath(dir: string): string {
   return shown.length > 50 ? "…" + shown.slice(-49) : shown;
 }
 
-// ---- The title: SPECPILOT in big pixel letters, lit like the campfire SVG's title (light at the top). ----
-const GLYPHS: Record<string, string[]> = {
+// ---- The title: LOXPER in big pixel letters, lit like the README picture's title (light at the top). ----
+export const GLYPHS: Record<string, string[]> = {
+  X: ["█   █", " █ █ ", "  █  ", " █ █ ", "█   █"],
+  R: ["████ ", "█   █", "████ ", "█  █ ", "█   █"],
   S: [" ████", "█    ", " ███ ", "    █", "████ "],
   P: ["████ ", "█   █", "████ ", "█    ", "█    "],
   E: ["█████", "█    ", "████ ", "█    ", "█████"],
@@ -58,31 +61,34 @@ const TITLE_ROWS = [
   tone([232, 155, 44], 208, pc.yellow),
 ];
 
-function titleLines(word = "SPECPILOT"): string[] {
+export function titleLines(word = BRAND.toUpperCase()): string[] {
   return TITLE_ROWS.map((paint, row) => "  " + paint(word.split("").map((ch) => GLYPHS[ch][row]).join(" ")));
 }
 
-// ---- The agents around the fire, in 8-bit blocks, each in its own color. ----
+// ---- The crew at the workbench, in 8-bit blocks, each in its own color. ----
 type AgentName = keyof typeof agentColor;
 const AGENTS: AgentName[] = ["orchestrator", "implementer", "verifier", "qa", "reworker"];
+/** The five robots of the Loxper factory, by the job they do. */
+export const CREW_NAMES: Record<AgentName, string> = { orchestrator: "Sveta", implementer: "Rade", verifier: "Toma", qa: "Vida", reworker: "Spasa" };
 const ANTENNA: Record<AgentName, string> = { orchestrator: "◦", implementer: "▄", verifier: "◉", qa: "●", reworker: "▄" };
-const TALK: [AgentName, string][] = [
-  ["orchestrator", "T004, you're up"],
-  ["implementer", "Building: the board page"],
-  ["verifier", "Checking AC1–AC5"],
-  ["qa", "Trying 200 chars…"],
-  ["reworker", "Fixing AC3"],
-  ["qa", "All good ✓"],
+export const TALK: [AgentName, string][] = [
+  ["orchestrator", "Rade, T004 is yours."],
+  ["implementer", "On it. Board page."],
+  ["verifier", "Show me. AC1 to AC5."],
+  ["qa", "Ooh. What if it's 200 characters?"],
+  ["reworker", "Let's have a look. AC3, only AC3."],
+  ["orchestrator", "Mir. Everything landed."],
 ];
 
 function agentRows(frame: number, still: boolean): string[] {
-  const fire = [
-    [" ) ", "(^)", "▀▀▀"],
-    [" ( ", ")^(", "▀▀▀"],
-    ["  )", "(^ ", "▀▀▀"],
+  // The workbench in the middle: an anvil throwing sparks.
+  const bench = [
+    [" * ", "▄█▄", "▀▀▀"],
+    ["* *", "▄█▄", "▀▀▀"],
+    [" ' ", "▄█▄", "▀▀▀"],
   ][frame % 3];
-  const flame = [tone([255, 227, 107], 227, pc.yellow), tone([255, 154, 26], 214, pc.yellow), tone([224, 68, 42], 166, pc.red)];
-  const logs = tone([107, 63, 34], 94, pc.red);
+  const spark = [tone([255, 227, 107], 227, pc.yellow), tone([170, 177, 186], 250, pc.white), tone([107, 112, 121], 243, pc.gray)];
+  const steel = tone([77, 72, 104], 60, pc.gray);
   const talker = TALK[Math.floor(frame / 3) % TALK.length][0];
   const cell = (agent: AgentName, row: number) => {
     const paint = agentColor[agent];
@@ -96,14 +102,14 @@ function agentRows(frame: number, still: boolean): string[] {
   return [0, 1, 2].map((row) => {
     const left = AGENTS.slice(0, 2).map((a) => cell(a, row)).join("  ");
     const right = AGENTS.slice(2).map((a) => cell(a, row)).join("  ");
-    const fireCell = row === 2 ? logs(fire[2]) : flame[(frame + row) % 3](fire[row]);
-    return `   ${left}   ${fireCell}   ${right}`;
+    const benchCell = row === 0 ? spark[0](bench[0]) : row === 1 ? spark[1](bench[1]) : steel(bench[2]);
+    return `   ${left}   ${benchCell}   ${right}`;
   });
 }
 
 function talkLine(frame: number): string {
   const [agent, line] = TALK[Math.floor(frame / 3) % TALK.length];
-  return `   ${agentColor[agent](agent === "qa" ? "QA agent" : agent)}${pc.dim(":")} ${cream(line)}`;
+  return `   ${agentColor[agent](CREW_NAMES[agent])}${pc.dim(":")} ${cream(line)}`;
 }
 
 function legendHint(): string {
@@ -111,10 +117,10 @@ function legendHint(): string {
 }
 
 function legend(): string {
-  return "   " + AGENTS.map((a) => agentColor[a](a === "qa" ? "QA agent" : a)).join(pc.dim(" · "));
+  return "   " + AGENTS.map((a) => agentColor[a](CREW_NAMES[a])).join(pc.dim(" · "));
 }
 
-/** The intro: the title, the agents around the fire, who's talking, and the version line. */
+/** The intro: the title, the crew at the workbench, who's talking, and the version line. */
 function introLines(frame: number, version: string, subtitle: string, still = false): string[] {
   return [
     "",
@@ -124,7 +130,7 @@ function introLines(frame: number, version: string, subtitle: string, still = fa
     legend(),
     still ? legendHint() : talkLine(frame),
     "",
-    `  ${gold("✦")} ${pc.bold(cream(`Specpilot v${version}`))} ${pc.dim("·")} ${lavender(subtitle)}`,
+    `  ${gold("✦")} ${pc.bold(cream(`${BRAND} v${version}`))} ${pc.dim("·")} ${lavender(subtitle)}`,
     `  ${pc.dim(`cwd: ${shortPath(process.cwd())}`)}`,
   ];
 }
@@ -135,12 +141,12 @@ function canDrawIntro(): boolean {
 }
 
 /**
- * Prints the intro. In an interactive terminal it plays for about 1.5 s (the fire flickers, the agents take
+ * Prints the intro. In an interactive terminal it plays for about 1.5 s (the anvil sparks, the robots take
  * turns talking), then stays as the last frame. Never animated in pipes, CI or with --yes.
  */
 export async function intro(version: string, subtitle: string, animate: boolean): Promise<void> {
   if (!canDrawIntro()) {
-    console.log(`${gold("✦")} ${pc.bold(`Specpilot v${version}`)} ${pc.dim("·")} ${subtitle}`);
+    console.log(`${gold("✦")} ${pc.bold(`${BRAND} v${version}`)} ${pc.dim("·")} ${subtitle}`);
     return;
   }
   const frames = animate ? 14 : 1;
@@ -158,7 +164,7 @@ export async function intro(version: string, subtitle: string, animate: boolean)
 
 /** The old one-box welcome, kept for callers that print a static header. */
 export function banner(version: string, subtitle: string): string {
-  return `${gold("✦")} ${pc.bold("Welcome to Specpilot")} ${pc.dim(`v${version}`)}  ${subtitle}`;
+  return `${gold("✦")} ${pc.bold(`Welcome to ${BRAND}`)} ${pc.dim(`v${version}`)}  ${subtitle}`;
 }
 
 export interface Handoff {

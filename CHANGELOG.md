@@ -1,6 +1,26 @@
 # Changelog
 
-What changed in each version of `create-specpilot`. To take a newer workflow into a project: `npx create-specpilot@latest update` (add `--dry-run` to see the changes first).
+What changed in each version of `create-loxper` (called `create-specpilot` up to 0.5.0). To take a newer workflow into a project: `npx create-loxper@latest update` (add `--dry-run` to see the changes first).
+
+## Unreleased
+
+**Specpilot is Loxper now, and the crew has names: Sveta, Rade, Toma, Vida and Spasa. Your plan becomes an 8-bit world you walk through. And there's a template for websites.**
+
+- **New: the website template** (`--type website`), for landing pages, company sites, portfolios and blogs. `/plan-project` recommends Astro or Next.js from what you tell it, and where to host it, with the cost. There's no starter app: the crew builds your pages from your design and your plan.
+  - **Design first:** from Figma, HTML and CSS, or pictures, with the phone and tablet versions made when they're missing. No design works too: the crew makes one from your answers. A small design system comes before any page, and nothing is built outside it.
+  - **Tested recipes** for the parts that are easy to get wrong: the header and phone menu, accordions, dialogs, animations, the contact form (saved first, then emailed).
+  - **Languages, search and AI agents:** every page in every language has its own address, titles and share image, plus structured data, sitemap, `llms.txt` and Markdown pages for agents.
+  - **`staging` and `main`:** the crew works on `staging`, you decide when it goes live. End-to-end tests, a link check and Unlighthouse run before that, and tests never write to the live site.
+  - **Selling one or a few products,** through your payment provider's own page: discovery asks about the provider, the success page, cross-sells and upsells.
+  - **An admin dashboard for clients,** planned as its own milestone.
+  - **`/site-checkup`** for a site that's live: checks everything without changing it, writes a report (with a part for the client) and fixes what you pick.
+- **Change the template before anything is built:** `npx create-loxper@latest update --type website` (or `web-app`), and `--no-template` as before. `/plan-project` offers it when your idea fits the other template better.
+- **New name: Loxper.** The package is `create-loxper` (`npx create-loxper@latest`, `pnpm create loxper`). `npx create-specpilot` still works: it runs `create-loxper` for you.
+- **Your Specpilot project moves over with one update:** `npx create-loxper@latest update` moves `.specpilot/` to `.loxper/`, moves the guide to `docs/agents/loxper/` (with your edits, if you made any), fixes the two lines of `.prettierignore` that name the old folders, then updates the workflow as usual. It stops first if `.specpilot/incoming/` still holds files you haven't merged. Until you run it, every command still works in the project: `update --agents` changes the limit in place, and `setup` names the command for the version that made the project.
+- **Meet the crew.** The agents are five robots, each with one job and a voice that comes from it: Sveta (the orchestrator, and every command that talks to you), Rade (builds), Toma (verifies), Vida (tries to break it) and Spasa (mends). Sveta's first line tells you whether you need to do anything; a clean run ends with "Mir." Each robot adds one line to the end of its report; task files, verification reports, commits and statuses stay as plain as before. Several of one kind at once are numbered by their bay: Rade 1, Rade 2. In Serbian too.
+- **The world:** plan-view has a new page, `/world`. Your project as an 8-bit map seen from above: make your character, walk with the arrow keys, talk to the crew. The plan appears as you write it (a yard per milestone, a lot per task), the big build fills in as tasks finish, and the crew stands where the work is. Three views: milestones, objectives, tasks.
+- **Reports can say a check didn't run:** the implementer's and reworker's `checks:` line takes `not run` (for example when a missing key stopped the task before any code).
+- **The CLI intro:** the LOXPER title, and the crew at the workbench by name.
 
 ## 0.5.0 · 2026-12-11
 

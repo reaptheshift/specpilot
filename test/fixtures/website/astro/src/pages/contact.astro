@@ -1,0 +1,23 @@
+---
+import ContactForm from '@/features/contact/ContactForm.astro';
+import Base from '@/layouts/Base.astro';
+
+const text = {
+  name: 'Name',
+  email: 'Email',
+  message: 'Message',
+  send: 'Send',
+  sending: 'Sending…',
+  sent: 'Thank you. We answer within a day.',
+  failed: 'It did not go through. Write to hello@example.com.',
+  privacy: 'Privacy policy',
+  privacyHref: '/privacy',
+};
+---
+
+<Base title="Contact Example Studio">
+  <div class="wrap py-section">
+    <h1 class="text-heading">Contact</h1>
+    <ContactForm lang="en" {text} />
+  </div>
+</Base>

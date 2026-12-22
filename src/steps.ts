@@ -6,9 +6,11 @@ import {
   composeAgentsMd,
   copyFiles,
   ensureGitignore,
+  MANIFEST_PATH,
   PACKS_DIR,
   projectPacks,
   recommendedExtensions,
+  SIDECAR_SUFFIX,
   withoutFrameworkBlocks,
   workflowFiles,
   writeManifest,
@@ -16,11 +18,13 @@ import {
 import { run, tail } from "./run.js";
 import { DEFAULT_AGENTS } from "./agents.js";
 import * as nextjsSupabase from "./stacks/nextjs-supabase.js";
+import { installVendorSkills } from "./vendor-skills.js";
 
 const ROOT_DOCS = ["AGENTS.md", "CLAUDE.md"];
 
 const TECH_MD = "docs/constitution/Tech.md";
 
+/** The installer of a template's starter app. A template without one (`hasStarter`) has no module here. */
 export function stackModule(stackId: string | null) {
   if (stackId === "nextjs-supabase") return nextjsSupabase;
   throw new Error(`No installer for the stack "${stackId}".`);
@@ -29,7 +33,7 @@ export function stackModule(stackId: string | null) {
 /** Copies the core workflow, and the template's files when there is one, into the project. */
 export function workflowStep(mode: "new" | "existing"): Step {
   return {
-    title: "Add the Specpilot workflow",
+    title: "Add the Loxper workflow",
     required: true,
     async run(ctx) {
       const overwrite = mode === "new";
@@ -67,11 +71,11 @@ export function workflowStep(mode: "new" | "existing"): Step {
 
       ensureGitignore(ctx.target, [...(ctx.core.gitignore ?? []), ...(ctx.pack ? ["!.env.example"] : [])]);
 
-      const sidecars = result.written.filter((f) => f.endsWith(".specpilot.md"));
+      const sidecars = result.written.filter((f) => f.endsWith(SIDECAR_SUFFIX));
       if (sidecars.length) {
         ctx.warnings.push(
-          `You already had ${sidecars.map((f) => f.replace(".specpilot.md", ".md")).join(" and ")}: ` +
-            `Specpilot's version is in ${sidecars.join(" and ")}. Merge it into yours, then delete it.`,
+          `You already had ${sidecars.map((f) => f.replace(SIDECAR_SUFFIX, ".md")).join(" and ")}: ` +
+            `Loxper's version is in ${sidecars.join(" and ")}. Merge it into yours, then delete it.`,
         );
       }
       const count = result.written.length;
@@ -86,8 +90,8 @@ export function stackDocsStep(stackId: string): Step {
 
 export function skillsStep(): Step {
   return {
-    title: "Install the template's agent skills (shadcn, Supabase, React, design)",
-    run: (ctx) => stackModule(ctx.stackId).installVendorSkills(ctx),
+    title: "Install the template's agent skills",
+    run: (ctx) => installVendorSkills(ctx),
   };
 }
 
@@ -130,12 +134,12 @@ export function checksStep(): Step {
 
 export function manifestStep(version: string): Step {
   return {
-    title: "Record what Specpilot installed",
+    title: "Record what Loxper installed",
     async run(ctx) {
       writeManifest(
         ctx.target,
         {
-          specpilot: version,
+          loxper: version,
           type: ctx.pack?.id ?? null,
           stack: ctx.stackId,
           language: ctx.language,
@@ -143,10 +147,10 @@ export function manifestStep(version: string): Step {
           createdAt: new Date().toISOString(),
           projectOwned: [...(ctx.core.projectOwned ?? []), ...(ctx.pack?.projectOwned ?? [])],
         },
-        // Only Specpilot's own workflow files, never sidecars or the user's files.
-        ctx.installed.filter((f) => !f.endsWith(".specpilot.md")),
+        // Only Loxper's own workflow files, never sidecars or the user's files.
+        ctx.installed.filter((f) => !f.endsWith(SIDECAR_SUFFIX)),
       );
-      return ".specpilot/manifest.json";
+      return MANIFEST_PATH;
     },
   };
 }
@@ -158,9 +162,11 @@ export function mcpStep(): Step {
   };
 }
 
-export function commitStep(init: boolean, message = "Initial commit from Specpilot"): Step {
+export const FIRST_COMMIT = "Initial commit from Loxper";
+
+export function commitStep(init: boolean, message = FIRST_COMMIT): Step {
   return {
-    title: init ? "Create the git repository and first commit" : message === "Initial commit from Specpilot" ? "Create the first commit" : `Commit: ${message}`,
+    title: init ? "Create the git repository and first commit" : message === FIRST_COMMIT ? "Create the first commit" : `Commit: ${message}`,
     async run(ctx) {
       const git = (...args: string[]) => run("git", args, { cwd: ctx.target });
       if (init) await git("init", "-b", "main");

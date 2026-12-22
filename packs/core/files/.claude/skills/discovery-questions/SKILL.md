@@ -46,9 +46,9 @@ Read them **before writing round 1**, and list the ones you read at the top of t
 | `references/kinds/cli.md` | A command-line tool or script |
 | `references/kinds/api.md` | An API or service others call |
 | `references/kinds/other.md` | A desktop app, a library, an automation, or something that runs on hardware |
-| `references/products/<type>.md` | The product type when one fits: `store`, `saas`, `internal-tool`, `marketing-site` |
+| `references/products/<type>.md` | The product type when one fits: `store`, `saas`, `internal-tool`, `marketing-site` (every website reads it) |
 | `references/layout.md` | The product has more than one surface (a website and a dashboard, a user and an admin side, an app and a web panel) |
-| `references/technology.md` | Only while the technology is open: no template (`.specpilot/manifest.json` → `type` is null), not an adopted project, and no **Decided** technology row in `docs/constitution/Tech.md` § 1 (the "Kind of product" row doesn't count) |
+| `references/technology.md` | Only while the technology is open: no template (`.loxper/manifest.json` → `type` is null), not an adopted project, and no **Decided** technology row in `docs/constitution/Tech.md` § 1 (the "Kind of product" row doesn't count) |
 | `references/follow-ups.md` | Round 2 |
 
 A product with several kinds of surfaces (a web dashboard and a mobile app) reads every kind that applies.

@@ -1,4 +1,4 @@
-# Spec-driven workflow (Specpilot)
+# Spec-driven workflow (Loxper)
 
 <Project name>: <one line: what it is, who it's for, and the stack>. <!-- /plan-project fills this line if it is still a placeholder -->
 
@@ -12,7 +12,7 @@ Pick the process by the size and risk of the work:
 
 The spec-driven workflow runs in Claude Code: its commands, agents and skills live in `.claude/`.
 
-How to choose a mode: § 2. What the pack contains and the commands: [docs/agents/specpilot/README.md](docs/agents/specpilot/README.md). Project adaptations are in **Project-specific notes** at the end of this file; they win where they differ from the general rules.
+How to choose a mode: § 2. What the pack contains and the commands: [docs/agents/loxper/README.md](docs/agents/loxper/README.md). Project adaptations are in **Project-specific notes** at the end of this file; they win where they differ from the general rules.
 
 ## Project docs (the "constitution")
 
@@ -34,21 +34,23 @@ If a task conflicts with these docs, stop and ask instead of guessing.
 
 Each step runs **in a new session** (or, under `/autopilot` and batch `/implement`, in a fresh subagent), so no agent judges its own work and none carries stale context.
 
+**The crew.** Five robots from the Loxper factory do these jobs, each with its own voice (`crew` skill): **Sveta** (gold) is the orchestrator and every command that talks to you; **Rade** (orange) builds; **Toma** (teal) verifies; **Vida** (violet) tries to break it; **Spasa** (red) mends what was found. When several of one kind work at once they carry their bay's number: Rade 1, Rade 2. A robot's voice is one `says:` line in its return block and Sveta's messages to you; it never changes a report's format, a file or a fact.
+
 | Agent | Command | Job | Never does |
 |-------|---------|-----|------------|
-| **A0 · Project Adopter** | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
-| **A1 · Project Planner** | `/plan-project` | Intake conversation → shape or template fit check → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
-| **A2 · Milestone Planner** | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
-| **B · Implementer** | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
-| **C · Verifiers** | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier` (Verify: yes tasks, when built), `milestone-verifier` (the milestone check, covering every other task) and `objective-verifier` (only on request) judge with evidence. A check that passed isn't repeated | Edit code, criteria or decisions; repeat a check that already passed |
-| **D · Rework** | `/rework T014` | Fixes only the reported findings, with fresh context | Add features, change criteria |
-| **F · QA agent** | in `/verify-milestone` (and `/autopilot`'s milestone check) | Once per finished milestone, after the milestone verifier: uses the product like real users on phone and desktop, tries to break its QA flows, sorts what it finds (fixed in the run, your decision, later) and writes your short tour | Edit code, pass or fail a task, repeat the verifiers' checks |
-| **E · Autopilot** | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
-| **Status** | `/plan-status` | Read-only: where the plan stands, what's next, what waits for you | Change anything |
-| **QA** | `/qa M02` · `/qa all` | Walks you through your tour, one sitting per milestone (or one objective when you ask), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
+| **A0 · Project Adopter** (Sveta) | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
+| **A1 · Project Planner** (Sveta) | `/plan-project` | Intake conversation → shape or template fit check → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
+| **A2 · Milestone Planner** (Sveta) | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
+| **B · Implementer** (Rade) | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
+| **C · Verifiers** (Toma) | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier` (Verify: yes tasks, when built), `milestone-verifier` (the milestone check, covering every other task) and `objective-verifier` (only on request) judge with evidence. A check that passed isn't repeated | Edit code, criteria or decisions; repeat a check that already passed |
+| **D · Rework** (Spasa) | `/rework T014` | Fixes only the reported findings, with fresh context | Add features, change criteria |
+| **F · QA agent** (Vida) | in `/verify-milestone` (and `/autopilot`'s milestone check) | Once per finished milestone, after the milestone verifier: uses the product like real users on phone and desktop, tries to break its QA flows, sorts what it finds (fixed in the run, your decision, later) and writes your short tour | Edit code, pass or fail a task, repeat the verifiers' checks |
+| **E · Autopilot** (Sveta) | `/autopilot all` · `/autopilot M01` · `/autopilot M01/O01` · `/autopilot T001` | Runs implement → verify → rework per task, every ready task in parallel, each step in a fresh subagent; commits each finished task; with `all`, milestone after milestone with a plan check before and a milestone check after each; stops when you're needed | Judge code, skip a verification, resolve a blocker on its own, run a third rework round |
+| **Status** (Sveta) | `/plan-status` | Read-only: where the plan stands, what's next, what waits for you | Change anything |
+| **QA** (Sveta, with you) | `/qa M02` · `/qa all` | Walks you through your tour, one sitting per milestone (or one objective when you ask), records your result, sets `DONE` or sends findings back, commits the result | Decide a result for you |
 | **You** | — | Answer discovery, approve plans, provide prerequisites, manual QA, client approval | — |
 
-Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, parallel runs).
+Prompts: `.claude/commands/`. Subagents: `.claude/agents/`. Shared know-how: `.claude/skills/` (discovery questions, project foundation, prerequisites, the proof ladder, UI verification, verification orchestration, QA testing, design quality, parallel runs, the crew).
 
 | Agent | Recommended model · effort | Mode |
 |-------|----------------------------|------|
@@ -152,7 +154,7 @@ Every account, credential, CLI or MCP login, dashboard or DNS step, content inpu
 
 `/autopilot` always runs in parallel: every task whose dependencies are done is started, up to the **parallel limit**. How the agents are kept apart depends on the project (`parallel-runs` skill):
 
-- **Separate copies**, when the Project-specific notes have a **Worktree setup**. Every task is built in its own copy of the project: a git worktree at `.claude/worktrees/<task ID>/` on the branch `task/<task ID>`, created from the working branch. The task is checked and verified in its copy the moment it is built. A task that passed **lands**: its copy is brought up to date with the working branch, checked again if code came in, and added to the working branch as one commit; then the copy and its branch are removed. Tasks land one at a time, so the working branch only ever holds verified work and no task is built on unverified code. A blocked or escalated task keeps its copy and its branch, and `git worktree list` shows what is in flight. Parallel limit: the project's agent limit (`.specpilot/manifest.json` → `agents`, chosen when the project was set up; change it with `npx create-specpilot update --agents <n>`), 10 by default.
+- **Separate copies**, when the Project-specific notes have a **Worktree setup**. Every task is built in its own copy of the project: a git worktree at `.claude/worktrees/<task ID>/` on the branch `task/<task ID>`, created from the working branch. The task is checked and verified in its copy the moment it is built. A task that passed **lands**: its copy is brought up to date with the working branch, checked again if code came in, and added to the working branch as one commit; then the copy and its branch are removed. Tasks land one at a time, so the working branch only ever holds verified work and no task is built on unverified code. A blocked or escalated task keeps its copy and its branch, and `git worktree list` shows what is in flight. Parallel limit: the project's agent limit (`.loxper/manifest.json` → `agents`, chosen when the project was set up; change it with `npx create-loxper update --agents <n>`), 10 by default.
 - **Shared checkout**, when there is no Worktree setup. All agents work in the one tree, in alternating phases: implementers and reworkers build together, then the shared checks run once on the quiet tree and the verifiers run together. Two tasks stay out of the same phase when they may edit the same file, and each task is committed from the files its reports list. Parallel limit: at most 4 implementers and reworkers, or the agent limit if it is lower.
 
 In both, only one task at a time changes the database schema, tests that use an outside system stay out of the checks (below), and the Project-specific notes can set another parallel limit. By hand and in batch `/implement`, one task at a time stays the default unless you ask for more.
@@ -167,7 +169,7 @@ In both, only one task at a time changes the database schema, tests that use an 
 
 **Tests that use an outside system.** A test that talks to a system every agent shares and nobody can reset (a payment or tax test system, an email provider, any third-party API) is not part of "all checks pass". It runs only behind a switch named in `docs/constitution/Tech.md` § Checks, one run at a time under the `outside-system` lock, and only where a task's criteria need it: once by the implementer for its self-check and once by the verifier for evidence. Planners say which tasks need one.
 
-**Milestones in parallel.** `PLAN.md` names the milestones that don't depend on each other. `/autopilot all` builds them at the same time in one run, with one orchestrator and one pool of tasks: each task in its own copy on its own temporary branch, every finished task landing on the working branch one at a time, and nothing landing while a milestone check runs. A milestone that uses another one's work starts after that one's milestone check. Never several sessions or branches for this: one orchestrator knows what is finished, and every run starts with a tag (`specpilot/run-…`) to go back to.
+**Milestones in parallel.** `PLAN.md` names the milestones that don't depend on each other. `/autopilot all` builds them at the same time in one run, with one orchestrator and one pool of tasks: each task in its own copy on its own temporary branch, every finished task landing on the working branch one at a time, and nothing landing while a milestone check runs. A milestone that uses another one's work starts after that one's milestone check. Never several sessions or branches for this: one orchestrator knows what is finished, and every run starts with a tag (`loxper/run-…`) to go back to.
 
 ## 4. Plan structure and naming
 
@@ -259,7 +261,7 @@ A task is `DONE` only when all of these hold, plus its objective's DoD (full mod
 - Code outside the current task's scope.
 - Another agent's section of a task file. Append your own instead.
 - `.env` files, secrets, credentials.
-- Git history: no commits, pushes, rebases or resets unless you ask. Approving a plan (`/plan-project`, `/plan-milestone`) and running `/autopilot` or `/qa` is asking them to commit on the current branch; nothing ever pushes unless a task file explicitly allows a specific push.
+- Git history: no commits, pushes, rebases or resets unless you ask. Approving a plan (`/plan-project`, `/plan-milestone`) and running `/autopilot` or `/qa` is asking them to commit on the current branch; nothing ever pushes unless a task file or the Project-specific notes explicitly allow that specific push.
 
 ## 10. How agents report
 
@@ -301,7 +303,7 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 **Parallel work** (`/plan-project` fills this in at setup, so every milestone runs each task in its own copy; until then `/autopilot` uses the shared checkout)
 
 - **Worktree setup**, run inside a new copy: <install command; link the env files from the main checkout without reading them; any code generation the type check needs>.
-- **Parallel limit:** the agent limit in `.specpilot/manifest.json` (`npx create-specpilot update --agents <n>` changes it); a lower number here wins, for example while the machine is shared.
+- **Parallel limit:** the agent limit in `.loxper/manifest.json` (`npx create-loxper update --agents <n>` changes it); a lower number here wins, for example while the machine is shared.
 - **Ports:** the main checkout keeps <3000>. Slot `n` runs its app on <3000 + n>.
 - **What every copy shares:** <the local database, test users, sandbox accounts>.
 
@@ -313,13 +315,13 @@ Fill in what you know now and let `/plan-project` and the M01 Foundation tasks c
 **Git**
 
 - **The working branch: <`main`>.** Every project starts locally on one branch. Until the product's first public release, everything happens on <`main`>: the plan, the starter project, and every finished task as its own commit. That's the saved progress, and `/autopilot` records each run's start revision as the point to go back to.
-- **After the first public release** (change this line when it happens; the release task says so): <`main`> is what's live, and work continues on <`stage`>, which deploys to the staging environment. A release is a merge of <`stage`> into <`main`>, done by you. An internal tool or anything without a public release stays on <`main`>.
+- **After the first public release** (change this line when it happens; the release task says so. The website template works this way from setup on, with the branch named `staging`): <`main`> is what's live, and work continues on <`stage`>, which deploys to the staging environment. A release is a merge of <`stage`> into <`main`>, done by you. An internal tool or anything without a public release stays on <`main`>.
 - **No branch without a reason:** none per milestone or per feature. The `task/<ID>` branches of separate copies are temporary and gone when the task lands. A branch for a risky experiment only when you ask for one.
 - **Environments aren't branches.** A staging environment (its own database, a preview deploy) can exist before the release, to show the work; a <`stage`> branch only makes sense once a live <`main`> needs protecting.
-- **Merging and pushing are yours.** No agent merges or pushes.
+- **Merging and pushing are yours.** No agent merges or pushes, unless a line here allows one exact push (the website template: `git push origin staging`, for a verified milestone, once you've approved it as a standing rule).
 - **The plan is committed on approval.** `/plan-project` and `/plan-milestone` commit what they wrote when you approve it, so `/autopilot` starts from a clean tree.
 - Commit messages: `T014: <task title>` for a task, `M01: QA result` for a tour, `M01: build notes`, `Plan approved` and the other planning commits as the commands name them.
 
 **Commands and pack updates**
 
-- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and nine skills listed in § 1, and `.claude/tooling/`) come from the Specpilot pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.
+- The pack's files (`.claude/commands/{plan-project,plan-milestone,implement,autopilot,verify-task,verify-objective,verify-milestone,rework,qa,plan-status}.md`, the six agents and ten skills listed in § 1, and `.claude/tooling/`) come from the Loxper pack. Project adaptations belong in this section, in `.claude/rules/project/` and in `docs/constitution/Tech.md`, not in those files, so a new pack version can replace them. `update` never touches `.claude/rules/project/`.

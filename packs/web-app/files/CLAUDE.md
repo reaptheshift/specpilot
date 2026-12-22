@@ -3,7 +3,7 @@
 ## Stack
 
 - Target: Next.js App Router + TypeScript + Tailwind + shadcn/ui + Supabase
-- Created with `npx create-specpilot`, which installs the workflow, the vendor skills and the Next.js MCP. The **starter app is built after the plan is approved** (`/plan-project` runs `create-specpilot setup`): Next.js, shadcn, Supabase clients, Prettier, ESLint boundaries, in the layout the plan chose. Until then there is no app to run. `/setup-project` refreshes the stack later, or adds what's missing to an app created another way
+- Created with `npx create-loxper`, which installs the workflow, the vendor skills and the Next.js MCP. The **starter app is built after the plan is approved** (`/plan-project` runs `create-loxper setup`): Next.js, shadcn, Supabase clients, Prettier, ESLint boundaries, in the layout the plan chose. Until then there is no app to run. `/setup-project` refreshes the stack later, or adds what's missing to an app created another way
 - **MCP servers** (`.mcp.json`): `next-devtools` (version-matched Next.js docs; the running app's errors and routes) from the start; `supabase` (the project's staging Supabase project, read-only) once the owner provides it in the Prepare step. Use them before guessing: the Next.js docs before App Router, caching or Server Action work, Supabase's tools to inspect tables, logs and advisors
 - Package manager: **pnpm** — use `pnpm add`, `pnpm exec`, `pnpm dlx`; never npm, npx, or yarn
 - Next.js changes between versions: before App Router, Server Actions, caching or middleware work, read the guide in `node_modules/next/dist/docs/` (`nextjs-docs` rule)
@@ -24,7 +24,7 @@ Follow `.claude/rules/general/` — `code-writing`, `simplicity`, `folder-struct
 
 The spec-driven workflow's rulebook is `AGENTS.md` § **Spec-driven workflow** (roles, modes, work order, statuses, Definition of Done, and **Project-specific notes** for this repo). Before running any of its commands, acting as one of its agents or answering questions about it, read that section. Not every command reads it by itself, and its **Project-specific notes** win over the command and agent files.
 
-Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. The constitution states what is true and decided and rarely changes. Guide: `docs/agents/specpilot/README.md`.
+Its spec is the constitution in `docs/constitution/`: `PRD.md` (what), `Tech.md` (how), `DB.md` (data), plus the task files in `docs/plan/`. The constitution states what is true and decided and rarely changes. Guide: `docs/agents/loxper/README.md`.
 
 To watch a milestone being built: `node .claude/tooling/plan-view/server.mjs` (a local 3D view of the task graph and the agents at work; `--example` plays a simulated run).
 
@@ -69,7 +69,7 @@ Spec-driven workflow skills:
 | `design-quality`             | Every UI task; the app's design tokens and components win over it   |
 | `parallel-runs`              | More than one agent in the same checkout                             |
 
-Vendor skills (`shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills`) are **not** in the template—`create-specpilot` installs them at pinned versions (`/setup-project skills` refreshes them); reference them **by name only**.
+Vendor skills (`shadcn`, `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`, `web-design-guidelines`, `find-skills`) are **not** in the template—`create-loxper` installs them at pinned versions (`/setup-project skills` refreshes them); reference them **by name only**.
 
 ## Agents
 

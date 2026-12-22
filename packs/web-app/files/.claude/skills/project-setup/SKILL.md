@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 Run via `/setup-project` (full), `/setup-project skills`, or `/setup-project supabase`.
 
-New projects get the app from `create-specpilot setup`, which `/plan-project` runs once the owner approves the plan: it does §0b–§7 with Specpilot's tested code, the files in `references/` and the versions pinned in Specpilot, then commits the starter app. So this skill mostly refreshes a project or completes an app created another way. **Full mode still creates the app** when `package.json` is missing.
+New projects get the app from `create-loxper setup`, which `/plan-project` runs once the owner approves the plan: it does §0b–§7 with Loxper's tested code, the files in `references/` and the versions pinned in Loxper, then commits the starter app. So this skill mostly refreshes a project or completes an app created another way. **Full mode still creates the app** when `package.json` is missing.
 
-**Versions:** exact versions, never `@latest` blindly. A new project takes Specpilot's pins (Tech.md § 1 records them). To upgrade a piece later, check the newest version on the npm registry and its release notes, upgrade it deliberately, run the checks, and record it in Tech.md with `<!-- verified: <URL>, <date> -->`.
+**Versions:** exact versions, never `@latest` blindly. A new project takes Loxper's pins (Tech.md § 1 records them). To upgrade a piece later, check the newest version on the npm registry and its release notes, upgrade it deliberately, run the checks, and record it in Tech.md with `<!-- verified: <URL>, <date> -->`.
 
 **Layouts:** one app with an area per surface, or several apps sharing packages: `references/layouts.md`. **MCP servers** (Next.js, Supabase): `references/mcp.md`.
 
@@ -31,13 +31,13 @@ New projects get the app from `create-specpilot setup`, which `/plan-project` ru
 
 ### 0b. Bootstrap Next.js (when no `package.json`)
 
-In a Specpilot project (`.specpilot/manifest.json` exists), run Specpilot's own setup, with the version the manifest records:
+In a Loxper project (`.loxper/manifest.json` exists), run Loxper's own setup, with the version the manifest records:
 
 ```bash
-npx --yes create-specpilot@<manifest "specpilot" version> setup --yes
+npx --yes create-loxper@<manifest "loxper" version> setup --yes
 ```
 
-It builds the app in the project root without touching Specpilot's files, fills Tech.md's versions, runs the checks and commits. Then continue with §6 and §8 only if something is missing.
+It builds the app in the project root without touching Loxper's files, fills Tech.md's versions, runs the checks and commits. Then continue with §6 and §8 only if something is missing.
 
 Otherwise (no manifest), require **pnpm** on PATH and create the app at the version Tech.md § 1 names (or the newest checked on npm), into a temporary folder inside the project, then move the app files up **without** overwriting `.claude/`, `AGENTS.md` (append Next.js's block to ours), `CLAUDE.md`, `docs/`, `README.md` or `.vscode/`:
 
@@ -71,7 +71,7 @@ Ask before major upgrades if the app already has real product code. On a fresh b
 | Next.js + eslint-config-next | Already from create-next-app; upgrade deliberately (see **Versions** above)                                                                                            |
 | React / react-dom            | Versions required by that Next release                                                                                                                                 |
 | Tailwind / PostCSS           | Project’s current major                                                                                                                                                |
-| **shadcn**                   | If no `components.json`: `pnpm dlx shadcn@<version in Tech.md § 1, or Specpilot's pin> init` (defaults aligned with App Router + `src/`). Then ensure `src/lib/utils.ts` (`cn`) exists. Skill: `shadcn` (§6) |
+| **shadcn**                   | If no `components.json`: `pnpm dlx shadcn@<version in Tech.md § 1, or Loxper's pin> init` (defaults aligned with App Router + `src/`). Then ensure `src/lib/utils.ts` (`cn`) exists. Skill: `shadcn` (§6) |
 | **Supabase**                 | `pnpm add @supabase/supabase-js @supabase/ssr`. Offer `pnpm dlx supabase init` if no `supabase/` folder (ask). CLI via `pnpm dlx supabase`. Skills via §6              |
 | Vendor skills                | Always refresh (§6)                                                                                                                                                    |
 

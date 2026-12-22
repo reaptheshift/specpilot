@@ -18,7 +18,7 @@ Write it after the rounds, with every version, price and sign-up step checked on
 ````markdown
 # Foundation: <Project>
 
-**Status:** 🟡 Proposed (approved with the plan) · **Template:** <Web app (Next.js + Supabase) | none> · **Written:** <date>
+**Status:** 🟡 Proposed (approved with the plan) · **Template:** <Web app (Next.js + Supabase) | Website (Astro or Next.js) | none> · **Written:** <date>
 
 ## In one paragraph
 
@@ -98,15 +98,17 @@ Rules:
 
 Commit the approved plan first (`Plan approved`), so the starter project is a commit of its own: the clean baseline.
 
-**With a template** (`.specpilot/manifest.json` → `type` is set): run the template's setup, which builds the starter app with Specpilot's tested code and commits it:
+**With a template that has a starter app** (`.loxper/manifest.json` → `type` is `web-app`): run the template's setup, which builds the starter app with Loxper's tested code and commits it:
 
 ```sh
-npx --yes create-specpilot@<manifest "specpilot" version> setup --yes
+npx --yes create-loxper@<manifest "loxper" version> setup --yes
 ```
 
 It needs no credentials. It builds the app in the project root; what the template's `project-setup` skill says about layouts and MCP servers applies (for the web template: `.claude/skills/project-setup/references/layouts.md` and `mcp.md`). When the approved layout is several apps, the first task of M01 moves the app into place by that recipe; say so in M01's Includes.
 
-**Without a template:** run the technology's own starter command for the approved layout (for example `cargo init`, `uv init`, `flutter create .`) in the project root, never over Specpilot's files (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.specpilot/`, `.mcp.json`). Check versions on the web first. Make the formatter ignore `.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md` and `.mcp.json` (Specpilot's files must keep their bytes, and agent-written Markdown isn't code). Run what the starter can already run (a build, an empty test run), then commit `Starter project`. Installing the checks and tools is M01's work.
+**With a template without a starter app** (`type` is `website`): there's nothing to copy, on purpose. Follow its `project-setup` skill: the working branch, an empty project with the chosen framework and the checks, the commit `Empty project`. Everything a visitor sees is built from the plan by its tasks.
+
+**Without a template:** run the technology's own starter command for the approved layout (for example `cargo init`, `uv init`, `flutter create .`) in the project root, never over Loxper's files (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.loxper/`, `.mcp.json`). Check versions on the web first. Make the formatter ignore `.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md` and `.mcp.json` (Loxper's files must keep their bytes, and agent-written Markdown isn't code). Run what the starter can already run (a build, an empty test run), then commit `Starter project`. Installing the checks and tools is M01's work.
 
 **Ready for parallel building**, right after the starter is committed, so M01's tasks already run each in its own copy and prove their work with the real tools:
 
