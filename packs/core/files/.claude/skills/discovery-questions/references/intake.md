@@ -24,6 +24,7 @@ The first conversation. The owner is the expert on their business, their users a
    - "I don't know" is a valid answer: note it as open. The rounds bring it back later with a ★.
    - They can paste documents, links, screenshots or an existing site: read them and ask only what they don't answer.
    - Usually 2–4 messages. Stop asking when the checklist is complete, not after a fixed number.
+   - **Accounts, money, content and design are asked in every intake** they can apply to: they decide what the project is built with (`shape.md`), and owners rarely bring them up. Ask by what people do, not by feature: "Does anyone need to log in, and what do they see that others don't?", "Does anybody pay here, and for what?", "A month after launch, who changes a text or a price, and how?", "Do you have a design, or sites you like?".
 3. **Playback.** Write "Here's what I understood" in one message, following the brief below, and ask the owner to correct anything or confirm. In the message, a heading per section and short bullets; no tables (a terminal breaks tables with long cells into stacked blocks). The saved brief keeps its table. When they confirm, save `docs/discovery/brief.md`.
 
 ## The checklist
@@ -38,10 +39,16 @@ The intake is complete when each item has an answer (or is noted as open):
 | **Other flows** | The other things people need to do, roughly in order of importance |
 | **The business** | How it makes money or why it exists: paid by users (one-off, subscription, per use), free, open source, internal tool, built for a client |
 | **Success** | What must be true in a few months for this to have been worth it |
-| **What exists** | Brand, designs, content, data, accounts, an old system, code, a domain |
+| **Accounts** ◆ | Whether anyone signs in. Who (customers, staff, an admin), who lets them in, and what each one may see and do that others may not |
+| **Money** ◆ | Whether anyone pays through it: for what, once or every month, how many different things, which payment provider they already use, and which country the business is in |
+| **Content** ◆ | What changes after launch (texts, pictures, products, prices, records), who changes it, how often, and whether that person is technical |
+| **Design** ◆ | Only when people look at it: a design they have (Figma, HTML and CSS, pictures), sites they like, or nothing yet; and what exists of the brand (logo, colors, fonts) |
+| **What exists** | Data, an old system, code, other accounts, a domain |
 | **Outside parties** | Systems, providers or people it depends on: payments, a supplier's API, a fiscal or legal system, a partner |
 | **Constraints** | Budget for running costs, legal or industry rules, where data must live, a team or a client who must approve, deadlines that change scope (not dates for the plan) |
-| **Preferences** | Anything the owner already wants or refuses (a provider, a look, "no app stores"), and why |
+| **Preferences** | Anything the owner already wants or refuses (a provider, a technology, one of our templates, "no app stores"), and why |
+
+◆ These four decide the template. Don't play the brief back with one of them unasked. "Nobody signs in" and "no design yet" are full answers; one that can't apply (a command-line tool has no design) is skipped without asking.
 
 ## The brief
 
@@ -71,6 +78,14 @@ _Confirmed by the owner: <date>_
 ## Success
 - ...
 
+## Accounts, money and content
+- **Accounts:** <who signs in and what each may do, or nobody>
+- **Money:** <what is paid for and how, or nothing>
+- **Content:** <what changes after launch, and who changes it>
+
+## Design
+<What they have, what they like, what exists of the brand. "Nothing yet" is an answer. Left out when nobody looks at it.>
+
 ## What exists
 - ...
 
@@ -84,7 +99,7 @@ _Confirmed by the owner: <date>_
 - <What the owner didn't know yet; the rounds come back to it.>
 
 ## Shape
-<Written in the next step (shape.md): what kind of thing it is, and why.>
+<Written in the next step (shape.md): what it is, what it starts from, and why.>
 ```
 
 Never put words in the owner's mouth: where the brief interprets, say so ("we understood…"). The confirmed brief is what round 1 builds on, so the rounds never ask again what it already answers.

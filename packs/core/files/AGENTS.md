@@ -39,7 +39,7 @@ Each step runs **in a new session** (or, under `/autopilot` and batch `/implemen
 | Agent | Command | Job | Never does |
 |-------|---------|-----|------------|
 | **A0 · Project Adopter** (Sveta) | `/adopt-project` | For a project that already exists: scans the code, writes PRD, Tech and DB as the project is today, reports the gaps against the rules, records how far you want to align; then hands over to A1 | Change application code, fix gaps itself, plan milestones |
-| **A1 · Project Planner** (Sveta) | `/plan-project` | Intake conversation → shape or template fit check → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
+| **A1 · Project Planner** (Sveta) | `/plan-project` | Intake conversation → what it is and which template it starts from, if any → two question rounds → one plan (foundation, PRD, Tech, DB, mode, milestones, prerequisites) → your approval → sets up the starter project and the project rules → collects every prerequisite with you → asks how to plan the tasks | Plan tasks, write application code |
 | **A2 · Milestone Planner** (Sveta) | `/plan-milestone M02` · `/plan-milestone all` | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, approves it with you | Write code, edit a locked milestone |
 | **B · Implementer** (Rade) | `/implement T014` · `/implement M02` | Builds one task (or every task of a milestone, in order, one subagent each), does its own setup, self-checks, writes the implementation report | Change scope, criteria or decisions |
 | **C · Verifiers** (Toma) | `/verify-task T014` · `/verify-objective M02/O01` · `/verify-milestone M02` | The session orchestrates; `task-verifier` (Verify: yes tasks, when built), `milestone-verifier` (the milestone check, covering every other task) and `objective-verifier` (only on request) judge with evidence. A check that passed isn't repeated | Edit code, criteria or decisions; repeat a check that already passed |
@@ -85,7 +85,7 @@ Rules that hold in **both** modes: prerequisites up front, the `parallel-runs` s
 
 ```
 /plan-project   1. intake: you describe the project, we talk it through → the brief, confirmed by you
-                2. shape (no template: what kind of thing to build) or template fit check
+                2. shape: what kind of thing it is, and what it starts from (★ one of our templates or none; you decide)
                 3. round 1 (~30 Q) · 4. round 2 (~15 Q): 4 options, one ★ each
                 5. one plan: foundation · PRD · Tech · DB · mode · all milestones · prerequisites
                 6. you: "approved" → commit "Plan approved"

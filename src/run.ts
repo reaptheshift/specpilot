@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { t } from "./i18n.js";
 
 const isWindows = process.platform === "win32";
 
@@ -56,12 +57,15 @@ export function run(cmd: string, args: string[], opts: RunOptions): Promise<stri
     child.stderr.on("data", (d) => (output += d));
     child.on("error", (err) => {
       transcript.push(output, String(err));
-      reject(new CommandError(`Could not start ${cmd}: ${err.message}`, output));
+      reject(new CommandError(t(`Could not start ${cmd}: ${err.message}`, `${cmd} ne može da se pokrene: ${err.message}`), output));
     });
     child.on("close", (code) => {
       transcript.push(output);
       if (code === 0) resolve(output);
-      else reject(new CommandError(`${cmd} ${args.slice(0, 2).join(" ")} exited with code ${code}`, output));
+      else {
+        const ran = `${cmd} ${args.slice(0, 2).join(" ")}`;
+        reject(new CommandError(t(`${ran} exited with code ${code}`, `${ran} je stao sa kodom ${code}`), output));
+      }
     });
   });
 }

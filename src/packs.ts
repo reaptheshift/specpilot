@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BRAND, LEGACY, PROJECT_DIR } from "./brand.js";
+import { t, type Language, type Named } from "./i18n.js";
 
 /** The packs folder ships next to dist/ in the npm package. */
 export const PACKS_DIR = fileURLToPath(new URL("../packs/", import.meta.url));
@@ -10,20 +11,16 @@ export const PACKAGE_ROOT = dirname(PACKS_DIR.replace(/[\\/]$/, ""));
 
 export type Status = "available" | "coming-soon";
 
-export interface Stack {
+export interface Stack extends Named {
   id: string;
-  label: string;
-  hint?: string;
   recommended?: boolean;
   status: Status;
 }
 
-export interface Pack {
+export interface Pack extends Named {
   id: string;
   /** "language": a language pack (lang-sr), added on top of the others; never in the menu. */
   kind?: "language";
-  label: string;
-  hint?: string;
   description?: string;
   status?: Status;
   stacks?: Stack[];
@@ -52,15 +49,18 @@ export function pinned(pack: Pack, name: string): string {
   return `${name}@${version}`;
 }
 
-export type Language = "en" | "sr";
-export const LANGUAGES: Language[] = ["en", "sr"];
-
 /** The packs a project is built from, in order: core, the template, the language. Later ones win. */
 export function projectPacks(template: string | null, language: Language | undefined): Pack[] {
   return [loadPack("core"), ...(template ? [loadPack(template)] : []), ...(language === "sr" ? [loadPack("lang-sr")] : [])];
 }
 
-export type Extension = { id: string; label: string; hint?: string };
+/** The package name for a folder ("Moj sajt č" → "moj-sajt-c"): npm takes only lowercase letters, digits, '-', '_' and '.'. */
+export function packageName(folder: string): string {
+  const plain = folder.replace(/đ/gi, "dj").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return plain.replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "") || "app";
+}
+
+export type Extension = Named & { id: string };
 
 /** The VS Code extensions a project gets: the template's first, then the general ones from core. */
 export function recommendedExtensions(core: Pack, template: Pack | null): Extension[] {
@@ -186,10 +186,12 @@ export interface Manifest {
   loxper: string;
   /** The template's pack (e.g. web-app), or null for a project without a template. */
   type: string | null;
-  /** The language the agents talk to the owner in: "en" (missing in older projects) or "sr". */
+  /** The language Loxper and the agents talk to the owner in: "en" (missing in older projects) or "sr". */
   language?: Language;
   /** How many agents /autopilot may run at once: set at setup, changed with `update --agents`. */
   agents?: number;
+  /** The owner let Loxper install VS Code extensions, so a template added while planning installs its own too. */
+  extensions?: boolean;
   stack: string | null;
   createdAt: string;
   updatedAt?: string;
@@ -223,7 +225,7 @@ export function findProject(target: string): FoundProject | null {
     if (!existsSync(file)) return null;
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<Manifest> & { specpilot?: string };
     const version = raw.loxper ?? raw.specpilot;
-    if (typeof version !== "string") throw new Error(`${rel} has no version ("loxper" or "specpilot"): it isn't a manifest ${BRAND} can read.`);
+    if (typeof version !== "string") throw new Error(t(`${rel} has no version ("loxper" or "specpilot"): it isn't a manifest ${BRAND} can read.`, `${rel} nema verziju ("loxper" ili "specpilot"): ${BRAND} ne može da pročita taj manifest.`));
     const { specpilot: _old, ...rest } = raw;
     return { ...(rest as Manifest), loxper: version, files: raw.files ?? {}, projectOwned: raw.projectOwned ?? [] };
   };

@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx, Step } from "../context.js";
+import { t } from "../i18n.js";
 import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR, pinned as pinnedIn } from "../packs.js";
 import { run } from "../run.js";
 import { PROJECT_DIR } from "../brand.js";
@@ -47,14 +48,16 @@ function moveAppInto(from: string, ctx: Ctx): void {
     } else if (!existsSync(to)) {
       renameSync(src, to);
     } else if (!KEEP_OURS.has(entry)) {
-      ctx.warnings.push(`The Next.js starter's ${entry} wasn't added: the project already has one.`);
+      ctx.warnings.push(t(`The Next.js starter's ${entry} wasn't added: the project already has one.`, `${entry} iz Next.js aplikacije nije dodat: projekat ga već ima.`));
     }
   }
 }
 
 export const scaffold: Step[] = [
   {
-    title: "Create the Next.js app",
+    get title() {
+      return t("Create the Next.js app", "Pravljenje Next.js aplikacije");
+    },
     required: true,
     async run(ctx) {
       // The project folder already holds the workflow, and create-next-app wants an empty one: build the app
@@ -94,28 +97,39 @@ export const scaffold: Step[] = [
     },
   },
   {
-    title: "Add shadcn/ui",
+    get title() {
+      return t("Add shadcn/ui", "Dodavanje biblioteke shadcn/ui");
+    },
     required: true,
     async run(ctx) {
       await run("pnpm", ["dlx", pinned(ctx, "shadcn"), "init", "--defaults", "--yes"], { cwd: ctx.target });
     },
   },
   {
-    title: "Add Supabase",
+    get title() {
+      return t("Add Supabase", "Dodavanje Supabase-a");
+    },
     required: true,
     async run(ctx) {
       await pnpm(ctx, "add", "--save-exact", pinned(ctx, "@supabase/supabase-js"), pinned(ctx, "@supabase/ssr"));
       try {
         await run("pnpm", ["dlx", pinned(ctx, "supabase"), "init"], { cwd: ctx.target });
-        return "client libraries + local supabase/ folder";
+        return t("client libraries + local supabase/ folder", "klijentske biblioteke + lokalni folder supabase/");
       } catch {
-        ctx.warnings.push("Supabase local setup (supabase/ folder) was skipped: run `pnpm dlx supabase init` later.");
-        return "client libraries";
+        ctx.warnings.push(
+          t(
+            "Supabase local setup (supabase/ folder) was skipped: run `pnpm dlx supabase init` later.",
+            "Lokalno podešavanje za Supabase (folder supabase/) je preskočeno: kasnije pokreni `pnpm dlx supabase init`.",
+          ),
+        );
+        return t("client libraries", "klijentske biblioteke");
       }
     },
   },
   {
-    title: "Add Prettier, ESLint boundaries and Zod",
+    get title() {
+      return t("Add Prettier, ESLint boundaries and Zod", "Dodavanje Prettier-a, ESLint granica i Zod-a");
+    },
     required: true,
     async run(ctx) {
       await pnpm(ctx, "add", "--save-exact", pinned(ctx, "zod"), pinned(ctx, "server-only"));
@@ -147,7 +161,9 @@ export const scaffold: Step[] = [
     },
   },
   {
-    title: "Set up the app structure (Supabase clients, env, logger, styles)",
+    get title() {
+      return t("Set up the app structure (Supabase clients, env, logger, styles)", "Postavljanje strukture aplikacije (Supabase klijenti, env, logger, stilovi)");
+    },
     required: true,
     async run(ctx) {
       // Starter code: Supabase clients and session proxy, Zod-checked env, the logger, the README.
@@ -176,7 +192,9 @@ export const scaffold: Step[] = [
 
 /** Fills docs/constitution/Tech.md with the versions this project actually has. */
 export const decideStack: Step = {
-  title: "Record the stack in Tech.md",
+  get title() {
+    return t("Record the stack in Tech.md", "Upisivanje stack-a u Tech.md");
+  },
   async run(ctx) {
     const versionOf = (pkg: string): string | undefined => {
       const file = join(ctx.target, "node_modules", pkg, "package.json");
@@ -213,12 +231,14 @@ export const decideStack: Step = {
  * when the owner provides one (prerequisites). Kept when the file already has a `next-devtools` server.
  */
 export const mcpServers: Step = {
-  title: "Connect the Next.js MCP",
+  get title() {
+    return t("Connect the Next.js MCP", "Povezivanje Next.js MCP-a");
+  },
   async run(ctx) {
     const file = join(ctx.target, ".mcp.json");
     const json = existsSync(file) ? readJson(file) : {};
     json.mcpServers ??= {};
-    if (json.mcpServers["next-devtools"]) return "already in .mcp.json";
+    if (json.mcpServers["next-devtools"]) return t("already in .mcp.json", "već je u .mcp.json");
     const args = ["dlx", pinned(ctx, "next-devtools-mcp")];
     // On Windows a .cmd shim like pnpm only starts through cmd.
     json.mcpServers["next-devtools"] = process.platform === "win32" ? { command: "cmd", args: ["/c", "pnpm", ...args] } : { command: "pnpm", args };

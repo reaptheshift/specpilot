@@ -13,7 +13,8 @@ Working notes (2026-12-21), for the next session. Not shipped (`notes/` isn't in
 ## Tomorrow (the owner's agenda)
 
 1. **Improve the overall look and feel of the scenery, and its logic.** Known rough edges: the robots are small and easy to miss (the dock is off-screen on arrival); speech bubbles can cover the lot above them; robots fade back to the dock instead of walking; numbers follow task order, so a robot's number can change mid-run; lots of empty space on the right and bottom of the map; the archive and the yards feel spread out; lots are plain rock slabs until built. Not tried in Firefox, Safari or on Windows.
-2. **Change how Loxper is started** (the init flow: `npx create-loxper`, its questions, the handoff to Claude Code). Nothing decided yet: ask the owner what should change before designing.
+2. ~~**Change how Loxper is started.**~~ Done 2026-12-22: no template question, `/plan-project` recommends the start (`CLAUDE.md` → Decisions).
+3. **The game:** a separate agent designs and builds it on the branch `game` (worktree `../specpilot-game`); its note is `notes/game.md` there.
 
 ## Open for the owner
 

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import pc from "picocolors";
 import { BRAND } from "./brand.js";
+import { t } from "./i18n.js";
 
 /** How many colors the terminal shows: 24-bit, 256, the basic 16, or none (piped, NO_COLOR). */
 const depth = !pc.isColorSupported
@@ -71,16 +72,22 @@ type AgentName = keyof typeof agentColor;
 const AGENTS: AgentName[] = ["implementer", "verifier", "orchestrator", "qa", "reworker"];
 /** The five robots of the Loxper factory, by the job they do. */
 export const CREW_NAMES: Record<AgentName, string> = { orchestrator: "Sveta", implementer: "Rade", verifier: "Toma", qa: "Vida", reworker: "Spasa" };
-/** Each robot's job in one word, 5 letters at most so it fits under the robot. */
-const CREW_JOBS: Record<AgentName, string> = { orchestrator: "plan", implementer: "build", verifier: "check", qa: "break", reworker: "fix" };
+/** Each robot's job in one word, as wide as the robot at most: 5 letters, and 7 under Sveta. */
+export const crewJobs = (): Record<AgentName, string> => ({
+  orchestrator: t("plan", "planira"),
+  implementer: t("build", "gradi"),
+  verifier: t("check", "gleda"),
+  qa: t("break", "lomi"),
+  reworker: t("fix", "krpi"),
+});
 const ANTENNA: Record<AgentName, string> = { orchestrator: "◦", implementer: "▄", verifier: "◉", qa: "●", reworker: "▄" };
-export const TALK: [AgentName, string][] = [
-  ["orchestrator", "Rade, T004 is yours."],
-  ["implementer", "On it. Board page."],
-  ["verifier", "Show me. AC1 to AC5."],
-  ["qa", "Ooh. What if it's 200 characters?"],
-  ["reworker", "Let's have a look. AC3, only AC3."],
-  ["orchestrator", "Mir. Everything landed."],
+const talk = (): [AgentName, string][] => [
+  ["orchestrator", t("Rade, T004 is yours.", "Rade, T004 je tvoj.")],
+  ["implementer", t("On it. Board page.", "Krećem. Stranica sa tablom.")],
+  ["verifier", t("Show me. AC1 to AC5.", "Pokaži. AC1 do AC5.")],
+  ["qa", t("Ooh. What if it's 200 characters?", "Uuu. A šta ako ima 200 slova?")],
+  ["reworker", t("Let's have a look. AC3, only AC3.", "Da pogledamo. AC3, samo AC3.")],
+  ["orchestrator", t("Mir. Everything landed.", "Mir. Sve je na svom mestu.")],
 ];
 
 /** One line of the crew. Sveta is 7 columns wide and the others 5, so with the gaps it's as wide as the title. */
@@ -88,14 +95,16 @@ function crewRow(cell: (agent: AgentName) => string): string {
   return "  " + AGENTS.map(cell).join("  ");
 }
 
-/** A word directly under its robot: 5 columns, centered under Sveta's 7. */
+/** A word directly under its robot: 5 columns, centered under Sveta's 7 (which a longer word fills). */
 function under(agent: AgentName, word: string, paint: (s: string) => string): string {
+  if (agent === "orchestrator" && word.length > 5) return paint(word.padEnd(7));
   const text = paint(word.padEnd(5));
   return agent === "orchestrator" ? ` ${text} ` : text;
 }
 
 function agentRows(frame: number, still: boolean): string[] {
-  const talker = TALK[Math.floor(frame / 3) % TALK.length][0];
+  const lines = talk();
+  const talker = lines[Math.floor(frame / 3) % lines.length][0];
   const draw = (agent: AgentName): string[] => {
     const paint = agentColor[agent];
     // The one talking lights its antenna; now and then someone blinks.
@@ -114,13 +123,15 @@ function agentRows(frame: number, still: boolean): string[] {
 }
 
 function talkLine(frame: number): string {
-  const [agent, line] = TALK[Math.floor(frame / 3) % TALK.length];
+  const lines = talk();
+  const [agent, line] = lines[Math.floor(frame / 3) % lines.length];
   return `  ${agentColor[agent](CREW_NAMES[agent])}${pc.dim(":")} ${cream(line)}`;
 }
 
 /** Each job directly under its robot's name. */
 function jobsLine(): string {
-  return crewRow((a) => under(a, CREW_JOBS[a], pc.dim));
+  const jobs = crewJobs();
+  return crewRow((a) => under(a, jobs[a], pc.dim));
 }
 
 /** Each name directly under its robot. */
@@ -170,9 +181,16 @@ export async function intro(version: string, subtitle: string, animate: boolean)
   restore();
 }
 
-/** The old one-box welcome, kept for callers that print a static header. */
-export function banner(version: string, subtitle: string): string {
-  return `${gold("✦")} ${pc.bold(`Welcome to ${BRAND}`)} ${pc.dim(`v${version}`)}  ${subtitle}`;
+/** One line of a summary: the label in its own column, then the value. */
+export function row(label: string, value: string, paint: (s: string) => string = pc.dim): string {
+  return paint(label) + " ".repeat(Math.max(1, 12 - label.length)) + value;
+}
+
+/** Commands to run later, under one title, in the color of the robot that does that work. */
+export interface CommandGroup {
+  title: string;
+  agent?: AgentName;
+  items: [string, string][];
 }
 
 export interface Handoff {
@@ -180,14 +198,14 @@ export interface Handoff {
   first?: [string, string][];
   /** What to paste into Claude Code. */
   prompt: string;
-  /** The `claude` command is on PATH; if not, say where to get it. */
-  hasClaude: boolean;
+  /** The `claude` command as this terminal starts it, or null when it isn't installed (then say where to get it). */
+  claude: string | null;
   /** One line on what the prompt starts. */
   promptHint: string;
   /** The folder to `cd` into for the terminal command, or null when it's the current one. */
   folder: string | null;
   /** More commands, by where they run. */
-  commands: { title: string; items: [string, string][] }[];
+  commands: CommandGroup[];
   guide: string;
 }
 
@@ -197,12 +215,12 @@ export interface Handoff {
  */
 export function printHandoff(h: Handoff): void {
   const out: string[] = [];
-  out.push(`  ${pc.bold("Next")}`);
+  out.push(`  ${pc.bold(t("Next", "Dalje"))}`);
   out.push("");
   const steps: string[] = [
     ...(h.first ?? []).map(([what, cmd]) => `${what}: ${sky(cmd)}`),
-    "Open the project in VS Code and start Claude Code there",
-    "Paste this prompt into Claude Code:",
+    t("Open the project in VS Code and start Claude Code there", "Otvori projekat u VS Code-u i tamo pokreni Claude Code"),
+    t("Paste this prompt into Claude Code:", "Nalepi ovaj prompt u Claude Code:"),
   ];
   steps.forEach((text, i) => out.push(`  ${violet(`${i + 1}.`)} ${text}`));
   out.push("");
@@ -210,31 +228,34 @@ export function printHandoff(h: Handoff): void {
   out.push("");
   out.push(`  ${pc.dim(h.promptHint)}`);
   out.push("");
-  out.push(`  Or start Claude Code with it from this terminal:`);
+  out.push(`  ${t("Or start Claude Code with it from this terminal:", "Ili pokreni Claude Code sa njim iz ovog terminala:")}`);
   out.push("");
-  const cd = h.folder ? `cd ${quotePath(h.folder)} && ` : "";
-  out.push(pc.bold(sky(`${cd}claude ${shellQuote(h.prompt)}`)));
-  if (!h.hasClaude) {
+  const start = `${h.claude ?? "claude"} ${shellQuote(h.prompt)}`;
+  const cd = h.folder ? `cd ${quotePath(h.folder)}` : null;
+  // Windows PowerShell has no `&&`: two lines there.
+  if (cd && process.platform === "win32") out.push(pc.bold(sky(cd)), pc.bold(sky(start)));
+  else out.push(pc.bold(sky(cd ? `${cd} && ${start}` : start)));
+  if (!h.claude) {
     out.push("");
-    out.push(`  ${pc.dim("The claude command isn't installed yet: get Claude Code at")} https://claude.com/claude-code`);
-    out.push(`  ${pc.dim("(the VS Code extension, Claude Code for VS Code, is enough to paste the prompt there).")}`);
+    out.push(`  ${pc.dim(t("The claude command isn't installed yet: get Claude Code at", "Komanda claude još nije instalirana: preuzmi Claude Code sa"))} https://claude.com/claude-code`);
+    out.push(`  ${pc.dim(t("(the VS Code extension, Claude Code for VS Code, is enough to paste the prompt there).", "(dovoljna je i VS Code ekstenzija Claude Code for VS Code: prompt nalepiš tamo)."))}`);
   }
   // One column for the descriptions; a group with a long command lines up on its own.
   const width = Math.max(...h.commands.flatMap((g) => g.items.map(([cmd]) => cmd.length)).filter((n) => n <= 30)) + 3;
   const groupWidth = (items: [string, string][]) => Math.max(width, ...items.map(([cmd]) => cmd.length + 3));
   out.push("");
-  out.push(`  ${pc.dim("What you can run later, in Claude Code:")}`);
+  out.push(`  ${pc.dim(t("What you can run later, in Claude Code:", "Šta kasnije možeš da pokreneš u Claude Code-u:"))}`);
   for (const group of h.commands) {
     out.push("");
-    const groupColor = { Plan: agentColor.orchestrator, Build: agentColor.implementer, Check: agentColor.verifier }[group.title] ?? cream;
+    const groupColor = group.agent ? agentColor[group.agent] : cream;
     out.push(`  ${pc.bold(groupColor(group.title))}`);
     const w = groupWidth(group.items);
     for (const [cmd, what] of group.items) out.push(`    ${sky(cmd.padEnd(w))}${pc.dim(what)}`);
   }
   out.push("");
-  out.push(`  ${pc.dim("How the workflow runs:")} ${h.guide}`);
+  out.push(`  ${pc.dim(t("How the workflow runs:", "Kako workflow radi:"))} ${h.guide}`);
   out.push("");
-  out.push(`  ${violet("✦")} ${pc.bold("Happy building!")}`);
+  out.push(`  ${violet("✦")} ${pc.bold(t("Happy building!", "Srećna gradnja!"))}`);
   out.push("");
   console.log(out.join("\n"));
 }

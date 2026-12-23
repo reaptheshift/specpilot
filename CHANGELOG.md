@@ -4,8 +4,19 @@ What changed in each version of `create-loxper` (called `create-specpilot` up to
 
 ## Unreleased
 
-**Specpilot is Loxper now, and the crew has names: Sveta, Rade, Toma, Vida and Spasa. Your plan becomes an 8-bit world you walk through. And there's a template for websites.**
+**Specpilot is Loxper now, and the crew has names: Sveta, Rade, Toma, Vida and Spasa. Your plan becomes an 8-bit world you walk through. There's a template for websites, and you no longer choose a template before anyone knows your project.**
 
+- **No template question at the start.** Setup asks for the language, the folder, the VS Code extensions and how many agents build at once, and you start planning. `/plan-project` talks your project through first, then says what it is and recommends a start: one of our templates or none, with the reasons. You decide. If you pick a template that doesn't fit, it asks once whether you're sure and says why, then does it your way.
+  - **Already know what you're building?** Choose **Advanced** on the last screen, or `--type website` / `--type web-app` as before.
+  - **`--yes` without `--type` now means no template** (it used to mean the web app template). Scripts that want it: add `--type web-app`.
+  - **Planning goes on in the same session** after the template is added, and the template brings its own VS Code extensions if you took ours at the start.
+- **Loxper speaks Serbian too.** Pick *Srpski* in the first question and everything after it is in Serbian: the questions, the summary, the steps, the errors and what to do next. Before, only the agents did. `update`, `remove` and `setup` use the project's language by themselves. Code, commits and docs stay in English.
+- **The first conversation covers more:** who signs in and what they may see, what people pay for, who changes the content after launch, and whether you have a design.
+- **Windows:**
+  - A one-line install for PowerShell that works with the settings Windows comes with and offers to install Node.js: `irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/install.ps1 | iex`.
+  - Commands Loxper prints work in PowerShell (`npx.cmd`, no `&&`).
+  - VS Code is found when `code` isn't on the PATH, and installing pnpm no longer needs an administrator.
+- **VS Code extensions are checked after installing,** tried again when one is missing, and the icon theme is switched on in every new project (before: only with the web app template).
 - **New: the website template** (`--type website`), for landing pages, company sites, portfolios and blogs. `/plan-project` recommends Astro or Next.js from what you tell it, and where to host it, with the cost. There's no starter app: the crew builds your pages from your design and your plan.
   - **Design first:** from Figma, HTML and CSS, or pictures, with the phone and tablet versions made when they're missing. No design works too: the crew makes one from your answers. A small design system comes before any page, and nothing is built outside it.
   - **Tested recipes** for the parts that are easy to get wrong: the header and phone menu, accordions, dialogs, animations, the contact form (saved first, then emailed).

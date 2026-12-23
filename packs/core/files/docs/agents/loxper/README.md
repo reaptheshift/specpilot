@@ -7,7 +7,7 @@ Discovery → project docs → milestones → tasks → implement → verify →
 This project was created with `npx create-loxper`. It has two parts:
 
 - **The spec-driven workflow** (the `core` pack): planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.
-- **A template**, when the project uses one. **Website** (Astro or Next.js, chosen while planning): rules and tested parts for the design system, navigation, forms, languages, SEO, AI agents, a client's admin, testing and launch; no starter app. **Web app** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
+- **A template**, when the project uses one: `/plan-project` recommends it once it knows your project, and you decide. **Website** (Astro or Next.js, chosen while planning): rules and tested parts for the design system, navigation, forms, languages, SEO, AI agents, a client's admin, testing and launch; no starter app. **Web app** (Next.js + Supabase): coding rules, project skills, the staged workflow for single features (`/plan-feature` → `/validate`), git and deploy agents, and `/setup-project` to refresh the stack.
 
 ## The crew
 
@@ -27,7 +27,7 @@ When several of one kind work at once they carry their bay's number: Rade 1, Rad
 
 **Added to an existing project?** Run `/adopt-project` first: it reads the code, whatever it's built with, writes the docs as the project is today, lists the gaps against the rules and lets you choose how far to align. Then `/plan-project <what you want to build next>`.
 
-**A new project:** open it in VS Code with Claude Code and run `/plan-project <your description>`. It talks the idea through with you, proposes what kind of thing to build (or, with a template, checks the idea fits it), asks two rounds of questions, and hands you one plan to approve: the foundation (what it's made of, where it runs, the code layout), PRD, Tech, DB, the milestones and the prerequisites. Read it in the **Plan overview** page (`node .claude/tooling/plan-view/server.mjs`). Once you approve, it sets up the starter project, collects every account and key with you, and asks whether to plan every milestone now or one at a time.
+**A new project:** open it in VS Code with Claude Code and run `/plan-project <your description>`. It talks the idea through with you, says what kind of thing it is and recommends what to start from (one of our templates or none, with the reasons; you decide), asks two rounds of questions, and hands you one plan to approve: the foundation (what it's made of, where it runs, the code layout), PRD, Tech, DB, the milestones and the prerequisites. Read it in the **Plan overview** page (`node .claude/tooling/plan-view/server.mjs`). Once you approve, it sets up the starter project, collects every account and key with you, and asks whether to plan every milestone now or one at a time.
 
 - **From the website template:** the plan recommends Astro or Next.js, the hosting, the database and whether there's an admin, from your answers. After you approve it, an empty project is prepared, and everything is built from the plan, starting with your design system. Work happens on the `staging` branch; `main` is the live site.
 - **From the web app template:** the stack is recorded as **Decided** in `docs/constitution/Tech.md` (Next.js, Supabase, shadcn/ui, Tailwind, Zod, pnpm), with its rules, skills and the Next.js MCP installed. The starter app (Supabase clients in `src/lib/supabase/`, session refresh in `src/proxy.ts`, Zod-checked env, the logger, Prettier, ESLint boundaries) is built after you approve the plan, in the layout it chose. Discovery covers the product, the surfaces, the data and outside services; M01 Foundation completes what's missing (local Supabase, UI check, deploy).
@@ -66,7 +66,7 @@ To take Loxper out again: `npx create-loxper@latest remove` deletes the workflow
 | Command | Agent | What it does |
 |---------|-------|--------------|
 | `/adopt-project` | A0 Project Adopter | For an app that already existed before Loxper: scans the code, writes PRD/Tech/DB as the project is today, reports the gaps against the rules, records how far to align. Never changes code. Resumable |
-| `/plan-project <description>` | A1 Project Planner | An intake conversation, the shape or template fit check, two question rounds (~30 + ~15, 4 options each, one ★ with its reason, answer with `1: a` or `accept`), then one plan for your approval: foundation, PRD/Tech/DB with web-verified versions, mode, milestones, prerequisites. Then it sets up the starter project and its rules, collects every prerequisite with you, and asks how to plan the tasks. Resumable |
+| `/plan-project <description>` | A1 Project Planner | An intake conversation, a proposal (what it is, and which template it starts from, if any), two question rounds (~30 + ~15, 4 options each, one ★ with its reason, answer with `1: a` or `accept`), then one plan for your approval: foundation, PRD/Tech/DB with web-verified versions, mode, milestones, prerequisites. Then it sets up the starter project and its rules, collects every prerequisite with you, and asks how to plan the tasks. Resumable |
 | `/plan-milestone M02` · `all` | A2 Milestone Planner | Plans one milestone (or every one, in order) into tasks (and objectives in full mode), asks the open questions, adds prerequisites with a step-by-step guide for each one that's yours, checks the permissions the build needs, approves on `approved`. It's the last time you're asked anything before the build |
 | `/implement T014` | B Implementer | Builds one task, self-checks, writes the report |
 | `/implement M02` | B, batch | Every task of the milestone in order, one fresh subagent each, no verification, no commits |
@@ -93,7 +93,7 @@ Node 20+, no install. Tasks are drawn in waves (what can run together), coloured
 
 ```
 you: description
-  └─ /plan-project ── intake ── shape / fit check ── round 1 ── round 2
+  └─ /plan-project ── intake ── what it is + template? ── round 1 ── round 2
        ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
        ── setup: starter project + project rules ── prepare: every key and account, checked
        ├─ one at a time: /plan-milestone M01 ── "approved" ── /autopilot M01 (builds, then runs the milestone check) ── /qa ── 🟢 Done ── M02 …

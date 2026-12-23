@@ -2,6 +2,10 @@
   "id": "website",
   "label": "Website",
   "hint": "landing pages, marketing and content sites, blogs, portfolios",
+  "sr": {
+    "label": "Veb sajt",
+    "hint": "landing stranice, sajtovi firmi, blogovi, portfolija"
+  },
   "status": "available",
   "starter": false,
   "stacks": [
@@ -9,6 +13,10 @@
       "id": "astro-or-nextjs",
       "label": "Astro or Next.js",
       "hint": "chosen with you while planning · TypeScript · Tailwind · no starter app",
+      "sr": {
+        "label": "Astro ili Next.js",
+        "hint": "biramo zajedno u planiranju · TypeScript · Tailwind · bez početne aplikacije"
+      },
       "recommended": true,
       "status": "available"
     }
@@ -44,27 +52,42 @@
     {
       "id": "astro-build.astro-vscode",
       "label": "Astro",
-      "hint": "syntax and type checks in .astro files"
+      "hint": "syntax and type checks in .astro files",
+      "sr": {
+        "hint": "boje i provera tipova u .astro fajlovima"
+      }
     },
     {
       "id": "esbenp.prettier-vscode",
       "label": "Prettier",
-      "hint": "format on save"
+      "hint": "format on save",
+      "sr": {
+        "hint": "sređuje kod kad sačuvaš fajl"
+      }
     },
     {
       "id": "bradlc.vscode-tailwindcss",
       "label": "Tailwind CSS IntelliSense",
-      "hint": "class autocomplete"
+      "hint": "class autocomplete",
+      "sr": {
+        "hint": "sam dopunjava klase"
+      }
     },
     {
       "id": "stivo.tailwind-fold",
       "label": "Tailwind Fold",
-      "hint": "fold long class strings"
+      "hint": "fold long class strings",
+      "sr": {
+        "hint": "skuplja duge redove klasa"
+      }
     },
     {
       "id": "formulahendry.auto-rename-tag",
       "label": "Auto Rename Tag",
-      "hint": "rename matching tags"
+      "hint": "rename matching tags",
+      "sr": {
+        "hint": "menja oba kraja taga"
+      }
     }
   ]
 }

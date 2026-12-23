@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 
 // No check for a newer version on npm: the run must not depend on it.
 process.env.LOXPER_SKIP_UPDATE_CHECK = "1";
+// Never the real VS Code.
+process.env.LOXPER_VSCODE = "none";
 const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const skip = !process.env.LOXPER_E2E && "set LOXPER_E2E=1 to run (pnpm test:e2e)";
 

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "./context.js";
+import { noun, t } from "./i18n.js";
 import { pinned } from "./packs.js";
 import { run } from "./run.js";
 
@@ -26,9 +27,14 @@ export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<st
   // Some versions of the skills CLI stage files in .agents/ before copying them into .claude/.
   rmSync(join(ctx.target, ".agents"), { recursive: true, force: true });
   if (failed.length) {
-    ctx.warnings.push(`Agent skills not installed: ${failed.join(", ")}. Ask Claude Code to install them later: the project-setup skill says how.`);
+    ctx.warnings.push(
+      t(
+        `Agent skills not installed: ${failed.join(", ")}. Ask Claude Code to install them later: the project-setup skill says how.`,
+        `Skill-ovi koji nisu instalirani: ${failed.join(", ")}. Kasnije reci Claude Code-u da ih instalira: skill project-setup kaže kako.`,
+      ),
+    );
   }
-  return `${count} skills`;
+  return t(`${count} skills`, `${count} ${noun(count, "skill", "skill-a", "skill-ova")}`);
 }
 
 /** Vendor skills whose pinned commit differs from the one in the project's skills-lock.json. */

@@ -39,4 +39,14 @@ The intake already covered the problem, the people, the business model and succe
 - **Who owns the accounts, and who pays for them?** we create them, the client pays · the client gives us access to theirs · the client creates them with our steps · mixed, per service
 - **Process weight?** light: plain tasks, verify only risky ones (★ websites, landing pages, CLIs, scripts, small tools) · full: objectives, every task verified (★ web apps, SaaS, mobile apps, stores with accounts or payments, anything with a real data model) · light now, full for later milestones with money or accounts · full everywhere
 
+## Design
+
+Only when people look at it, and never for a website: `products/marketing-site.md` has its own. The intake already asked whether a design exists; ask only what's still open.
+
+- **What do we design from?** a Figma file · HTML and CSS, or pictures · sites we like, no design · nothing yet: propose one
+- **What exists of the brand?** logo, colors and fonts · only a logo · only a name · all of it should change
+- **Does the design cover every screen and phones?** yes · the main screens only · desktop only · there's no design
+
+A design that exists is a prerequisite like a password: ask for the file itself. With none, the rules for a look that doesn't seem generated are in the `design-quality` skill (a template may bring its own).
+
 Every account, key, login and test resource the project needs is collected **before building starts**, like a client handing a project to an agency. Don't ask whether; ask only who owns and pays (above).

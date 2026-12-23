@@ -3,6 +3,7 @@
   "editor.formatOnSave": true,
   "editor.bracketPairColorization.enabled": true,
   "editor.guides.bracketPairs": "active",
+  "workbench.iconTheme": "material-icon-theme",
   "typescript.tsdk": "node_modules/typescript/lib",
   "files.associations": { "*.css": "tailwindcss" },
   "[astro]": { "editor.defaultFormatter": "astro-build.astro-vscode" }

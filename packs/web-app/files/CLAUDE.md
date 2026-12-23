@@ -59,7 +59,7 @@ Spec-driven workflow skills:
 
 | Skill                        | Use when                                                             |
 | ---------------------------- | -------------------------------------------------------------------- |
-| `discovery-questions`        | `/plan-project`: the intake, the fit check, the question rounds      |
+| `discovery-questions`        | `/plan-project`: the intake, the shape proposal, the question rounds |
 | `project-foundation`         | The foundation document, the starter app setup, the project's rules  |
 | `prerequisites`              | The pre-build checklist and the Prepare step                         |
 | `proof-ladder`               | How a change is proven: tests, automated proof, your check           |

@@ -24,7 +24,7 @@ Write it after the rounds, with every version, price and sign-up step checked on
 
 <What it is, for whom, where it runs, how it reaches people. 3–5 sentences, no jargon.>
 
-**Fit check:** <with a template: does everything fit, and what doesn't. Without one: the kind chosen in the shape step, and why.>
+**Fit check:** <what it starts from and why (`brief.md` § Shape). With a template: does everything fit, and how each part it doesn't have gets built.>
 
 ## Surfaces
 

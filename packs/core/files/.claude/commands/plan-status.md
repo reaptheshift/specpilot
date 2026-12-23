@@ -23,7 +23,7 @@ The project's journey, in order. The current stage is the first one that isn't d
 |-------|-----------|
 | 0. Adoption (an existing project) | `docs/discovery/adoption-gaps.md` exists, or the project was created new (no app code before Loxper) |
 | 1. Intake | `docs/discovery/brief.md` exists and is confirmed |
-| 2. Shape / fit check | `brief.md` has `## Shape` |
+| 2. Shape: what it is, what it starts from | `brief.md` has `## Shape` |
 | 3. Questions | `round-1.md` and `round-2.md` exist |
 | 4. Plan | `PLAN.md` is 🔵 Approved |
 | 5. Setup | `.claude/rules/project/structure.md` exists |

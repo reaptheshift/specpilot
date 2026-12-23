@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { LEGACY, MOVED_PATHS, PROJECT_DIR } from "./brand.js";
+import { t } from "./i18n.js";
 import {
   composeAgentsMd,
   frameworkBlocks,
@@ -213,7 +214,12 @@ export function migrateLegacy(target: string): void {
   if (existsSync(newDir)) {
     rmSync(join(newDir, "setup"), { recursive: true, force: true });
     if (readdirSync(newDir).filter((e) => e !== ".DS_Store").length > 0) {
-      throw new Error(`${PROJECT_DIR}/ already exists and isn't empty: move what's in it out of the way, then run update again.`);
+      throw new Error(
+        t(
+          `${PROJECT_DIR}/ already exists and isn't empty: move what's in it out of the way, then run update again.`,
+          `${PROJECT_DIR}/ već postoji i nije prazan: skloni ono što je u njemu, pa ponovo pokreni update.`,
+        ),
+      );
     }
     rmSync(newDir, { recursive: true, force: true });
   }

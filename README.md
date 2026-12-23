@@ -18,7 +18,7 @@
 
 ---
 
-One command sets up a project for the **Loxper workflow**: a crew of Claude Code agents that first understands your idea (a real conversation, then questions with a recommended answer), hands you **one plan** to approve, and only then builds. Start from a template (a **web app** on Next.js + Supabase, or a **website** in Astro or Next.js) or from none, for any language.
+One command sets up a project for the **Loxper workflow**: a crew of Claude Code agents that first understands your idea (a real conversation, then questions with a recommended answer), hands you **one plan** to approve, and only then builds. You don't choose a technology up front: once Sveta knows your project, he recommends one of our templates (a **web app** on Next.js + Supabase, or a **website** in Astro or Next.js) or none, for any language, and you decide.
 
 ```
 talk it through → one plan, approved → setup → every key and account → tasks → build → check → try to break it → your tour
@@ -95,20 +95,29 @@ pnpm create loxper
 ```
 
 <p align="center">
-  <img src="assets/demo.svg" alt="create-loxper asks what you're building, sets up a Next.js + Supabase app with the Loxper workflow, runs the checks and shows the prompt to paste into Claude Code" width="100%">
+  <img src="assets/demo.svg" alt="create-loxper asks for the language, the folder and the VS Code extensions, adds the Loxper workflow and shows the prompt to paste into Claude Code" width="100%">
 </p>
+
+**On Windows,** paste this into PowerShell instead. It works with the settings Windows comes with, and offers to install Node.js if you don't have it:
+
+```powershell
+irm https://raw.githubusercontent.com/reaptheshift/specpilot/main/install.ps1 | iex
+```
+
+If you have Node.js and PowerShell says that *running scripts is disabled on this system*, write `npx.cmd` instead of `npx` and any command here works: `npx.cmd create-loxper@latest`.
 
 It asks, in this order:
 
-1. **The language the agents talk to you in:** English, or Serbian (*srpski*: Latin script, ekavian, plain language; code and docs stay in English).
+1. **Your language:** English or Serbian (*srpski*: Latin script, ekavian, plain language). Loxper switches to it right away, and so do the agents. Code and docs stay in English.
 2. **Where the project goes:** a new folder's name, or leave it empty to use the folder you're in. An empty folder becomes a new project; a folder with files is an existing project ([below](#already-have-a-project)).
-3. **Whether to start from a template** ([below](#with-or-without-a-template)), then the VS Code extensions.
+3. **The VS Code extensions** it installs for you.
+4. **How many agents** may build at the same time.
 
-It takes about a minute.
+It doesn't ask what you're building or with what: that's the conversation that comes next. If you already know, choose **Advanced** on the last screen, or name the template: `npx create-loxper@latest my-site --type website`.
 
-Loxper only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Sveta asks you about the project and talks it through with you, then asks two rounds of questions about what's still open: the product, its surfaces, the data, and outside services such as email, payments and webhooks. You approve one plan, and then it sets up the project (with the web app template, a starter app) and collects every key and account with you. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
+Loxper only sets the project up; it never starts anything by itself. At the end it shows what to do next: open the project in VS Code, start Claude Code, and paste the prompt it prints (`/plan-project`, on a line of its own so it's easy to select), or start Claude Code with it from the terminal (`cd my-app && claude "/plan-project"`). Sveta asks you about the project and talks it through with you: the problem, the people, whether anyone signs in or pays, who changes the content, whether you have a design. Then he recommends what to start from, and asks two rounds of questions about what's still open: the product, its surfaces, the data, and outside services such as email, payments and webhooks. You approve one plan, and then it sets up the project (with the web app template, a starter app) and collects every key and account with you. It also lists, with a line each, the commands that come after: to plan (`/plan-milestone`, `/plan-status`), to build (`/autopilot` for a whole milestone, `/implement` for one task) and to check (`/verify-milestone`, `/qa`).
 
-**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (`corepack enable pnpm`, for the template), git (if it's missing, Loxper offers to install it: winget on Windows, Homebrew on a Mac), [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Loxper is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
+**You need:** Node.js 20.12+, [pnpm](https://pnpm.io/installation) (only for a template; `npm install -g pnpm`), git (if it's missing, Loxper offers to install it: winget on Windows, Homebrew on a Mac), [VS Code](https://code.visualstudio.com) and [Claude Code](https://claude.com/claude-code). Loxper is made for working in VS Code with Claude Code: it installs the recommended VS Code extensions for you.
 
 ### With or without a template
 
@@ -120,7 +129,7 @@ Loxper only sets the project up; it never starts anything by itself. At the end 
 
 Either way you get the same spec-driven workflow: milestones, objectives and tasks, built by the crew and checked by an independent verifier.
 
-Not sure which one? Start with either: `/plan-project` tells you when the other fits your idea better, and switches the template before anything is built.
+**Sveta recommends, you decide.** After the first conversation he says what your project is and which of the three he'd start from, with the reasons. Take it, choose another template, or go without one. If you choose a template that doesn't fit, he asks once whether you're sure and says why ("you said people sign in, and the website template has no parts for that"), then does it your way. The template can be changed until the app is built.
 
 ### The website template
 
@@ -152,10 +161,10 @@ ask me each question it lists, then run the command it gives with my answers.
 The agent gets the same questions as JSON, asks you each one, and runs the installer without prompts:
 
 ```sh
-npx create-loxper@latest my-app --type web-app --stack nextjs-supabase --extensions all --yes
-npx create-loxper@latest my-site --type website --extensions all --yes     # a website
-npx create-loxper@latest . --language sr --no-template --yes             # in this folder, agents talk in Serbian
-npx create-loxper@latest my-tool --no-template --extensions all --yes    # without a template
+npx create-loxper@latest my-project --extensions all --yes
+npx create-loxper@latest . --language sr --yes            # in this folder, everything in Serbian
+npx create-loxper@latest my-site --type website --yes     # advanced: start from the website template
+npx create-loxper@latest my-app --type web-app --yes      # advanced: start from the web app template
 ```
 
 All options: `npx create-loxper@latest --help`.
@@ -222,7 +231,7 @@ With the Next.js + Supabase template: the workflow, the rules and skills, and th
 ## What happens next
 
 ```
-/plan-project <your idea> ── intake ── fit check ── round 1 ── round 2
+/plan-project <your idea> ── intake ── template? ── round 1 ── round 2
    ── one plan: foundation · PRD · Tech · DB · milestones · prerequisites ── "approved"
    ── setup: the project, its rules and checks ── prepare: every key and account, checked
      ├─ one at a time: /plan-milestone M01 ── /autopilot M01 ── /verify-milestone ── /qa ── 🟢 ── M02 …

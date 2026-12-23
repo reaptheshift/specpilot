@@ -17,6 +17,8 @@ const VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).ver
 const ENV = {
   ...process.env,
   LOXPER_SKIP_UPDATE_CHECK: "1",
+  // Never the real VS Code.
+  LOXPER_VSCODE: "none",
   GIT_AUTHOR_NAME: "Loxper test",
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Loxper test",
@@ -155,7 +157,7 @@ test("setup and update --no-template name the old version's command, and create 
   const dir = legacyProject();
   const setup = cli(["setup", "--yes"], dir);
   assert.equal(setup.status, 1);
-  assert.match(out(setup), /npx --yes create-specpilot@0\.5\.0 setup --yes/);
+  assert.match(out(setup), /npx(\.cmd)? --yes create-specpilot@0\.5\.0 setup --yes/);
   const drop = cli(["update", "--no-template", "--yes"], dir);
   assert.equal(drop.status, 1);
   assert.match(out(drop), /create-specpilot@0\.5\.0 update --no-template/);

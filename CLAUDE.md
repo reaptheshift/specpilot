@@ -51,17 +51,21 @@ src/                        the CLI (TypeScript → dist/, which is generated an
   stacks/nextjs-supabase.ts the setup steps for this stack (the app is built in .loxper/setup/<name>
                             and moved up), Tech.md filling, vendor skills, the Next.js MCP in .mcp.json
   vendor-skills.ts          installs a template's vendor skills at their pinned commits
+  editors.ts                finds VS Code, installs the extensions, checks they're there and retries
   steps.ts                  shared steps: workflow copy, checks, manifest, commit, extensions
   packs.ts                  pack loading, file maps, hashing, manifest
   update.ts                 the update plan and how it's applied; moving a Specpilot project to .loxper/
   remove.ts                 remove: deletes only installed files nobody changed, keeps Next.js's AGENTS.md block
   version.ts                the newest version on npm (1.5 s, never blocks; off in CI and with
                             LOXPER_SKIP_UPDATE_CHECK; the old SPECPILOT_ name works too), version comparison
-  questions.ts              the questions, also as JSON for agents (--questions)
+  i18n.ts                   the CLI's two languages: t(en, sr), Serbian plurals, setLanguage
+  prompts.ts                select, multiselect and confirm, with the prompt library's own hints in Serbian too
+  questions.ts              the questions, also as JSON for agents (--questions); the template under `advanced`
+install.ps1                 the one-line install for Windows PowerShell (not on npm; ASCII only)
 scripts/refresh-pins.mjs    the weekly version refresh (.github/workflows/refresh-pins.yml); not shipped
 forwarder/                  the last create-specpilot (its own package.json, not shipped with create-loxper): runs
                             create-loxper with the same arguments
-test/                       cli, update, migrate (Specpilot projects) and forwarder tests (fast); e2e: a
+test/                       cli, update, language, migrate (Specpilot projects) and forwarder tests (fast); e2e: a
                             template project and an existing Next.js app (LOXPER_E2E=1); website-recipes: takes the
                             code out of the website skills and builds a real Astro and Next.js site from it
                             (LOXPER_E2E=1; its browser part on GitHub or with LOXPER_E2E_BROWSER=1). fixtures/ are the
@@ -91,22 +95,24 @@ Files removed from a pack are deleted by `update` in projects that never edited 
 
 ## Decisions already made (don't reopen without the owner)
 
+- **Nobody chooses a template up front** (the owner, 2026-12-22). The CLI doesn't ask: new and existing projects start without one, also with `--yes`. `/plan-project` recommends a start after the intake (a template or none, always all three shown), and the owner decides; a template that doesn't fit is questioned once, with concrete reasons, then respected and its missing parts planned (`discovery-questions` → `references/shape.md`). For people who already know: **Advanced** on the CLI's last screen, or `--type`. The intake therefore always covers accounts, money, content and design.
 - **Template or no template.** The core works for any language or framework on its own; a template (a pack) adds one kind of project's rules, skills and checks, and a starter app when it has one. Two templates for now: web app (Next.js + Supabase) and website (Astro or Next.js); mobile app is listed as coming soon. Core files must not assume a technology: they read `docs/constitution/Tech.md` (the contract: commands, checks, structure, how changes are proven). Work in progress: `notes/no-template-projects.md` (step 3 brief) and `notes/design.md` (design in the workflow, to discuss).
 - **The CLI detects nothing about technology.** It checks only what holds for every project: empty folder, Loxper (or Specpilot) already there, git state. The one exception: adding the Next.js template to a project without `next` in `package.json` is refused. `/adopt-project` learns the stack from the code.
-- **Decide, then build.** `/plan-project` runs intake → shape or template fit check → two rounds → **one plan, one approval** → setup → prepare (every prerequisite of every milestone before any building) → the owner chooses milestone by milestone or `/plan-milestone all` + `/autopilot all`. A ★ always names its reason; the layout (one app with areas, several apps) is recommended from the answers, never from habit.
+- **Decide, then build.** `/plan-project` runs intake → shape (what it is, what it starts from) → two rounds → **one plan, one approval** → setup → prepare (every prerequisite of every milestone before any building) → the owner chooses milestone by milestone or `/plan-milestone all` + `/autopilot all`. A ★ always names its reason; the layout (one app with areas, several apps) is recommended from the answers, never from habit.
 - **Ask while planning, never while building.** Everything a run needs from the owner (decisions, approvals, prerequisites, permissions) is settled in planning or in `/autopilot`'s one message before the first task; once tasks start, nothing asks. Setup steps that are the owner's come with a step-by-step guide (`docs/plan/guides/`) that explains what and why. Fewer questions never comes at the cost of the checks, verifiers or proof.
 - **With a template, the starter app is built after the plan is approved** (`create-loxper setup`, run by `/plan-project`), never at create: nothing exists before the decisions. The project's own rules go in `.claude/rules/project/` (written by planning, never touched by `update`) and win over core and template rules. Template rules use layout-neutral path patterns (`**/src/…`).
 - **The web-app stack is fixed and recorded as Decided** in `Tech.md` at create: Next.js (App Router, `src/`), Supabase, shadcn/ui, Tailwind, Zod, pnpm. Discovery covers the product, data and outside services, never the stack (without a template, discovery covers the stack too). Hosting is *Proposed* (Vercel), confirmed in discovery.
 - **The website template has no starter app** (the owner's decision, don't add one). Setup makes an empty project after approval; pages and components are built by tasks, design system first. `/plan-project` recommends Astro or Next.js. Work happens on `staging`, `main` is live and only the owner merges into it. Every form is saved, then emailed. A client's site gets an admin (Payload, its own small Next.js app); Loxper never builds a CMS inside a client's project. Background: `notes/website-template.md`, `notes/website-admin.md`.
 - **The template can change until the app exists:** `update --type <id>` or `--no-template`, refused once there's a `package.json`.
 - **Exact versions**, refreshed deliberately (see below), never `@latest` at setup time. A website's versions are looked up on npm at setup, pinned exactly and recorded in its Tech.md.
-- **VS Code only**: recommended extensions installed by default; no other editors.
+- **VS Code only**: recommended extensions installed by default; no other editors. Core's general ones at create, a template's own when it's added (`extensions` in the manifest remembers the owner's yes).
+- **Windows is a first-class target.** PowerShell refuses script files by default, so printed commands use `npx.cmd` there (`NPX`/`RUN` in `src/brand.ts`) and never `&&`. `install.ps1` is served from `main` on GitHub: a change to it is live on push, without a release. Renaming the GitHub repository changes its address: update it in `install.ps1`, the README and the CHANGELOG.
 - **Supabase clients live in `src/lib/supabase/`** (the `server` rule). Global styles in `src/styles/`. `pnpm dev` fails fast with the missing env names until `.env.local` exists (the `env-vars` rule).
 - **No `src/features/` folders at setup**: the rules say feature names are never invented.
 - **No automatic npm publishing from GitHub** for now. The owner publishes by hand.
 - **The name is Loxper** (chosen 2026-12-15; Specpilot until 0.5.0; don't reopen it). The tagline is **spec-driven agentic development**.
 - **The crew:** the five agents are robots with names and voices: Sveta (orchestrator: every main-session command), Rade (implementer), Toma (verifiers), Vida (QA agent), Spasa (reworker). Their voices are defined once in `packs/core/files/.claude/skills/crew/SKILL.md`; each agent file has a short version and a `says:` line in its return block. The voice never goes into a file, a brief or a fact: the job decides, the voice only sounds.
-- **Languages:** the agents talk to the owner in English or Serbian (the `lang-sr` pack). Code, commits and `docs/` stay in English. The CLI's own text is English only for now; translating it is a separate piece of work.
+- **Languages:** the agents talk to the owner in English or Serbian (the `lang-sr` pack). Code, commits and `docs/` stay in English. The CLI speaks the same language, and switches the moment it's chosen (the owner, 2026-12-22): the language is the first question, before the git check, and `update`, `remove` and `setup` use the one in the project's manifest. Every text the CLI shows goes through `t(en, sr)` in `src/i18n.ts`, both languages side by side; a pack's labels and hints have theirs under `sr` in `pack.json`. In Serbian: *ti*, no form that tells the owner's gender, step titles as nouns ("Dodavanje …"). English on purpose: `--help`, `--questions` (agents read it), commit messages, file names. `test/language.test.mjs` fails on a text that skips `t()`.
 
 ## Existing projects
 

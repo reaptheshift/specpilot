@@ -6,8 +6,10 @@ export const BRAND = "Loxper";
 export const PACKAGE = "create-loxper";
 /** The folder in every project that holds the manifest and the files waiting to be merged. */
 export const PROJECT_DIR = ".loxper";
+/** On Windows, PowerShell refuses plain `npx` (a script, npx.ps1) until scripts are allowed. `npx.cmd` runs in every terminal. */
+export const NPX = process.platform === "win32" ? "npx.cmd" : "npx";
 /** The run command people and agents type. */
-export const RUN = `npx ${PACKAGE}@latest`;
+export const RUN = `${NPX} ${PACKAGE}@latest`;
 
 export const LEGACY = {
   brand: "Specpilot",

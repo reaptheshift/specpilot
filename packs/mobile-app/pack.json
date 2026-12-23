@@ -2,6 +2,10 @@
   "id": "mobile-app",
   "label": "Mobile app",
   "hint": "iOS and Android",
+  "sr": {
+    "label": "Mobilna aplikacija",
+    "hint": "iOS i Android"
+  },
   "status": "coming-soon",
   "stacks": []
 }

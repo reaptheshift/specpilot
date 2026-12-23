@@ -10,6 +10,8 @@ const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const GIT_ENV = {
   ...process.env,
   LOXPER_SKIP_UPDATE_CHECK: "1",
+  // Never the real VS Code: a test that needs one names a fake.
+  LOXPER_VSCODE: "none",
   GIT_AUTHOR_NAME: "Loxper test",
   GIT_AUTHOR_EMAIL: "test@example.com",
   GIT_COMMITTER_NAME: "Loxper test",
@@ -38,21 +40,20 @@ test("--help and --version", () => {
   assert.match(cli(["--version"]).stdout, /^\d+\.\d+\.\d+/);
 });
 
-test("--questions asks the language and the folder first, then the template: web app and website are available, mobile app is not", () => {
+test("--questions: language, folder, extensions, agents; the template is an advanced choice, never a question", () => {
   const res = cli(["--questions"]);
   assert.equal(res.status, 0);
   const q = JSON.parse(res.stdout);
-  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "template", "type", "stack", "extensions", "agents"]);
-  assert.deepEqual(byIdOf(q).language.options.map((o) => o.value), ["en", "sr"]);
-  const byId = Object.fromEntries(q.questions.map((x) => [x.id, x]));
-  assert.deepEqual(byId.template.options.map((o) => o.value), ["template", "none"]);
+  assert.deepEqual(q.questions.map((x) => x.id), ["language", "directory", "extensions", "agents"]);
+  const byId = byIdOf(q);
+  assert.deepEqual(byId.language.options.map((o) => o.value), ["en", "sr"]);
+  assert.ok(byId.extensions.options.length > 0);
   assert.deepEqual(
-    byId.type.options.map((o) => [o.value, o.disabled]),
+    q.advanced.options.map((o) => [o.value, o.disabled]),
     [["web-app", false], ["website", false], ["mobile-app", true]],
   );
-  assert.deepEqual(byId.stack.options.map((o) => o.value), ["nextjs-supabase", "astro-or-nextjs"]);
-  assert.ok(byId.extensions.options.length > 0);
-  assert.ok(q.existingProject.some((s) => /--no-template/.test(s)));
+  assert.ok(q.instructions.some((s) => /Don't ask about a template/.test(s)));
+  assert.ok(q.existingProject.some((s) => /Don't ask about a template/.test(s)));
 });
 
 test("refuses what it can't build, before touching anything", () => {
@@ -64,7 +65,6 @@ test("refuses what it can't build, before touching anything", () => {
     [["app", "--no-template", "--type", "web-app", "--yes"], /not both/],
     [["app", "--language", "fr", "--yes"], /Unknown language/],
     [["--yes"], /first argument/],
-    [["My App", "--yes"], /lowercase/],
   ];
   for (const [args, message] of cases) {
     const res = cli(args, dir);
@@ -74,12 +74,12 @@ test("refuses what it can't build, before touching anything", () => {
   assert.equal(existsSync(join(dir, "app")), false);
 });
 
-test("a new project without a template: the core workflow, a first commit, nothing else", () => {
+test("a new project starts without a template: the core workflow, a first commit, nothing else", () => {
   const dir = scratch();
-  const res = cli(["my-tool", "--no-template", "--extensions", "none", "--yes"], dir);
+  const res = cli(["my-tool", "--extensions", "none", "--yes"], dir);
   assert.equal(res.status, 0, out(res));
   const project = join(dir, "my-tool");
-  for (const rel of ["AGENTS.md", "CLAUDE.md", ".claude/commands/plan-project.md", "docs/constitution/Tech.md", ".vscode/extensions.json"]) {
+  for (const rel of ["AGENTS.md", "CLAUDE.md", ".claude/commands/plan-project.md", "docs/constitution/Tech.md", ".vscode/extensions.json", ".vscode/settings.json"]) {
     assert.ok(existsSync(join(project, rel)), rel);
   }
   // The general rules and the proof ladder, but no app, no stack and no template rules.
@@ -93,6 +93,7 @@ test("a new project without a template: the core workflow, a first commit, nothi
   const manifest = JSON.parse(readFileSync(join(project, ".loxper/manifest.json"), "utf8"));
   assert.equal(manifest.type, null);
   assert.equal(manifest.stack, null);
+  assert.equal(manifest.extensions, false, "the owner said no to extensions");
   assert.equal(git(project, "rev-list", "--count", "HEAD").stdout.trim(), "1");
   assert.equal(git(project, "status", "--porcelain").stdout.trim(), "");
 
@@ -153,7 +154,7 @@ test("builds in the current folder when it's empty, and Serbian adds the languag
 
   const update = cli(["update", "--yes"], dir);
   assert.equal(update.status, 0, out(update));
-  assert.match(out(update), /Already up to date/);
+  assert.match(out(update), /Sve je već aktuelno/);
 
   const english = scratch();
   assert.equal(cli([".", "--no-template", "--extensions", "none", "--yes"], english).status, 0);
@@ -224,11 +225,50 @@ test("setup builds a template's starter app only where it belongs: refuses no pr
   assert.match(out(built), /already set up/);
 });
 
+/** Puts a command on PATH, on every system: a Node script behind a shell script and a .cmd. */
+function fakeCommand(bin, name, source) {
+  const script = join(bin, `fake-${name}.mjs`);
+  writeFileSync(script, source);
+  writeFileSync(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+  chmodSync(join(bin, name), 0o755);
+  writeFileSync(join(bin, `${name}.cmd`), `@"${process.execPath}" "${script}" %*\r\n`);
+  return join(bin, process.platform === "win32" ? `${name}.cmd` : name);
+}
+
+/**
+ * A VS Code that keeps its extensions in installed.txt. `slow.one` fails the first time it's asked for (a dropped
+ * download) and `never.there` always, both without stopping the others, as the real one behaves.
+ */
+function fakeCode(bin) {
+  return fakeCommand(
+    bin,
+    "code",
+    `import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (f) => (existsSync(join(here, f)) ? readFileSync(join(here, f), "utf8").split("\\n").filter(Boolean) : []);
+const args = process.argv.slice(2);
+if (args.includes("--list-extensions")) { console.log(read("installed.txt").join("\\n")); process.exit(0); }
+const ids = args.filter((a, i) => args[i - 1] === "--install-extension");
+appendFileSync(join(here, "calls.txt"), ids.join(" ") + "\\n");
+let failed = false;
+for (const id of ids) {
+  if (id === "never.there" || (id === "slow.one" && !read("tried.txt").includes(id))) { appendFileSync(join(here, "tried.txt"), id + "\\n"); failed = true; }
+  else appendFileSync(join(here, "installed.txt"), id.toLowerCase() + "\\n");
+}
+process.exit(failed ? 1 : 0);
+`,
+  );
+}
+
+const lines = (file) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : []);
+
 /** A `pnpm` that installs vendor skills without the network: an empty skill and its line in skills-lock.json. */
-function withFakePnpm() {
-  const bin = scratch();
-  writeFileSync(
-    join(bin, "fake.mjs"),
+function withFakePnpm(bin = scratch(), more = {}) {
+  fakeCommand(
+    bin,
+    "pnpm",
     `import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
 const at = args.indexOf("add");
@@ -244,11 +284,8 @@ args.forEach((a, i) => {
 writeFileSync("skills-lock.json", JSON.stringify(lock));
 `,
   );
-  writeFileSync(join(bin, "pnpm"), `#!/bin/sh\nexec "${process.execPath}" "${join(bin, "fake.mjs")}" "$@"\n`);
-  chmodSync(join(bin, "pnpm"), 0o755);
-  writeFileSync(join(bin, "pnpm.cmd"), `@"${process.execPath}" "${join(bin, "fake.mjs")}" %*\r\n`);
   const path = bin + delimiter + (process.env.PATH ?? process.env.Path);
-  const env = { ...GIT_ENV, PATH: path, ...(process.platform === "win32" ? { Path: path } : {}) };
+  const env = { ...GIT_ENV, ...more, PATH: path, ...(process.platform === "win32" ? { Path: path } : {}) };
   return (args, cwd) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", env });
 }
 
@@ -297,6 +334,76 @@ test("the website template: rules and skills, no app and no starter, and it chan
   const late = run(["update", "--type", "website", "--yes"], dir);
   assert.equal(late.status, 1);
   assert.match(out(late), /package\.json exists/);
+});
+
+test("VS Code extensions: all in one call, checked against VS Code's own list, and a missing one is tried again", async () => {
+  const { installExtensions, vscodeLocations } = await import("../dist/editors.js");
+  const bin = scratch();
+  const code = fakeCode(bin);
+  assert.deepEqual(await installExtensions(code, ["PKief.material-icon-theme", "slow.one", "never.there"], bin), ["never.there"]);
+  assert.deepEqual(lines(join(bin, "calls.txt")), ["PKief.material-icon-theme slow.one never.there", "slow.one", "never.there"]);
+  assert.deepEqual(await installExtensions(join(bin, "no-such-code"), ["a.b"], bin), ["a.b"], "a VS Code that doesn't start is a failure, not a success");
+
+  const windows = vscodeLocations("win32", { LOCALAPPDATA: "C:\\Users\\Ana\\AppData\\Local", ProgramFiles: "C:\\Program Files" });
+  assert.deepEqual(windows, [
+    "C:\\Users\\Ana\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code.cmd",
+    "C:\\Program Files\\Microsoft VS Code\\bin\\code.cmd",
+  ]);
+});
+
+test("a template added while planning brings its own extensions, only when the owner took Loxper's at the start", () => {
+  for (const [answer, installs] of [["all", true], ["none", false]]) {
+    const bin = scratch();
+    const run = withFakePnpm(bin, { LOXPER_VSCODE: fakeCode(bin) });
+    const dir = join(scratch(), "my-site");
+    const made = run([dir, "--extensions", answer, "--yes"], tmpdir());
+    assert.equal(made.status, 0, out(made));
+    const manifest = () => JSON.parse(readFileSync(join(dir, ".loxper/manifest.json"), "utf8"));
+    assert.equal(manifest().type, null);
+    assert.equal(manifest().extensions, installs);
+    const general = lines(join(bin, "installed.txt"));
+    assert.equal(general.includes("pkief.material-icon-theme"), installs);
+    assert.ok(!general.includes("astro-build.astro-vscode"));
+
+    const added = run(["update", "--type", "website", "--yes"], dir);
+    assert.equal(added.status, 0, out(added));
+    assert.equal(manifest().type, "website");
+    assert.equal(manifest().extensions, installs);
+    assert.equal(lines(join(bin, "installed.txt")).includes("astro-build.astro-vscode"), installs);
+    assert.ok(existsSync(join(dir, ".claude/skills/website-planning/SKILL.md")));
+    assert.match(readFileSync(join(dir, "docs/constitution/Tech.md"), "utf8"), /Astro or Next\.js/);
+  }
+});
+
+test("any folder name works: the package name is made from it", async () => {
+  const { packageName } = await import("../dist/packs.js");
+  for (const [folder, name] of [["my-app", "my-app"], ["My App", "my-app"], ["Moj sajt Đorđe Čačak", "moj-sajt-djordje-cacak"], [".site_2.0-", "site_2.0"], ["Пројекат", "app"]]) {
+    assert.equal(packageName(folder), name, folder);
+  }
+  const dir = scratch();
+  const res = cli(["My App", "--extensions", "none", "--yes"], dir);
+  assert.equal(res.status, 0, out(res));
+  assert.ok(existsSync(join(dir, "My App/.loxper/manifest.json")));
+});
+
+test("every way a project starts switches the icon theme on, and planning knows every template there is", () => {
+  const packs = fileURLToPath(new URL("../packs/", import.meta.url));
+  for (const pack of ["core", "web-app", "website"]) {
+    assert.equal(JSON.parse(readFileSync(join(packs, pack, "files/.vscode/settings.json"), "utf8"))["workbench.iconTheme"], "material-icon-theme", pack);
+  }
+  const shape = readFileSync(join(packs, "core/files/.claude/skills/discovery-questions/references/shape.md"), "utf8");
+  for (const { value, disabled } of JSON.parse(cli(["--questions"]).stdout).advanced.options) {
+    if (!disabled) assert.match(shape, new RegExp(`update --type ${value} --yes`), `shape.md can't add ${value}`);
+  }
+});
+
+test("Windows: install.ps1 works where PowerShell refuses script files", { skip: process.platform !== "win32" && "Windows only" }, () => {
+  const file = fileURLToPath(new URL("../install.ps1", import.meta.url));
+  const powershell = (command) =>
+    spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Restricted", "-Command", command], { encoding: "utf8", env: { ...GIT_ENV, LOXPER_PACKAGE: "create-specpilot@0.5.0" } });
+  // An older package that is on npm: this proves the way in, not what's in the box.
+  const res = powershell(`& ([scriptblock]::Create((Get-Content -Raw '${file}'))) --version`);
+  assert.match(res.stdout, /0\.5\.0/, out(res));
 });
 
 test("the website template's texts: short rules, skills with a description, and every file they point to exists", () => {
