@@ -1,0 +1,121 @@
+# Copy to .github/workflows/site.yml and replace example.com and the database ids.
+#
+# Every pull request: checks and end-to-end tests on a local build.
+# Push to staging:    the same, then deploys that exact build to staging.<domain> and tests it there.
+# Push to main:       the same for production, where only read-only tests (@smoke) run.
+#
+# Two GitHub environments, `staging` and `production`, each with:
+#   secret    CLOUDFLARE_API_TOKEN
+#   variables CLOUDFLARE_ACCOUNT_ID, D1_DATABASE_ID
+#   staging:  secrets CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET (lets the tests past the lock)
+# A site without a database: remove the two migration steps.
+name: Site
+
+on:
+  push:
+    branches: [staging, main]
+  pull_request:
+    branches: [staging, main]
+
+concurrency:
+  # One deploy per address at a time, never cancelled halfway.
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CF_SEND_TELEMETRY: 'false'
+  MODE: ${{ (github.base_ref || github.ref_name) == 'main' && 'production' || 'staging' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test
+      - run: pnpm build --mode "$MODE"
+      - name: Migrate the local database
+        run: pnpm exec cf d1 migrations apply "$DATABASE_ID" --mode "$MODE" --local --dir migrations
+        env:
+          DATABASE_ID: ${{ (github.base_ref || github.ref_name) == 'main' && '11111111-1111-4111-8111-111111111111' || '22222222-2222-4222-8222-222222222222' }}
+      - name: End-to-end tests, on the build that will be deployed
+        run: pnpm test:e2e
+      - name: Links
+        run: |
+          ASTRO_PREVIEW_BACKGROUND=0 pnpm preview --mode "$MODE" --port 4321 &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://localhost:4321
+          pnpm test:links
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: site
+          path: .cloudflare/output
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: .cloudflare/output
+      - name: Change the database first
+        run: pnpm exec cf d1 migrations apply "${{ vars.D1_DATABASE_ID }}" --dir migrations
+      - name: Deploy the tested build
+        run: pnpm exec cf deploy --prebuilt --message "$GITHUB_SHA"
+
+  live:
+    if: github.event_name == 'push'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      E2E_BASE_URL: ${{ github.ref_name == 'main' && 'https://www.example.com' || 'https://staging.example.com' }}
+      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Test the live address (production gets read-only tests only)
+        run: pnpm exec playwright test ${{ github.ref_name == 'main' && '--grep @smoke' || '' }}
+      - name: Delete what the tests wrote (staging)
+        if: always() && github.ref_name == 'staging'
+        run: pnpm exec cf d1 query "${{ vars.D1_DATABASE_ID }}" --sql "DELETE FROM submissions WHERE email LIKE 'e2e+%@example.com'"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

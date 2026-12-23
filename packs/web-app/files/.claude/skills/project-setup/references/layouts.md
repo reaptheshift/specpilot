@@ -1,6 +1,6 @@
 # Layouts for the web template
 
-The plan chooses the layout (`discovery-questions` → `references/layout.md`) and records it in `docs/discovery/foundation.md` § Code layout and `.claude/rules/project/structure.md`. `create-specpilot setup` always builds **one app in the project root**; this file says how each layout continues from there. Check every command and option below against the current docs on the web before using it (`nextjs-docs` skill; `<!-- verified: … -->` in Tech.md): these tools change between versions.
+The plan chooses the layout (`discovery-questions` → `references/layout.md`) and records it in `docs/discovery/foundation.md` § Code layout and `.claude/rules/project/structure.md`. `create-loxper setup` always builds **one app in the project root**; this file says how each layout continues from there. Check every command and option below against the current docs on the web before using it (`nextjs-docs` skill; `<!-- verified: … -->` in Tech.md): these tools change between versions.
 
 ## A. One app, one area per surface
 
@@ -38,7 +38,7 @@ package.json          root scripts that run each check in every app (pnpm -r)
 ```
 
 Steps, each verified against the current docs first:
-1. `git mv` the app's files into `apps/web/`, keep Specpilot's files at the root (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.specpilot/`, `.mcp.json`), add `pnpm-workspace.yaml`, run `pnpm install`, and make sure `pnpm dev`, the checks and the build still pass from the root.
+1. `git mv` the app's files into `apps/web/`, keep Loxper's files at the root (`.claude/`, `docs/`, `AGENTS.md`, `CLAUDE.md`, `.loxper/`, `.mcp.json`), add `pnpm-workspace.yaml`, run `pnpm install`, and make sure `pnpm dev`, the checks and the build still pass from the root.
 2. Move what both apps share into packages: the Supabase clients and env check (`packages/supabase`), the UI (`packages/ui`, with shadcn's monorepo setup so `shadcn add` writes there), and the config (`packages/config`). Internal packages need `transpilePackages` in each app's `next.config` and Tailwind's `@source` pointing at them, as the current docs say.
 3. Create the other apps from the same pinned `create-next-app` and the same setup, wired to the shared packages.
 4. ESLint boundaries per app, plus one rule: apps never import each other, only `packages/*`.

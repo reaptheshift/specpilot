@@ -1,20 +1,17 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Ctx, Step } from "../context.js";
-import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR } from "../packs.js";
+import { t } from "../i18n.js";
+import { composeAgentsMd, ensureGitignore, fillTemplate, frameworkBlocks, listTree, PACKS_DIR, pinned as pinnedIn } from "../packs.js";
 import { run } from "../run.js";
+import { PROJECT_DIR } from "../brand.js";
 
 /** Config files the /setup-project skill also uses, so both stay in step. */
 const refs = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "files/.claude/skills/project-setup/references");
 /** Starter code a new project gets once; it's the project's own code from then on. */
 const scaffoldDir = (ctx: Ctx) => join(PACKS_DIR, ctx.pack!.id, "scaffold");
 
-/** `name@version` with the version pinned in pack.json. */
-function pinned(ctx: Ctx, name: string): string {
-  const version = ctx.pack!.versions?.[name];
-  if (!version) throw new Error(`No pinned version for ${name} in packs/${ctx.pack!.id}/pack.json.`);
-  return `${name}@${version}`;
-}
+const pinned = (ctx: Ctx, name: string) => pinnedIn(ctx.pack!, name);
 
 const pnpm = (ctx: Ctx, ...args: string[]) => run("pnpm", args, { cwd: ctx.target });
 
@@ -51,19 +48,21 @@ function moveAppInto(from: string, ctx: Ctx): void {
     } else if (!existsSync(to)) {
       renameSync(src, to);
     } else if (!KEEP_OURS.has(entry)) {
-      ctx.warnings.push(`The Next.js starter's ${entry} wasn't added: the project already has one.`);
+      ctx.warnings.push(t(`The Next.js starter's ${entry} wasn't added: the project already has one.`, `${entry} iz Next.js aplikacije nije dodat: projekat ga već ima.`));
     }
   }
 }
 
 export const scaffold: Step[] = [
   {
-    title: "Create the Next.js app",
+    get title() {
+      return t("Create the Next.js app", "Pravljenje Next.js aplikacije");
+    },
     required: true,
     async run(ctx) {
       // The project folder already holds the workflow, and create-next-app wants an empty one: build the app
       // in a staging folder inside the project (same disk, and the folder name stays the package name), then move it up.
-      const staging = join(ctx.target, ".specpilot", "setup");
+      const staging = join(ctx.target, PROJECT_DIR, "setup");
       const app = join(staging, ctx.name);
       rmSync(staging, { recursive: true, force: true });
       mkdirSync(staging, { recursive: true });
@@ -98,28 +97,39 @@ export const scaffold: Step[] = [
     },
   },
   {
-    title: "Add shadcn/ui",
+    get title() {
+      return t("Add shadcn/ui", "Dodavanje biblioteke shadcn/ui");
+    },
     required: true,
     async run(ctx) {
       await run("pnpm", ["dlx", pinned(ctx, "shadcn"), "init", "--defaults", "--yes"], { cwd: ctx.target });
     },
   },
   {
-    title: "Add Supabase",
+    get title() {
+      return t("Add Supabase", "Dodavanje Supabase-a");
+    },
     required: true,
     async run(ctx) {
       await pnpm(ctx, "add", "--save-exact", pinned(ctx, "@supabase/supabase-js"), pinned(ctx, "@supabase/ssr"));
       try {
         await run("pnpm", ["dlx", pinned(ctx, "supabase"), "init"], { cwd: ctx.target });
-        return "client libraries + local supabase/ folder";
+        return t("client libraries + local supabase/ folder", "klijentske biblioteke + lokalni folder supabase/");
       } catch {
-        ctx.warnings.push("Supabase local setup (supabase/ folder) was skipped: run `pnpm dlx supabase init` later.");
-        return "client libraries";
+        ctx.warnings.push(
+          t(
+            "Supabase local setup (supabase/ folder) was skipped: run `pnpm dlx supabase init` later.",
+            "Lokalno podešavanje za Supabase (folder supabase/) je preskočeno: kasnije pokreni `pnpm dlx supabase init`.",
+          ),
+        );
+        return t("client libraries", "klijentske biblioteke");
       }
     },
   },
   {
-    title: "Add Prettier, ESLint boundaries and Zod",
+    get title() {
+      return t("Add Prettier, ESLint boundaries and Zod", "Dodavanje Prettier-a, ESLint granica i Zod-a");
+    },
     required: true,
     async run(ctx) {
       await pnpm(ctx, "add", "--save-exact", pinned(ctx, "zod"), pinned(ctx, "server-only"));
@@ -151,7 +161,9 @@ export const scaffold: Step[] = [
     },
   },
   {
-    title: "Set up the app structure (Supabase clients, env, logger, styles)",
+    get title() {
+      return t("Set up the app structure (Supabase clients, env, logger, styles)", "Postavljanje strukture aplikacije (Supabase klijenti, env, logger, stilovi)");
+    },
     required: true,
     async run(ctx) {
       // Starter code: Supabase clients and session proxy, Zod-checked env, the logger, the README.
@@ -180,7 +192,9 @@ export const scaffold: Step[] = [
 
 /** Fills docs/constitution/Tech.md with the versions this project actually has. */
 export const decideStack: Step = {
-  title: "Record the stack in Tech.md",
+  get title() {
+    return t("Record the stack in Tech.md", "Upisivanje stack-a u Tech.md");
+  },
   async run(ctx) {
     const versionOf = (pkg: string): string | undefined => {
       const file = join(ctx.target, "node_modules", pkg, "package.json");
@@ -211,45 +225,20 @@ export const decideStack: Step = {
   },
 };
 
-/** Installs the vendor skills at the commits pinned in pack.json. `only` limits it to some skills. */
-export async function installVendorSkills(ctx: Ctx, only?: string[]): Promise<string> {
-  const failed: string[] = [];
-  let count = 0;
-  for (const g of ctx.pack!.vendorSkills ?? []) {
-    const skills = only ? g.skills.filter((s) => only.includes(s)) : g.skills;
-    if (skills.length === 0) continue;
-    const source = g.ref ? `${g.source}#${g.ref}` : g.source;
-    try {
-      await run(
-        "pnpm",
-        ["dlx", pinned(ctx, "skills"), "add", source, ...skills.flatMap((s) => ["--skill", s]), "--agent", "claude-code", "--yes"],
-        { cwd: ctx.target },
-      );
-      count += skills.length;
-    } catch {
-      failed.push(...skills);
-    }
-  }
-  // Some versions of the skills CLI stage files in .agents/ before copying them into .claude/.
-  rmSync(join(ctx.target, ".agents"), { recursive: true, force: true });
-  if (failed.length) {
-    ctx.warnings.push(`Agent skills not installed: ${failed.join(", ")}. Run /setup-project skills in Claude Code later.`);
-  }
-  return `${count} skills`;
-}
-
 /**
  * The Next.js MCP in `.mcp.json`: version-matched docs during planning, and the running app's errors and
  * routes once it exists. The Supabase MCP needs the project's own Supabase project, so the planner adds it
  * when the owner provides one (prerequisites). Kept when the file already has a `next-devtools` server.
  */
 export const mcpServers: Step = {
-  title: "Connect the Next.js MCP",
+  get title() {
+    return t("Connect the Next.js MCP", "Povezivanje Next.js MCP-a");
+  },
   async run(ctx) {
     const file = join(ctx.target, ".mcp.json");
     const json = existsSync(file) ? readJson(file) : {};
     json.mcpServers ??= {};
-    if (json.mcpServers["next-devtools"]) return "already in .mcp.json";
+    if (json.mcpServers["next-devtools"]) return t("already in .mcp.json", "već je u .mcp.json");
     const args = ["dlx", pinned(ctx, "next-devtools-mcp")];
     // On Windows a .cmd shim like pnpm only starts through cmd.
     json.mcpServers["next-devtools"] = process.platform === "win32" ? { command: "cmd", args: ["/c", "pnpm", ...args] } : { command: "pnpm", args };
@@ -257,20 +246,6 @@ export const mcpServers: Step = {
     return ".mcp.json";
   },
 };
-
-/** Vendor skills whose pinned commit differs from the one in the project's skills-lock.json. */
-export function outdatedVendorSkills(ctx: Ctx): string[] {
-  const lockFile = join(ctx.target, "skills-lock.json");
-  const lock = existsSync(lockFile) ? readJson(lockFile).skills ?? {} : {};
-  const outdated: string[] = [];
-  for (const g of ctx.pack!.vendorSkills ?? []) {
-    for (const s of g.skills) {
-      const entry = lock[s];
-      if (!entry || (g.ref && entry.ref !== g.ref && entry.commit !== g.ref)) outdated.push(s);
-    }
-  }
-  return outdated;
-}
 
 /** The package scripts run as the project's checks once it is set up (Tech.md § Checks lists the same). */
 export const checks: { name: string; args: string[] }[] = [

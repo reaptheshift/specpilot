@@ -2,6 +2,10 @@
   "id": "web-app",
   "label": "Web app",
   "hint": "SaaS, dashboards, internal tools, apps with accounts and data",
+  "sr": {
+    "label": "Veb aplikacija",
+    "hint": "SaaS, kontrolne table, interni alati, aplikacije sa nalozima i podacima"
+  },
   "status": "available",
   "stacks": [
     {
@@ -11,6 +15,9 @@
       "recommended": true,
       "status": "available"
     }
+  ],
+  "appPackages": [
+    "next"
   ],
   "versions": {
     "_note": "Pinned to the newest releases on 2026-12-10. Every new project installs exactly these.",
@@ -67,27 +74,42 @@
     {
       "id": "esbenp.prettier-vscode",
       "label": "Prettier",
-      "hint": "format on save"
+      "hint": "format on save",
+      "sr": {
+        "hint": "sređuje kod kad sačuvaš fajl"
+      }
     },
     {
       "id": "bradlc.vscode-tailwindcss",
       "label": "Tailwind CSS IntelliSense",
-      "hint": "class autocomplete"
+      "hint": "class autocomplete",
+      "sr": {
+        "hint": "sam dopunjava klase"
+      }
     },
     {
       "id": "stivo.tailwind-fold",
       "label": "Tailwind Fold",
-      "hint": "fold long className strings"
+      "hint": "fold long className strings",
+      "sr": {
+        "hint": "skuplja duge className redove"
+      }
     },
     {
       "id": "formulahendry.auto-rename-tag",
       "label": "Auto Rename Tag",
-      "hint": "rename matching JSX tags"
+      "hint": "rename matching JSX tags",
+      "sr": {
+        "hint": "menja oba kraja JSX taga"
+      }
     },
     {
       "id": "pranaygp.vscode-css-peek",
       "label": "CSS Peek",
-      "hint": "peek CSS definitions"
+      "hint": "peek CSS definitions",
+      "sr": {
+        "hint": "zaviri u CSS definiciju"
+      }
     }
   ]
 }

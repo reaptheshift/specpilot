@@ -2,6 +2,17 @@
 
 Temporary working notes (2026-12-10). The owner wants to discuss this later; nothing here is decided or built. Not shipped (`notes/` isn't in `package.json` → `files`).
 
+## Decided (2026-12-22)
+
+- **Discovery asks about design in every project people look at:** in the intake ("do you have a design, or sites you like?"), then `product.md` § Design or the website's own questions. Built.
+- **The owner will write the design principles,** one set per template and one for projects without a template. Not written yet: don't invent them. Where each goes:
+
+  | For | File | Now |
+  |---|---|---|
+  | No template (and the base for all) | `packs/core/files/.claude/skills/design-quality/SKILL.md` | The rules against the generated look |
+  | Website | `packs/website/files/.claude/skills/site-design/`, `rules/design-system.md` | The process, from a design or without one |
+  | Web app | a new skill in `packs/web-app/files/.claude/skills/` | Nothing of its own: `design-quality` and the vendor skill `web-design-guidelines` |
+
 ## The owner's thinking
 
 - **When to ask about design is tricky.** Many projects have no front end (a backend, a CLI, a library), so "do you have a design?" can't be a fixed question.

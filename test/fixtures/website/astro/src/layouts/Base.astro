@@ -1,0 +1,32 @@
+---
+import SiteHeader from '@/components/global/SiteHeader.astro';
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+}
+
+const labels = { home: 'Example Studio, home', nav: 'Main', open: 'Open menu', close: 'Close menu' };
+const links = [
+  { href: '/', label: 'Home' },
+  { href: '/contact', label: 'Contact' },
+  { href: '/privacy', label: 'Privacy' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{Astro.props.title}</title>
+    <meta name="description" content="A studio that designs websites for clinics and small shops across Europe." />
+  </head>
+  <body>
+    <SiteHeader {links} {labels} action={{ href: '/contact', label: 'Book a call' }} homeHref="/" siteName="Example Studio" />
+    <main id="main"><slot /></main>
+    <script>
+      import '@/lib/reveal.ts';
+    </script>
+  </body>
+</html>

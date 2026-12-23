@@ -1,9 +1,10 @@
 {
   "id": "core",
-  "label": "Specpilot workflow",
+  "label": "Loxper workflow",
   "description": "The spec-driven workflow every project gets, with or without a template: planners, implementer, verifiers, rework, autopilot, manual QA, the UI check and plan-view.",
   "projectOwned": [
     ".claude/settings.json",
+    ".vscode/settings.json",
     "docs/constitution/PRD.md",
     "docs/constitution/Tech.md",
     "docs/constitution/DB.md"
@@ -18,32 +19,50 @@
     {
       "id": "anthropic.claude-code",
       "label": "Claude Code for VS Code",
-      "hint": "Claude Code in the editor: paste the prompt there"
+      "hint": "Claude Code in the editor: paste the prompt there",
+      "sr": {
+        "hint": "Claude Code u editoru: tu nalepiš prompt"
+      }
     },
     {
       "id": "PKief.material-icon-theme",
       "label": "Material Icon Theme",
-      "hint": "file icons"
+      "hint": "file icons",
+      "sr": {
+        "hint": "ikonice za fajlove"
+      }
     },
     {
       "id": "mikestead.dotenv",
       "label": "DotENV",
-      "hint": ".env syntax"
+      "hint": ".env syntax",
+      "sr": {
+        "hint": "boje u .env fajlovima"
+      }
     },
     {
       "id": "oderwat.indent-rainbow",
       "label": "Indent Rainbow",
-      "hint": "coloured indent guides"
+      "hint": "coloured indent guides",
+      "sr": {
+        "hint": "uvlačenje u bojama"
+      }
     },
     {
       "id": "donjayamanne.githistory",
       "label": "Git History",
-      "hint": "file and line history"
+      "hint": "file and line history",
+      "sr": {
+        "hint": "istorija fajla i svake linije"
+      }
     },
     {
       "id": "mechatroner.rainbow-csv",
       "label": "Rainbow CSV",
-      "hint": "CSV column colours"
+      "hint": "CSV column colours",
+      "sr": {
+        "hint": "CSV kolone u bojama"
+      }
     }
   ]
 }

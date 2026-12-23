@@ -23,6 +23,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The project's first commit needs a git identity.
       - run: |
-          git config --global user.name "Specpilot CI"
+          git config --global user.name "Loxper CI"
           git config --global user.email "ci@users.noreply.github.com"
       - run: pnpm test:e2e

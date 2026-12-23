@@ -1,8 +1,8 @@
 # plan-view
 
-A local, read-only 3D view of a milestone's task graph, drawn the way `/autopilot` builds it: which tasks can run together (waves), what waits for what, and which agent is working on which task right now. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Specpilot pack.
+A local, read-only 3D view of a milestone's task graph, drawn the way `/autopilot` builds it: which tasks can run together (waves), what waits for what, and which agent is working on which task right now. It reads the plan files under `docs/plan/` and git, so it works in any project that uses the Loxper pack.
 
-The same server also serves the **plan overview** at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below).
+The same server also serves the **plan overview** at `/overview`: the whole plan drawn for the owner to review and approve (see **Plan overview** below), and **the world** at `/world`: the plan as an 8-bit map you walk through, with the crew at work (see **World** below).
 
 ## Start
 
@@ -41,6 +41,20 @@ Diagrams are Mermaid (12.4.1), themed to the page in light and dark (`prefers-co
 **Icons.** Brand icons come from [Simple Icons](https://simpleicons.org) 16.40.0 (CC0-1.0) on jsDelivr, matched by name in `tech-icons.js` (`BRANDS`; every slug there was checked to exist in that version). A row that names several technologies ("pnpm, ESLint, Prettier") gets up to three. Simple Icons has no icon for some names (Postmark, Playwright, OpenAI): those, anything unknown, and every icon when the CDN can't be reached get a category icon drawn in `tech-icons.js` (database, hosting, email, payments, sign-in, storage, analytics, language, framework, UI, testing, tooling, AI, or a generic one), picked from keywords in the piece's name and what it's for. Only each icon's path data is used, inlined and filled with the text colour. Brand names and logos belong to their owners; they're shown only to name the technology.
 
 **Files:** `overview.html`, `overview.css`, `overview.js` (fetch, poll, draw), `overview-model.js` (one reader per doc), `overview-parse.js` (Markdown sections, tables, bullets, fenced blocks; no browser APIs, so `node` can run it), `overview-product.js` and `overview-plan.js` (the sections), `overview-dom.js` (element helpers), `overview-diagrams.js` (Mermaid and the milestone graph), `tech-icons.js`.
+
+## World
+
+`http://127.0.0.1:<port>/world` draws the plan as a small 8-bit world you walk through. Same server and data as the other pages (`/state.json`, `/docs.json`), read-only, and it needs no internet: no packages, no CDN.
+
+- **What you see.** The Archive (Charter = PRD, Works = Tech, Vault = DB, Cornerstone = foundation) as buildings, staked out until written. The Gate, Sveta's stand, the plan table, the notice board (everything waiting for you), the checkpoint (prerequisites), the depot (one crate per piece of technology) and the dock where idle robots wait. One yard per milestone: columns are waves, rows are objectives, one lot per task, coloured by status like the 3D page. A milestone without tasks is a staked plot. The big build on the assembly pad (a hut, house, rover, rocket or robot, by the number of tasks) fills in band by band, one band per milestone, one segment per task. Without `docs/plan/PLAN.md` it's an empty field with the Gate and Sveta, who names `/plan-project`.
+- **The crew** are the five robots of the README picture, pixel for pixel: Sveta (orchestrator), Rade (implementer), Toma (verifier), Vida (QA agent), Spasa (reworker). A task in flight has its robot at its lot; several of one kind at once carry numbers (Rade 1, Rade 2, in task-ID order). They talk in short lines over their heads, in the voices of the `crew` skill. Live lines use only what the repo says.
+- **You.** On the first visit a card asks for your name and, if you like, a photo: it becomes a 24×24 pixel portrait and your character takes its colours. Both stay in this browser (`localStorage`, `loxper.world.player`); nothing is uploaded. Change them in the panel.
+- **Keys.** Arrows or WASD walk (Shift runs). Space, Enter or E talks to a robot, reads a building, or shows the task of the lot you stand at (with lines to what it needs and what waits for it). Esc closes. `1` milestones, `2` objectives, `3` tasks; `M` the map; `F` follows the work; Tab opens the panel (waiting for you, in flight, Live / Demo, links, parser warnings).
+- **Waiting for you.** A plan or milestone to approve, an unticked prerequisite, a blocked task, a milestone ready for your tour: each gets a `!`, a ping on the map and a note on the board, and the robot calls you by name once when you come near. It always comes from the real repo, also in Demo.
+- **Ask in Claude Code.** The world can't hear Claude Code. Every conversation ends with a ready prompt (`/plan-status`, "Explain why T014 is blocked and what I need to do"…) that it copies for you to paste.
+- **Live and Demo.** Live polls every 3 seconds. Demo plays the 3D page's simulated run over the real plan, with a "DEMO: simulated run" badge, the same rules and the same "Agents at once" and speed controls; `--example` opens in Demo. `prefers-reduced-motion` turns off walking, beams and particles: states switch.
+
+**Files:** `world.html`, `world.css`, `world.js` (input, camera, robots, talk, views, panel), `world-model.js` (the plan → the map, what waits for you, the next command), `world-sim.js` (the Demo), `world-voice.js` (every line, in one table `LINES`), `world-art.js` (the painters and the pixel fonts), `world-sprites.js` (the robots, extracted from the repo's `assets/campfire.svg`). Everything but `world.js` runs in Node, and the repo's `test/world.test.mjs` tests it. For screenshots: `?autowalk=1` walks from the Gate to Sveta and opens her talk; `?talk=<robot, building or task ID>`, `?at=<…>`, `?view=1|2|3`, `?mode=live|demo`, `?ff=<seconds>` (fast-forward the Demo), `?biome=meadow|sand|snow|neon|rust`, `?build=hut|house|rover|rocket|robot`.
 
 ## What it reads
 

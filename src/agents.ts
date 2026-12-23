@@ -5,11 +5,11 @@ export const DEFAULT_AGENTS = 10;
 export const MAX_AGENTS = 50;
 
 export const AGENT_PROFILES = [
-  { value: "light", label: "Light", agents: 4 },
-  { value: "normal", label: "Normal", agents: DEFAULT_AGENTS },
-  { value: "high", label: "High", agents: 20 },
-  { value: "max", label: "Max", agents: 30 },
-] as const;
+  { value: "light", label: "Light", sr: { label: "Malo" }, agents: 4 },
+  { value: "normal", label: "Normal", sr: { label: "Normalno" }, agents: DEFAULT_AGENTS },
+  { value: "high", label: "High", sr: { label: "Mnogo" }, agents: 20 },
+  { value: "max", label: "Max", sr: { label: "Najviše" }, agents: 30 },
+];
 
 /**
  * About how many agents this computer runs comfortably. Every agent in flight works in its own copy of the

@@ -12,7 +12,7 @@ const REF = "abcdefghijklmnopqrst";
 const SECRET = "re_this-value-must-never-be-printed";
 
 function project(stagingEnv) {
-  const dir = mkdtempSync(join(tmpdir(), "specpilot-staging-"));
+  const dir = mkdtempSync(join(tmpdir(), "loxper-staging-"));
   if (stagingEnv !== undefined) writeFileSync(join(dir, ".env.staging.local"), stagingEnv);
   return dir;
 }

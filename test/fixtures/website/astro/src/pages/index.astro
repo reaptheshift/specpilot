@@ -1,0 +1,21 @@
+---
+import Accordion from '@/components/composites/Accordion.astro';
+import Dialog from '@/components/composites/Dialog.astro';
+import Button from '@/components/ui/Button.astro';
+import Base from '@/layouts/Base.astro';
+
+const items = [1, 2, 3, 4].map((n) => ({ question: `Question number ${n}?`, answer: 'An answer that takes a few lines on a phone. '.repeat(5) }));
+---
+
+<Base title="Example Studio: websites for clinics">
+  <div class="wrap py-section">
+    <h1 class="text-display">Websites that bring customers</h1>
+    <Button href="/contact" size="lg">Book a call</Button>
+    <Button variant="secondary" data-dialog-open="ask">Ask a question</Button>
+    <Dialog id="ask" title="Ask a question" closeLabel="Close"><p>Write to us.</p></Dialog>
+  </div>
+  <section class="wrap py-section" aria-labelledby="faq-title">
+    <h2 id="faq-title" class="text-heading" data-reveal>Questions</h2>
+    <Accordion {items} id="faq" />
+  </section>
+</Base>

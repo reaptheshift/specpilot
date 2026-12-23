@@ -3,7 +3,7 @@
 > **How** it's built: which technologies we use and what for, how the pieces fit, coding conventions, services, prerequisites, run and deploy, checks. It points at the code instead of listing it.
 > Part of the project's constitution, with [PRD.md](PRD.md) and [DB.md](DB.md). Only rows marked **Decided** count as decided; everything else is a starting point for discovery.
 
-**Status:** 🟡 Stack decided by create-specpilot on {{date}}; the rest is a template — `/plan-project` fills it, with every new version checked on the web (`<!-- verified: <URL>, <date> -->`) · **Last updated:** {{date}}
+**Status:** 🟡 Stack decided by create-loxper on {{date}}; the rest is a template — `/plan-project` fills it, with every new version checked on the web (`<!-- verified: <URL>, <date> -->`) · **Last updated:** {{date}}
 
 ## 1. Tech stack and versions
 

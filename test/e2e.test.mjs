@@ -1,5 +1,5 @@
 // The whole path a user takes: create a real project, check what's in it, run it, update it.
-// Slow (about a minute) and needs the network, so it runs only with SPECPILOT_E2E=1:
+// Slow (about a minute) and needs the network, so it runs only with LOXPER_E2E=1:
 //   pnpm test:e2e
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -10,9 +10,11 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 // No check for a newer version on npm: the run must not depend on it.
-process.env.SPECPILOT_SKIP_UPDATE_CHECK = "1";
+process.env.LOXPER_SKIP_UPDATE_CHECK = "1";
+// Never the real VS Code.
+process.env.LOXPER_VSCODE = "none";
 const CLI = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const skip = !process.env.SPECPILOT_E2E && "set SPECPILOT_E2E=1 to run (pnpm test:e2e)";
+const skip = !process.env.LOXPER_E2E && "set LOXPER_E2E=1 to run (pnpm test:e2e)";
 
 describe("a new web app project", { skip }, () => {
   let root, app, output;
@@ -21,7 +23,7 @@ describe("a new web app project", { skip }, () => {
 
   let created;
   before(() => {
-    root = mkdtempSync(join(tmpdir(), "specpilot-e2e-"));
+    root = mkdtempSync(join(tmpdir(), "loxper-e2e-"));
     const res = spawnSync(
       process.execPath,
       [CLI, "e2e-app", "--type", "web-app", "--stack", "nextjs-supabase", "--extensions", "none", "--yes"],
@@ -36,7 +38,7 @@ describe("a new web app project", { skip }, () => {
   test("creating it installs the workflow, the skills and the Next.js MCP, but no app before the plan", () => {
     assert.doesNotMatch(created, /failed|✗|▲/);
     for (const rel of ["package.json", "src", "node_modules"]) assert.ok(!existsSync(join(app, rel)), `${rel} shouldn't exist yet`);
-    for (const rel of [".claude/skills/supabase/SKILL.md", ".claude/commands/plan-project.md", ".specpilot/manifest.json"]) {
+    for (const rel of [".claude/skills/supabase/SKILL.md", ".claude/commands/plan-project.md", ".loxper/manifest.json"]) {
       assert.ok(existsSync(join(app, rel)), `${rel} is missing`);
     }
     const mcp = JSON.parse(read(".mcp.json")).mcpServers["next-devtools"];
@@ -54,7 +56,7 @@ describe("a new web app project", { skip }, () => {
     assert.equal(res.status, 0, output);
     assert.match(output, /lint ✓ · typecheck ✓ · format ✓ · build ✓/);
     assert.doesNotMatch(output, /failed|✗|▲/);
-    assert.ok(!existsSync(join(app, ".specpilot/setup")), "the staging folder is gone");
+    assert.ok(!existsSync(join(app, ".loxper/setup")), "the staging folder is gone");
     const again = spawnSync(process.execPath, [CLI, "setup", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(again.status, 1);
     assert.match(again.stdout + again.stderr, /already set up/);
@@ -79,13 +81,13 @@ describe("a new web app project", { skip }, () => {
       ".claude/skills/discovery-questions/SKILL.md",
       ".claude/skills/supabase/SKILL.md",
       ".vscode/extensions.json",
-      ".specpilot/manifest.json",
+      ".loxper/manifest.json",
       ".mcp.json",
     ]) {
       assert.ok(existsSync(join(app, rel)), `${rel} is missing`);
     }
     assert.ok(!existsSync(join(app, "src/app/globals.css")), "globals.css should live in src/styles/");
-    assert.match(read("AGENTS.md"), /^# Spec-driven workflow \(Specpilot\)/);
+    assert.match(read("AGENTS.md"), /^# Spec-driven workflow \(Loxper\)/);
     assert.match(read("AGENTS.md"), /BEGIN:nextjs-agent-rules/);
     assert.match(read("CLAUDE.md"), /^# Project guidance/, "the starter's CLAUDE.md doesn't replace ours");
     assert.match(read(".gitignore"), /node_modules/);
@@ -113,9 +115,9 @@ describe("a new web app project", { skip }, () => {
     assert.equal(sh("git", ["status", "--porcelain"]).stdout.trim(), "");
     assert.equal(sh("git", ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim(), "main");
     assert.deepEqual(sh("git", ["log", "--format=%s"]).stdout.trim().split("\n"), [
-      "Starter app from Specpilot",
+      "Starter app from Loxper",
       "Plan approved",
-      "Initial commit from Specpilot",
+      "Initial commit from Loxper",
     ]);
   });
 
@@ -161,7 +163,7 @@ describe("a new web app project", { skip }, () => {
   test("remove: the workflow goes, the app and Next.js's own AGENTS.md block stay", () => {
     const res = spawnSync(process.execPath, [CLI, "remove", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(res.status, 0, res.stdout + res.stderr);
-    for (const rel of [".claude/commands/plan-project.md", ".claude/agents/implementer.md", ".specpilot", "CLAUDE.md"]) {
+    for (const rel of [".claude/commands/plan-project.md", ".claude/agents/implementer.md", ".loxper", "CLAUDE.md"]) {
       assert.ok(!existsSync(join(app, rel)), `${rel} should be gone`);
     }
     for (const rel of ["src/proxy.ts", "src/lib/supabase/server.ts", "package.json", ".claude/skills/supabase/SKILL.md"]) {
@@ -177,7 +179,7 @@ describe("dropping the template when the idea doesn't fit it", { skip }, () => {
   let root, app;
   const read = (rel) => readFileSync(join(app, rel), "utf8");
   before(() => {
-    root = mkdtempSync(join(tmpdir(), "specpilot-e2e-drop-"));
+    root = mkdtempSync(join(tmpdir(), "loxper-e2e-drop-"));
     const res = spawnSync(process.execPath, [CLI, "drop-app", "--type", "web-app", "--extensions", "none", "--yes"], { cwd: root, encoding: "utf8", timeout: 600_000 });
     assert.equal(res.status, 0, res.stdout + res.stderr);
     app = join(root, "drop-app");
@@ -187,7 +189,7 @@ describe("dropping the template when the idea doesn't fit it", { skip }, () => {
   test("update --no-template turns it into a project without a template, and update then finds nothing to do", () => {
     const res = spawnSync(process.execPath, [CLI, "update", "--no-template", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(res.status, 0, res.stdout + res.stderr);
-    const manifest = JSON.parse(read(".specpilot/manifest.json"));
+    const manifest = JSON.parse(read(".loxper/manifest.json"));
     assert.equal(manifest.type, null);
     assert.match(read("CLAUDE.md"), /without a template/);
     assert.doesNotMatch(read("docs/constitution/Tech.md"), /\| Decided \|/);
@@ -200,13 +202,13 @@ describe("dropping the template when the idea doesn't fit it", { skip }, () => {
   });
 });
 
-describe("adding Specpilot to an existing Next.js app", { skip }, () => {
+describe("adding Loxper to an existing Next.js app", { skip }, () => {
   let root, app;
   const sh = (cmd, args) => spawnSync(cmd, args, { cwd: app, encoding: "utf8", timeout: 600_000, shell: process.platform === "win32" });
   const read = (rel) => readFileSync(join(app, rel), "utf8");
 
   before(() => {
-    root = mkdtempSync(join(tmpdir(), "specpilot-e2e-existing-"));
+    root = mkdtempSync(join(tmpdir(), "loxper-e2e-existing-"));
     app = join(root, "existing-app");
     const nextVersion = JSON.parse(readFileSync(fileURLToPath(new URL("../packs/web-app/pack.json", import.meta.url)), "utf8")).versions["create-next-app"];
     const res = spawnSync(
@@ -226,7 +228,7 @@ describe("adding Specpilot to an existing Next.js app", { skip }, () => {
     const changed = sh("git", ["diff", "--name-only"]).stdout.trim().split("\n").filter(Boolean);
     assert.deepEqual(changed.filter((f) => ![".gitignore", "AGENTS.md"].includes(f)), [], `app files changed: ${changed}`);
     assert.equal(sh("git", ["rev-list", "--count", "HEAD"]).stdout.trim(), "1");
-    for (const rel of [".claude/commands/adopt-project.md", ".specpilot/manifest.json", "CLAUDE.md"]) assert.ok(existsSync(join(app, rel)), rel);
+    for (const rel of [".claude/commands/adopt-project.md", ".loxper/manifest.json", "CLAUDE.md"]) assert.ok(existsSync(join(app, rel)), rel);
     const tech = read("docs/constitution/Tech.md");
     assert.doesNotMatch(tech, /Supabase|Found in code|\| Decided \|/);
   });
@@ -234,7 +236,7 @@ describe("adding Specpilot to an existing Next.js app", { skip }, () => {
   test("running it again is refused, and update finds nothing to do", () => {
     const again = spawnSync(process.execPath, [CLI, ".", "--yes"], { cwd: app, encoding: "utf8" });
     assert.equal(again.status, 1);
-    assert.match(again.stdout + again.stderr, /already a Specpilot project/);
+    assert.match(again.stdout + again.stderr, /already a Loxper project/);
     const update = spawnSync(process.execPath, [CLI, "update", "--yes", "--force"], { cwd: app, encoding: "utf8" });
     assert.match(update.stdout + update.stderr, /Already up to date/);
   });

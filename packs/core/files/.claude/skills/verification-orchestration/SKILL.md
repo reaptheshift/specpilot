@@ -21,6 +21,8 @@ objective-verifier: only on request (/verify-objective)
 
 **Independent checks happen per milestone, in both modes.** Every task passes the shared checks and its implementer's self-check before it is committed. A task gets its own verifier only when its file says **Verify: yes**: where a silent failure costs money, data, access or security, and where several later tasks build on it (AGENTS.md § 3, **Who verifies what**). When the milestone's tasks are built, the milestone verifier is the independent check of every other task and of the milestone as a whole, and then the QA agent uses it like real people. After their findings are reworked, the same two run again on what changed. A task that passed its own verifier isn't verified again: the milestone verifier reads its recorded result. `/verify-objective` runs only when the user asks for it. A passed task gets a second look only on request (`/verify-task <ID>`, regression mode).
 
+**Voices stay out of reports.** Every verifier and the QA agent end their return block with a `says:` line in their own voice (`crew` skill). It carries no fact: build `VERIFICATION.md`, the findings sections and every status from the other lines, and never copy a `says:` line into a file.
+
 Read the milestone's `**Mode:**` first (missing → full); it changes which agents run, how findings are filed and which statuses move (AGENTS.md § 2).
 
 ## 1. Shared run setup (once per run)

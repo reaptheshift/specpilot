@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // plan-view: a read-only local server that turns docs/plan/ and git into /state.json
-// and serves the 3D page next to it, plus the plan overview (/overview, from /docs.json).
+// and serves the 3D page next to it, plus the plan overview (/overview, from /docs.json) and the world (/world).
 // Node 20+, built-in modules only.
 //
 //   node .claude/tooling/plan-view/server.mjs [--port 4173] [--root <repo root>]
@@ -51,6 +51,15 @@ const STATIC_FILES = {
   "/overview-diagrams.js": ["overview-diagrams.js", "text/javascript; charset=utf-8"],
   "/tech-icons.js": ["tech-icons.js", "text/javascript; charset=utf-8"],
   "/overview.css": ["overview.css", "text/css; charset=utf-8"],
+  "/world": ["world.html", "text/html; charset=utf-8"],
+  "/world.html": ["world.html", "text/html; charset=utf-8"],
+  "/world.css": ["world.css", "text/css; charset=utf-8"],
+  "/world.js": ["world.js", "text/javascript; charset=utf-8"],
+  "/world-art.js": ["world-art.js", "text/javascript; charset=utf-8"],
+  "/world-model.js": ["world-model.js", "text/javascript; charset=utf-8"],
+  "/world-sim.js": ["world-sim.js", "text/javascript; charset=utf-8"],
+  "/world-sprites.js": ["world-sprites.js", "text/javascript; charset=utf-8"],
+  "/world-voice.js": ["world-voice.js", "text/javascript; charset=utf-8"],
 };
 
 // The plan docs the overview page renders. Milestone files are added per folder (docs/plan/M*/MILESTONE.md).
@@ -812,6 +821,7 @@ async function main() {
   const port = await listenOnFreePort(server, options.port);
   console.log(`plan-view: http://127.0.0.1:${port}/  (root: ${root}, pid ${process.pid})`);
   console.log(`plan-view: plan overview at http://127.0.0.1:${port}/overview`);
+  console.log(`plan-view: the world at http://127.0.0.1:${port}/world`);
 
   function shutDown() {
     server.close(() => process.exit(0));

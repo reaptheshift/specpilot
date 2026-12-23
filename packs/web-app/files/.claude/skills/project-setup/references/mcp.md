@@ -4,7 +4,7 @@ Both live in the project's `.mcp.json`. Claude Code asks once to trust a project
 
 ## Next.js: `next-devtools` (installed with the project)
 
-`create-specpilot` writes it, pinned like every other tool:
+`create-loxper` writes it, pinned like every other tool:
 
 ```json
 { "mcpServers": { "next-devtools": { "command": "pnpm", "args": ["dlx", "next-devtools-mcp@<pinned>"] } } }

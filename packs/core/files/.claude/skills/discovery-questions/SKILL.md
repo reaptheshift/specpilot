@@ -1,6 +1,6 @@
 ---
 name: discovery-questions
-description: Miksadev project discovery. How the intake conversation, the shape proposal or template fit check, and the two question rounds work; the ★ recommendation rules; the one-message round format; how answers are saved; and which question-bank files to read for each kind of project and product. Load during /plan-project, /plan-milestone and /adopt-project.
+description: Miksadev project discovery. How the intake conversation, the shape proposal (what it is, and which template it starts from, if any), and the two question rounds work; the ★ recommendation rules; the one-message round format; how answers are saved; and which question-bank files to read for each kind of project and product. Load during /plan-project, /plan-milestone and /adopt-project.
 ---
 
 # Discovery
@@ -10,7 +10,7 @@ Discovery builds a shared understanding of the project before anything is planne
 | Part | Format | What it's for | Saved as |
 |------|--------|---------------|----------|
 | **1. Intake** | A conversation: open questions | The owner explains the idea in their own words until the picture is complete | `docs/discovery/description.md` (word for word), `docs/discovery/brief.md` (confirmed) |
-| **2. Shape** | One proposal with ★ | Without a template: what kind of thing to build. With a template: does the template fit | `brief.md` § Shape, Tech.md § 1 |
+| **2. Shape** | One proposal with ★ | What kind of thing it is, and what it starts from: one of our templates or none. The owner decides; a choice that doesn't fit is asked once more, with the reasons | `brief.md` § Shape, Tech.md § 1 |
 | **3. Round 1** | ~30 questions, 4 options, one ★ each | The details: users, data, integrations, launch, the kind's own questions, the layout | `docs/discovery/round-1.md` |
 | **4. Round 2** | ~15 follow-ups, same format | Gaps, contradictions and implications of round 1 | `docs/discovery/round-2.md` |
 
@@ -39,16 +39,16 @@ Read them **before writing round 1**, and list the ones you read at the top of t
 | Read | When |
 |------|------|
 | `references/intake.md` | Always, before the intake |
-| `references/shape.md` | Always, after the intake (the kind proposal without a template, the fit check with one) |
+| `references/shape.md` | Always, after the intake |
 | `references/product.md` | Always: the questions every kind of project gets |
 | `references/kinds/web.md` | A web app or website, or any surface that is one |
 | `references/kinds/mobile.md` | A mobile app, or any surface that is one |
 | `references/kinds/cli.md` | A command-line tool or script |
 | `references/kinds/api.md` | An API or service others call |
 | `references/kinds/other.md` | A desktop app, a library, an automation, or something that runs on hardware |
-| `references/products/<type>.md` | The product type when one fits: `store`, `saas`, `internal-tool`, `marketing-site` |
+| `references/products/<type>.md` | The product type when one fits: `store`, `saas`, `internal-tool`, `marketing-site` (every website reads it) |
 | `references/layout.md` | The product has more than one surface (a website and a dashboard, a user and an admin side, an app and a web panel) |
-| `references/technology.md` | Only while the technology is open: no template (`.specpilot/manifest.json` → `type` is null), not an adopted project, and no **Decided** technology row in `docs/constitution/Tech.md` § 1 (the "Kind of product" row doesn't count) |
+| `references/technology.md` | Only while the technology is open: no template (`.loxper/manifest.json` → `type` is null), not an adopted project, and no **Decided** technology row in `docs/constitution/Tech.md` § 1 (the "Kind of product" row doesn't count) |
 | `references/follow-ups.md` | Round 2 |
 
 A product with several kinds of surfaces (a web dashboard and a mobile app) reads every kind that applies.

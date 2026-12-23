@@ -16,7 +16,7 @@ next-env.d.ts
 # env
 .env*
 
-# agent files: Specpilot's workflow, vendor skills and the skills CLI staging folder
+# agent files: Loxper's workflow, vendor skills and the skills CLI staging folder
 # (kept byte-for-byte so updates can tell your edits from ours)
 .agents
 .claude
@@ -25,4 +25,5 @@ skills-lock.json
 
 AGENTS.md
 CLAUDE.md
+.loxper
 .specpilot

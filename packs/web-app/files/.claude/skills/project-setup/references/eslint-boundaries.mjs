@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 import boundaries from "eslint-plugin-boundaries";
 
 // ESLint with feature boundaries: shared code, features and app routes (see the folder-structure rule).
-// create-specpilot writes this file; /setup-project merges it into an existing config.
+// create-loxper writes this file; /setup-project merges it into an existing config.
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,

@@ -20,5 +20,7 @@ Read the brief and round 1. Generate the follow-ups that tell you the most: gaps
 - **A mobile app** → store accounts and who owns them, review timing for launch, what happens when an old app version calls a changed backend.
 - **AI features** → which provider, what happens when it's slow or wrong, cost per use, what data may be sent to it.
 - **Outside party you depend on** → what happens when it's down, test or sandbox access, rate limits, who holds the contract.
+- **A template chosen against the recommendation** (`brief.md` § Shape) → how each missing part should work, since nothing ready-made decides it.
+- **No design** → two or three sites they like and what they like in each, the feeling it should give, what it must not look like.
 - **Contradictions** (e.g. "fully static" + "live stock", "no accounts" + "see my bookings") → ask the disambiguating question.
 - **Anything round 1 marked `(no recommendation — please choose)`** that is still unanswered.

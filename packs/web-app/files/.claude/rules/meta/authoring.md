@@ -37,9 +37,9 @@ paths:
 - `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/commands/`, `.claude/validation-preferences.yaml`
 - `planner`, `git-agent`, `orchestrator` run in the main session (they ask the user); commands for them read `.claude/agents/<name>.md`. The rest run as subagents
 
-## Specpilot pack
+## Loxper pack
 
-The spec-driven workflow files come from the Specpilot pack (by Miksadev): commands `plan-project`, `plan-milestone`, `implement`, `autopilot`, `verify-task`, `verify-objective`, `verify-milestone`, `rework`, `qa`, `plan-status`; agents `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`, `qa-tester`; skills `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `ui-verification`, `verification-orchestration`, `qa-testing`, `design-quality`, `parallel-runs`; and `.claude/tooling/`. The limits above don't apply to them. Their only project edit is the path of the three constitution documents (`docs/constitution/`). Otherwise don't edit them for this project: put adaptations in `AGENTS.md` § **Project-specific notes** and `docs/constitution/Tech.md`, so a new pack version can replace the files.
+The spec-driven workflow files come from the Loxper pack (by Miksadev): commands `plan-project`, `plan-milestone`, `implement`, `autopilot`, `verify-task`, `verify-objective`, `verify-milestone`, `rework`, `qa`, `plan-status`; agents `implementer`, `reworker`, `task-verifier`, `objective-verifier`, `milestone-verifier`, `qa-tester`; skills `discovery-questions`, `project-foundation`, `prerequisites`, `proof-ladder`, `ui-verification`, `verification-orchestration`, `qa-testing`, `design-quality`, `parallel-runs`, `crew`; and `.claude/tooling/`. The limits above don't apply to them. Their only project edit is the path of the three constitution documents (`docs/constitution/`). Otherwise don't edit them for this project: put adaptations in `AGENTS.md` § **Project-specific notes** and `docs/constitution/Tech.md`, so a new pack version can replace the files.
 
 ## Vendor skills
 

@@ -3,22 +3,22 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { loadPack, readManifest, sha256, workflowFiles, writeManifest } from "../dist/packs.js";
+import { loadPack, MANIFEST_PATH, readManifest, sha256, workflowFiles, writeManifest } from "../dist/packs.js";
 import { applyUpdate, INCOMING_DIR, planUpdate } from "../dist/update.js";
 
 const packs = [loadPack("core"), loadPack("web-app")];
 const NEXT_BLOCK = "<!-- BEGIN:nextjs-agent-rules -->\n## Next.js note\n<!-- END:nextjs-agent-rules -->";
 
-/** A project as Specpilot installed it: every workflow file, AGENTS.md with Next.js's block, a manifest. */
+/** A project as Loxper installed it: every workflow file, AGENTS.md with Next.js's block, a manifest. */
 function project() {
-  const dir = mkdtempSync(join(tmpdir(), "specpilot-update-"));
+  const dir = mkdtempSync(join(tmpdir(), "loxper-update-"));
   const files = workflowFiles(packs.map((p) => p.id));
   for (const [rel, src] of files) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     copyFileSync(src, join(dir, rel));
   }
   writeFileSync(join(dir, "AGENTS.md"), readFileSync(join(dir, "AGENTS.md"), "utf8").trimEnd() + "\n\n" + NEXT_BLOCK + "\n");
-  writeManifest(dir, { specpilot: "0.0.1", type: "web-app", stack: "nextjs-supabase", createdAt: "x", projectOwned: ["docs/constitution/Tech.md"] }, [...files.keys()]);
+  writeManifest(dir, { loxper: "0.0.1", type: "web-app", stack: "nextjs-supabase", createdAt: "x", projectOwned: ["docs/constitution/Tech.md"] }, [...files.keys()]);
   return dir;
 }
 
@@ -27,7 +27,7 @@ function installedAs(dir, rel, content) {
   writeFileSync(join(dir, rel), content);
   const m = readManifest(dir);
   m.files[rel] = sha256(content);
-  writeFileSync(join(dir, ".specpilot/manifest.json"), JSON.stringify(m));
+  writeFileSync(join(dir, MANIFEST_PATH), JSON.stringify(m));
 }
 
 test("a fresh project needs no update", () => {
@@ -49,7 +49,7 @@ test("untouched files are updated, edited ones are merged or kept, the project's
   writeFileSync(join(dir, "docs/old-guide.md"), "gone upstream\n");
   const m = readManifest(dir);
   m.files["docs/old-guide.md"] = sha256("gone upstream\n");
-  writeFileSync(join(dir, ".specpilot/manifest.json"), JSON.stringify(m));
+  writeFileSync(join(dir, MANIFEST_PATH), JSON.stringify(m));
 
   const plan = planUpdate(dir, readManifest(dir), packs);
   assert.deepEqual(plan.update, [up]);
@@ -67,7 +67,7 @@ test("untouched files are updated, edited ones are merged or kept, the project's
   assert.equal(readFileSync(join(dir, "docs/constitution/Tech.md"), "utf8"), "my tech doc\n");
   assert.ok(!existsSync(join(dir, ".claude/commands/commit.md")));
   assert.ok(!existsSync(join(dir, "docs/old-guide.md")));
-  assert.equal(readManifest(dir).specpilot, "9.9.9");
+  assert.equal(readManifest(dir).loxper, "9.9.9");
 
   const again = planUpdate(dir, readManifest(dir), packs);
   assert.deepEqual([again.add, again.update, again.merge, again.remove], [[], [], [], []]);
@@ -82,7 +82,7 @@ test("AGENTS.md: Next.js's block doesn't count as an edit, and survives the upda
   assert.deepEqual(plan.update, ["AGENTS.md"]);
   applyUpdate(dir, readManifest(dir), packs, plan, "9.9.9");
   const text = readFileSync(join(dir, "AGENTS.md"), "utf8");
-  assert.ok(text.startsWith("# Spec-driven workflow (Specpilot)"));
+  assert.ok(text.startsWith("# Spec-driven workflow (Loxper)"));
   assert.ok(text.trimEnd().endsWith("<!-- END:nextjs-agent-rules -->"));
   rmSync(dir, { recursive: true });
 });

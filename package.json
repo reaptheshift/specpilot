@@ -1,13 +1,16 @@
 {
-  "name": "create-specpilot",
-  "version": "0.5.0",
-  "description": "Spec-driven agentic development: a team of Claude Code agents that talks your idea through, plans it with you, then builds, checks and tries to break it. Next.js + Supabase template, or any stack.",
+  "name": "create-loxper",
+  "version": "0.6.0",
+  "description": "Spec-driven agentic development: Loxper's robot crew (Sveta, Rade, Toma, Vida and Spasa) talks your idea through with you, plans it, then builds, checks and tries to break it in Claude Code. Templates for web apps (Next.js + Supabase) and websites (Astro or Next.js), or any stack.",
   "keywords": [
     "spec-driven-agentic-development",
+    "loxper",
     "specpilot",
     "claude-code",
     "agents",
     "nextjs",
+    "astro",
+    "website",
     "supabase",
     "create",
     "template",
@@ -25,7 +28,7 @@
   },
   "type": "module",
   "bin": {
-    "create-specpilot": "dist/index.js"
+    "create-loxper": "dist/index.js"
   },
   "files": [
     "dist",
@@ -39,8 +42,8 @@
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm build && node --test test/cli.test.mjs test/update.test.mjs test/staging-tool.test.mjs test/e2e.test.mjs",
-    "test:e2e": "pnpm build && SPECPILOT_E2E=1 node --test --test-timeout=900000 test/e2e.test.mjs",
+    "test": "pnpm build && node --test test/cli.test.mjs test/update.test.mjs test/language.test.mjs test/staging-tool.test.mjs test/migrate.test.mjs test/forwarder.test.mjs test/world.test.mjs test/e2e.test.mjs test/website-recipes.test.mjs",
+    "test:e2e": "pnpm build && LOXPER_E2E=1 node --test --test-timeout=900000 test/e2e.test.mjs test/website-recipes.test.mjs",
     "prepublishOnly": "pnpm test"
   },
   "dependencies": {
