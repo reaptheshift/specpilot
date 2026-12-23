@@ -4,6 +4,8 @@ This repo is **Loxper itself** (called Specpilot up to 0.5.0): the `create-loxpe
 
 Owner: Mihajlo Andjelkovic (Miksadev). GitHub: `reaptheshift/specpilot` (public, branch `main`). npm: `create-loxper` (account `miksadev`); `create-specpilot` is the old name, and its last version (`forwarder/`) only runs `create-loxper`.
 
+**Open work:** `notes/tasks.md`, the owner's list. Tick a box there when it's done and checked.
+
 ## The model: factory, box, house
 
 ```

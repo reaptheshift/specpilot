@@ -1,6 +1,6 @@
 # Notes: the Loxper rename, the crew and the world (handoff)
 
-Working notes (2026-12-21), for the next session. Not shipped (`notes/` isn't in `package.json` → `files`). **Nothing below is committed yet** (about 80 changed or new files on `main`).
+Working notes (2026-12-21), for the next session. Not shipped (`notes/` isn't in `package.json` → `files`). All of it is committed. **Open work is in `notes/tasks.md`.**
 
 ## Done today
 
@@ -18,5 +18,4 @@ Working notes (2026-12-21), for the next session. Not shipped (`notes/` isn't in
 
 ## Open for the owner
 
-- Publish `create-loxper` first, then `forwarder/`, then deprecate old `create-specpilot` versions (never unpublish). Rename the GitHub repo.
-- Commit today's work (one commit or several).
+- Publish `create-loxper` first, then `forwarder/`, then deprecate old `create-specpilot` versions (never unpublish). Rename the GitHub repo. (`notes/tasks.md`, task 1.)
