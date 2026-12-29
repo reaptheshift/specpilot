@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **Specpilot is called Loxper now, and lives in [reaptheshift/loxper](https://github.com/reaptheshift/loxper).** New projects start with `npx create-loxper@latest`, and `npx create-specpilot@latest` leads there too. To take a Specpilot project along, run `npx create-loxper@latest update` in it. Nothing new comes here.
+
 <div align="center">
 
 <img src="assets/campfire.svg" alt="Specpilot: the orchestrator, implementer, verifier, QA and reworker agents talking around a campfire" width="100%">
